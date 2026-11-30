@@ -1996,7 +1996,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     if (target === "inactive") return inactiveUsers.map(u => u.user_id).filter(Boolean);
     if (target === "section_A" || target === "section_B") {
       const section = target.endsWith("A") ? "A" : "B";
-      return allUsers.filter(u => Object.entries(u.courses || {}).some(([code, value]) => !code.startsWith("_") && (value === section || code.endsWith(`_${section}`)))).map(u => u.user_id).filter(Boolean);
+      return allUsers.filter(u => userSection(u) === section || u.section === section || Object.entries(u.courses || {}).some(([code, value]) => !code.startsWith("_") && (value === section || code.endsWith(`_${section}`)))).map(u => u.user_id).filter(Boolean);
     }
     if (target.startsWith("subject_")) {
       const code = target.replace("subject_", "");
@@ -4073,6 +4073,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                     }} disabled={pushSending || (pushMode === "schedule" ? (!pushScheduleDate || !pushScheduleTime) : isReadOnlyAdmin)}>
                       <BellRing size={14} /> {pushSending ? "Sending..." : (pushMode === "schedule" ? "Stage scheduled push" : pushTarget !== "all" ? "Send to audience now" : "Send to all subscribers now")}
                     </button>
+                    <span className="admin-subtext" style={{ margin: 0, fontWeight: 600 }}>
+                      {pushTarget === "all"
+                        ? `${allUsers.length} recipients (all sections)`
+                        : `${audienceIds(pushTarget)?.length ?? 0} recipients (${pushTarget === "section_A" ? "Section A" : pushTarget === "section_B" ? "Section B" : pushTarget.replace("subject_", "Course ")})`}
+                    </span>
                     <button className="admin-btn outline" onClick={sendTestPushToMe} disabled={pushSending || isReadOnlyAdmin} title="Delivers only to your own subscribed devices — arrives within ~1 min">
                       <BellRing size={14} /> Send test to me
                     </button>

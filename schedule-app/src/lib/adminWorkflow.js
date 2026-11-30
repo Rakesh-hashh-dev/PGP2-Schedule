@@ -71,10 +71,11 @@ export function buildBroadcastAudience(users, filter = {}, stagedChanges = [], n
   const cutoff = now - 14 * DAY_MS;
   const matches = users.filter(user => {
     const courses = Object.entries(user.courses || {}).filter(([key]) => !key.startsWith("_"));
+    const matchesSection = !section || user.section === section || courses.some(([key, value]) => value === section || key.endsWith(`_${section}`));
     if (course && !courses.some(([key, value]) =>
       (key === course || key.startsWith(`${course}_`))
       && (!section || value === section || key.endsWith(`_${section}`)))) return false;
-    if (!course && section && !courses.some(([key, value]) => value === section || key.endsWith(`_${section}`))) return false;
+    if (!course && section && !matchesSection) return false;
     if (activity === "incomplete" && courses.length) return false;
     if (activity === "inactive" && (!user.last_seen_at || new Date(user.last_seen_at).getTime() >= cutoff)) return false;
     if (affected && !stagedChanges.some(change => appliesToStudent(user, change.code, change.section))) return false;
