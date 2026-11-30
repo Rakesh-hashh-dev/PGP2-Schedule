@@ -21,7 +21,7 @@ import {composePublicationFlags,pendingPublicationChanges,ADMIN_DEFAULT_FLAGS} f
 import { stripPrivateAdminConfig } from '../lib/privateAdminConfig.js';
 import { hasAdminCapability } from '../lib/adminCapabilities.js';
 import { watchAdminRole } from '../lib/adminRoleWatcher.js';
-import { useState, useEffect, useRef, useId } from "react";
+import { useState, useEffect, useRef, useId, useMemo } from "react";
 import "../styles/admin.css";
 import "../styles/assignments.css";
 import "../styles/cmdk.css";
@@ -533,6 +533,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [pushSubCount, setPushSubCount] = useState("...");
   const [pushTokenCount, setPushTokenCount] = useState(null);
   const [registroAdopterCount, setRegistroAdopterCount] = useState(null);
+  const [peakHeatmapData, setPeakHeatmapData] = useState(null);
   const [skipStats, setSkipStats] = useState([]);
   const [friendPingsCount, setFriendPingsCount] = useState("...");
   const [shareCodes, setShareCodes] = useState([]);
@@ -1113,6 +1114,23 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       const { data: featureRows, error: featureError } = await supabase.rpc("admin_feature_usage_trend");
       setFeatureUsageUnavailable(Boolean(featureError));
       if (!featureError) setFeatureUsageTrend(featureRows || []);
+
+      try {
+        const { data: hourlyRpc, error: rpcErr } = await supabase.rpc("get_hourly_activity_heatmap");
+        if (!rpcErr && hourlyRpc) {
+          setPeakHeatmapData(hourlyRpc);
+        } else {
+          const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+          const { data: logDates, error: logErr } = await supabase
+            .from("admin_audit_logs")
+            .select("created_at")
+            .gte("created_at", thirtyDaysAgo)
+            .limit(1000);
+          if (!logErr && Array.isArray(logDates)) {
+            setPeakHeatmapData(logDates);
+          }
+        }
+      } catch { }
     }
 
     async function fetchExtraAdminStats() {
@@ -2038,6 +2056,73 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const insightsPushReadiness = typeof totalUsers === "number" && totalUsers ? Math.round((Number(pushSubCount) / totalUsers) * 100) : 0;
   const insightsAbsences = skipStats.reduce((sum, [, count]) => sum + Number(count || 0), 0);
   const insightsEnabledFeatures = FEATURE_FLAGS.filter(feature => flags[feature.key] !== false).length;
+
+  const peakHeatmap = useMemo(() => {
+    if (Array.isArray(peakHeatmapData) && peakHeatmapData.length === 7 && Array.isArray(peakHeatmapData[0])) {
+      return peakHeatmapData;
+    }
+    const source = Array.isArray(peakHeatmapData) && peakHeatmapData.length > 0
+      ? peakHeatmapData
+      : (Array.isArray(auditLogs) && auditLogs.length > 0 ? auditLogs : null);
+
+    if (!source) return null;
+
+    const matrix = Array.from({ length: 7 }, () => Array(24).fill(0));
+
+    for (const item of source) {
+      if (item && typeof item.day_of_week === "number" && typeof item.hour === "number") {
+        const d = item.day_of_week;
+        const h = item.hour;
+        if (d >= 0 && d < 7 && h >= 0 && h < 24) {
+          matrix[d][h] += Number(item.count || 1);
+        }
+      } else {
+        const dateStr = item?.created_at || (typeof item === "string" ? item : null);
+        if (!dateStr) continue;
+        const t = new Date(dateStr).getTime();
+        if (Number.isNaN(t)) continue;
+        // Convert to IST (UTC + 5:30)
+        const istDate = new Date(t + 5.5 * 60 * 60 * 1000);
+        const dayIndex = (istDate.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
+        const hour = istDate.getUTCHours(); // 0 .. 23
+        matrix[dayIndex][hour]++;
+      }
+    }
+    return matrix;
+  }, [peakHeatmapData, auditLogs]);
+
+  const flagAdoptionRows = useMemo(() => {
+    const allFlagsList = [
+      ...FEATURE_FLAGS,
+      ...REGISTRO_FLAGS,
+      ...CORE_MODULES,
+    ];
+    return allFlagsList.map(f => {
+      let enabled = true;
+      if (flags[f.key] !== undefined) {
+        enabled = flags[f.key] !== false;
+      } else if (flags.features && flags.features[f.key] !== undefined) {
+        enabled = flags.features[f.key] !== false;
+      } else if (f.key === "diwaliDecor" && typeof diwaliDecorEnabled === "function") {
+        enabled = diwaliDecorEnabled(flags);
+      }
+
+      const matches = Array.isArray(featureUsageTrend)
+        ? featureUsageTrend.filter(u => u.feature === f.key || u.feature === f.key.toLowerCase())
+        : [];
+      const usageCount = matches.length > 0
+        ? matches.reduce((sum, r) => sum + Number(r.count ?? r.users ?? 0), 0)
+        : (Array.isArray(featureUsageTrend) && featureUsageTrend.length > 0 ? 0 : null);
+
+      return {
+        key: f.key,
+        label: f.label,
+        enabled,
+        usageCount,
+      };
+    }).sort((a, b) => (b.usageCount ?? -1) - (a.usageCount ?? -1));
+  }, [flags, featureUsageTrend]);
+
   const presenceSeenThisWeek = new Set(weeklyPresence.flatMap(day => day.users.map(user => user.userId))).size;
   const presenceActivityDays = weeklyPresence.reduce((sum, day) => sum + day.users.length, 0);
   const presencePeakDay = weeklyPresence.reduce((peak, day) => day.users.length > peak.users.length ? day : peak, weeklyPresence[0]);
@@ -5379,6 +5464,78 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   : "—"}
               </strong>
               <small>{`${effectiveRegistroCount ?? 0} of ${allUsers.length} students synced`}</small>
+            </div>
+          </section>
+
+          {/* Peak usage hours heatmap */}
+          <section className="admin-card admin-span-all admin-g-insights insights-heatmap-card" style={{ gridColumn: "1 / -1" }}>
+            <div className="insights-card-head">
+              <span><Activity size={17} color="var(--violet)" /></span>
+              <div>
+                <h2>Peak usage hours</h2>
+                <p>Last 30 days · IST (hourly activity intensity)</p>
+              </div>
+            </div>
+            {peakHeatmap ? (
+              <div className="insights-heatmap-grid">
+                <div className="heatmap-row heatmap-header-row">
+                  <span className="heatmap-label" />
+                  {Array.from({ length: 24 }, (_, hi) => (
+                    <span key={hi} className="heatmap-hour-label">{hi}</span>
+                  ))}
+                </div>
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, di) => (
+                  <div key={day} className="heatmap-row">
+                    <span className="heatmap-label">{day}</span>
+                    {Array.from({ length: 24 }, (_, hi) => {
+                      const val = peakHeatmap?.[di]?.[hi] ?? 0;
+                      const max = Math.max(1, ...(peakHeatmap ? peakHeatmap.flat() : [1]));
+                      const intensity = val > 0 ? Math.max(1, Math.min(5, Math.round((val / max) * 5))) : 0;
+                      return (
+                        <div
+                          key={hi}
+                          className={`heatmap-cell intensity-${intensity}`}
+                          title={`${day} ${hi}:00 — ${val} actions`}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="admin-subtext admin-empty-hint">Collecting data…</p>
+            )}
+          </section>
+
+          {/* Feature flag adoption */}
+          <section className="admin-card admin-span-all admin-g-insights insights-flag-adoption" style={{ gridColumn: "1 / -1" }}>
+            <div className="insights-card-head">
+              <span><Flag size={17} color="var(--violet)" /></span>
+              <div>
+                <h2>Feature flag adoption</h2>
+                <p>Usage events in the last 30 days per feature. Zero events on an enabled flag may mean it's unused.</p>
+              </div>
+            </div>
+            <div className="flag-adoption-table">
+              <div className="flag-adoption-header">
+                <span>Feature</span>
+                <span>Key</span>
+                <span>Status</span>
+                <span style={{ textAlign: "right" }}>Usage</span>
+              </div>
+              {flagAdoptionRows.map(row => (
+                <div
+                  key={row.key}
+                  className={`flag-adoption-row ${!row.enabled ? "is-off" : ""} ${row.enabled && row.usageCount === 0 ? "is-zero" : ""}`}
+                >
+                  <span className="flag-adoption-label">{row.label}</span>
+                  <code className="flag-adoption-key">{row.key}</code>
+                  <span className={`flag-adoption-toggle ${row.enabled ? "is-on" : "is-off"}`}>
+                    {row.enabled ? "ON" : "OFF"}
+                  </span>
+                  <span className="flag-adoption-count">{row.usageCount != null ? `${row.usageCount} events` : "—"}</span>
+                </div>
+              ))}
             </div>
           </section>
 

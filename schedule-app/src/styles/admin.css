@@ -6474,4 +6474,173 @@
   border-left: 3px solid var(--violet);
 }
 
+/* ── Insights Depth: Peak Hours Heatmap & Flag Adoption (Plan 2.3) ── */
+.insights-heatmap-card {
+  overflow: hidden;
+}
+
+.insights-heatmap-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-x: auto;
+  padding: 12px 0 6px;
+}
+
+.heatmap-row {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.heatmap-header-row {
+  margin-bottom: 2px;
+}
+
+.heatmap-label {
+  width: 36px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.heatmap-hour-label {
+  width: 16px;
+  font-size: 8.5px;
+  color: var(--muted);
+  text-align: center;
+  flex-shrink: 0;
+  font-family: var(--mono);
+}
+
+.heatmap-cell {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--surface-hover, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.heatmap-cell:hover {
+  transform: scale(1.25);
+  z-index: 2;
+  border-color: var(--violet);
+}
+
+.heatmap-cell.intensity-0 {
+  background: var(--surface-hover, rgba(255, 255, 255, 0.04));
+}
+
+.heatmap-cell.intensity-1 {
+  background: color-mix(in srgb, var(--violet) 20%, transparent);
+}
+
+.heatmap-cell.intensity-2 {
+  background: color-mix(in srgb, var(--violet) 40%, transparent);
+}
+
+.heatmap-cell.intensity-3 {
+  background: color-mix(in srgb, var(--violet) 60%, transparent);
+}
+
+.heatmap-cell.intensity-4 {
+  background: color-mix(in srgb, var(--violet) 80%, transparent);
+}
+
+.heatmap-cell.intensity-5 {
+  background: var(--violet);
+}
+
+.insights-flag-adoption {
+  overflow: hidden;
+}
+
+.flag-adoption-table {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 10px;
+}
+
+.flag-adoption-header {
+  display: grid;
+  grid-template-columns: 1fr 180px 60px 100px;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+}
+
+.flag-adoption-row {
+  display: grid;
+  grid-template-columns: 1fr 180px 60px 100px;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  align-items: center;
+  background: var(--surface-hover, rgba(255, 255, 255, 0.02));
+  border: 1px solid transparent;
+  transition: background 0.15s ease;
+}
+
+.flag-adoption-row:hover {
+  background: var(--card-hover, rgba(255, 255, 255, 0.05));
+}
+
+.flag-adoption-row.is-off {
+  opacity: 0.45;
+}
+
+.flag-adoption-row.is-zero {
+  background: var(--amber-dim);
+  border-color: color-mix(in srgb, var(--amber, #f59e0b) 28%, transparent);
+}
+
+.flag-adoption-label {
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flag-adoption-key {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flag-adoption-toggle {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.flag-adoption-toggle.is-on {
+  color: var(--live-text, #10b981);
+}
+
+.flag-adoption-toggle.is-off {
+  color: var(--muted);
+}
+
+.flag-adoption-count {
+  text-align: right;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
 
