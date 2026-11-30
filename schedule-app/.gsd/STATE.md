@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase:** 2
-- **Plan:** Ready for Plan 2.2
-- **Status:** Plan 2.1 Complete; Ready for Plan 2.2
+- **Plan:** Ready for Plan 2.3
+- **Status:** Plan 2.2 Complete; Ready for Plan 2.3
 
 ## Roadmap Overview
 - **Phase 1: Quick Wins**
@@ -11,7 +11,7 @@
   - [x] Plan 1.2: Section targeting, Registro adoption % (Commits: 2658d4c, 994b53d)
 - **Phase 2: Medium Features**
   - [x] Plan 2.1: Config diff viewer (Commits: b4182cc, cc506dd)
-  - [ ] Plan 2.2: Time-shift, Conflict detector, Holiday CSV import
+  - [x] Plan 2.2: Time-shift, Conflict detector, Holiday CSV import (Commits: 163322a, 5af828c)
   - [ ] Plan 2.3: Peak hours heatmap, Flag adoption table
 - **Phase 3: Complex Features**
   - [ ] Plan 3.1: Role expiry
