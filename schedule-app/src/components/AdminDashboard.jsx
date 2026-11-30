@@ -529,9 +529,14 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   // New states for added features
   const [pushSubCount, setPushSubCount] = useState("...");
   const [pushTokenCount, setPushTokenCount] = useState(null);
+  const [registroAdopterCount, setRegistroAdopterCount] = useState(null);
   const [skipStats, setSkipStats] = useState([]);
   const [friendPingsCount, setFriendPingsCount] = useState("...");
   const [shareCodes, setShareCodes] = useState([]);
+  const effectiveRegistroCount = useMemo(() => {
+    if (typeof registroAdopterCount === "number") return registroAdopterCount;
+    return (allUsers || []).filter(u => u.courses?._registro != null || u.registro_sync != null).length;
+  }, [registroAdopterCount, allUsers]);
   const [userSectionFilter, setUserSectionFilter] = useState("All");
   const [userCourseFilter, setUserCourseFilter] = useState("");
   const [userStatusFilter, setUserStatusFilter] = useState("all");
@@ -1137,6 +1142,14 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
         } else {
           setPushTokenCount(null);
         }
+
+        try {
+          const { count: regCount } = await supabase
+            .from("profiles")
+            .select("user_id", { count: "exact", head: true })
+            .not("courses->_registro", "is", null);
+          if (typeof regCount === "number") setRegistroAdopterCount(regCount);
+        } catch { }
 
         const { data: stats, error: statsErr } = statsSettled.status === "fulfilled"
           ? (statsSettled.value || {})
@@ -5156,6 +5169,22 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <div className="insights-push-metric">
               <strong>{pushTokenCount ?? "—"}</strong>
               <small>{`of ${allUsers.length} users`}</small>
+            </div>
+          </section>
+
+          {/* Registro sync adoption */}
+          <section className="admin-card admin-g-insights insights-metric-card insights-registro-card">
+            <div className="insights-card-head">
+              <span><RefreshCw size={17} color="var(--violet)" /></span>
+              <div><h2>Registro sync</h2><p>Cohort adoption</p></div>
+            </div>
+            <div className="insights-push-metric">
+              <strong>
+                {effectiveRegistroCount != null && allUsers.length
+                  ? `${Math.round((effectiveRegistroCount / allUsers.length) * 100)}%`
+                  : "—"}
+              </strong>
+              <small>{`${effectiveRegistroCount ?? 0} of ${allUsers.length} students synced`}</small>
             </div>
           </section>
 
