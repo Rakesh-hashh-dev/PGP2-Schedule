@@ -537,6 +537,10 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [skipStats, setSkipStats] = useState([]);
   const [friendPingsCount, setFriendPingsCount] = useState("...");
   const [shareCodes, setShareCodes] = useState([]);
+  const [loginAuditLog, setLoginAuditLog] = useState([]);
+  const [broadcastScheduledAt, setBroadcastScheduledAt] = useState("");
+  const [bulkSectionTarget, setBulkSectionTarget] = useState("");
+  const [bulkAssigning, setBulkAssigning] = useState(false);
   const effectiveRegistroCount = useMemo(() => {
     if (typeof registroAdopterCount === "number") return registroAdopterCount;
     return (allUsers || []).filter(u => u.courses?._registro != null || u.registro_sync != null).length;
@@ -908,6 +912,15 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     return () => watcher.stop();
   }, [flags?.adminRoleExpiries, admin_id]);
 
+  useEffect(() => {
+    if (admin_id) {
+      logAdminAction(admin_id, "admin_sign_in", {
+        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
+        time: new Date().toISOString(),
+      });
+    }
+  }, [admin_id]);
+
   // Realtime presence — who else is in the admin panel right now
   useEffect(() => {
     const ch = supabase.channel("admin-presence", { config: { presence: { key: admin_id } } });
@@ -1117,7 +1130,22 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       if (!handoffResult.error) setHandoffNotes(handoffResult.data || []);
 
       const { data: logs } = await supabase.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(200);
-      if (logs) setAuditLogs(logs);
+      if (logs) {
+        setAuditLogs(logs);
+        const signIns = logs.filter(l => l.action?.toLowerCase().includes("sign_in"));
+        if (signIns.length > 0) setLoginAuditLog(signIns.slice(0, 20));
+      }
+      try {
+        const { data: logins } = await supabase
+          .from("admin_audit_logs")
+          .select("*")
+          .ilike("action", "%sign_in%")
+          .order("created_at", { ascending: false })
+          .limit(20);
+        if (Array.isArray(logins) && logins.length > 0) {
+          setLoginAuditLog(logins);
+        }
+      } catch { }
     }
 
     async function fetchInsightsRpcs() {
@@ -2026,6 +2054,39 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const res = await pushToUserIds(ids, { title: title.trim(), body: body.trim() });
     if (res?.ok) { await logAdminAction(admin_id, "bulk_push", { count: ids.length }); alert(`Queued to ${res.data.queued ?? ids.length} user(s).`); }
     else alert("Failed: " + (res?.data?.error || "unknown"));
+  }
+
+  async function applyBulkSectionAssign() {
+    if (!selectedUserIds.size || !bulkSectionTarget) return;
+    if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
+    if (!confirm(`Move ${selectedUserIds.size} student${selectedUserIds.size > 1 ? "s" : ""} to Section ${bulkSectionTarget}?`)) return;
+    setBulkAssigning(true);
+    try {
+      for (const uid of selectedUserIds) {
+        const u = allUsers.find(x => x.user_id === uid);
+        const updatedCourses = { ...(u?.courses || {}) };
+        for (const k of Object.keys(updatedCourses)) {
+          if (!k.startsWith("_")) updatedCourses[k] = bulkSectionTarget;
+        }
+        await supabase.from("profiles").update({ courses: updatedCourses }).eq("user_id", uid);
+      }
+      setAllUsers(users => users.map(u => {
+        if (!selectedUserIds.has(u.user_id)) return u;
+        const updatedCourses = { ...(u.courses || {}) };
+        for (const k of Object.keys(updatedCourses)) {
+          if (!k.startsWith("_")) updatedCourses[k] = bulkSectionTarget;
+        }
+        return { ...u, courses: updatedCourses, section: bulkSectionTarget };
+      }));
+      await logAdminAction(admin_id, "bulk_section_assign", { target: bulkSectionTarget, count: selectedUserIds.size });
+      setSaveMsg(`Moved ${selectedUserIds.size} students to Section ${bulkSectionTarget}`);
+      setSelectedUserIds(new Set());
+      setBulkSectionTarget("");
+    } catch (err) {
+      alert(`Could not complete bulk section assignment: ${err.message}`);
+    } finally {
+      setBulkAssigning(false);
+    }
   }
 
   // ── Re-engagement push to inactive users ──
@@ -4371,12 +4432,50 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                     <div><span>Action</span><strong>{pushMode === "schedule" ? "Stage scheduled push" : "Send live push"}</strong><small>{pushMode === "schedule" ? "Save configuration to activate" : "Affects real recipients"}</small></div>
                   </div>
 
-                  <PushPreview title={pushTitle} body={pushBody} url={pushUrl} image={pushPoster} when={pushMode === "schedule" && pushScheduleDate && pushScheduleTime ? `${pushScheduleDate} · ${pushScheduleTime}` : "now"} />
+                  <PushPreview title={pushTitle} body={pushBody} url={pushUrl} image={pushPoster} when={broadcastScheduledAt ? `${new Date(broadcastScheduledAt).toLocaleDateString("en-IN")} · ${new Date(broadcastScheduledAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : pushMode === "schedule" && pushScheduleDate && pushScheduleTime ? `${pushScheduleDate} · ${pushScheduleTime}` : "now"} />
+
+                  <div className="admin-field-row" style={{ alignItems: "center", gap: 10, margin: "10px 0" }}>
+                    <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>Schedule for later</label>
+                    <input
+                      type="datetime-local"
+                      className="admin-input"
+                      style={{ maxWidth: 220 }}
+                      value={broadcastScheduledAt}
+                      onChange={e => setBroadcastScheduledAt(e.target.value)}
+                      min={new Date().toISOString().slice(0, 16)}
+                    />
+                    {broadcastScheduledAt && (
+                      <button type="button" className="admin-btn outline" style={{ fontSize: 11, padding: "4px 8px" }} onClick={() => setBroadcastScheduledAt("")}>
+                        Send now instead
+                      </button>
+                    )}
+                  </div>
 
                   <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
                     <button className="admin-btn primary" onClick={() => {
                       if (pushPoster.trim() && !pushImage(pushPoster)) return alert("Use an HTTPS image URL or a path starting with /.");
-                      if (pushMode === "schedule") {
+                      if (broadcastScheduledAt) {
+                        if (new Date(broadcastScheduledAt).getTime() <= Date.now()) return alert("Choose a future date and time for a scheduled broadcast.");
+                        if (!pushTitle.trim() || !pushBody.trim()) return alert("Fill in title and message.");
+                        const scheduled = {
+                          id: Date.now().toString(),
+                          sendAt: new Date(broadcastScheduledAt).toISOString(),
+                          title: pushTitle.trim(),
+                          body: pushBody.trim(),
+                          url: pushUrl.trim() || "/",
+                          image: pushImage(pushPoster),
+                          target: pushTarget,
+                          section: pushTarget.startsWith("section_") ? pushTarget.replace("section_", "") : null,
+                          createdBy: admin_id,
+                          createdAt: new Date().toISOString(),
+                        };
+                        setFlags(f => ({
+                          ...f,
+                          scheduledBroadcasts: [...(f.scheduledBroadcasts || []), scheduled],
+                        }));
+                        setPushTitle(""); setPushBody(""); setPushUrl(""); setPushPoster(""); setBroadcastScheduledAt("");
+                        setPushResult("Broadcast scheduled successfully (Review & Deploy Config to apply).");
+                      } else if (pushMode === "schedule") {
                         if (!pushScheduleDate || !pushScheduleTime) return alert("Choose both a date and time for the scheduled push.");
                         if (pushTarget !== "all") return alert("Scheduled pushes currently go to everyone. For a targeted push, clear the schedule and send now.");
                         if (!pushTitle.trim() || !pushBody.trim()) return alert("Fill in title and message.");
@@ -4401,8 +4500,8 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                       } else {
                         sendPushBroadcast();
                       }
-                    }} disabled={pushSending || (pushMode === "schedule" ? (!pushScheduleDate || !pushScheduleTime) : isReadOnlyAdmin)}>
-                      <BellRing size={14} /> {pushSending ? "Sending..." : (pushMode === "schedule" ? "Stage scheduled push" : pushTarget !== "all" ? "Send to audience now" : "Send to all subscribers now")}
+                    }} disabled={pushSending || (broadcastScheduledAt ? false : pushMode === "schedule" ? (!pushScheduleDate || !pushScheduleTime) : isReadOnlyAdmin)}>
+                      <BellRing size={14} /> {pushSending ? "Sending..." : broadcastScheduledAt ? "Stage scheduled broadcast" : (pushMode === "schedule" ? "Stage scheduled push" : pushTarget !== "all" ? "Send to audience now" : "Send to all subscribers now")}
                     </button>
                     <span className="admin-subtext" style={{ margin: 0, fontWeight: 600 }}>
                       {pushTarget === "all"
@@ -4413,9 +4512,41 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                       <BellRing size={14} /> Send test to me
                     </button>
                     {pushResult && (
-                      <span className="admin-subtext" role="status" style={{ margin: 0, color: pushResult.startsWith("Sent") || pushResult.startsWith("Push scheduled") || pushResult.startsWith("Test") ? "var(--live)" : "var(--danger)" }}>{pushResult}</span>
+                      <span className="admin-subtext" role="status" style={{ margin: 0, color: pushResult.startsWith("Sent") || pushResult.startsWith("Push scheduled") || pushResult.startsWith("Broadcast scheduled") || pushResult.startsWith("Test") ? "var(--live)" : "var(--danger)" }}>{pushResult}</span>
                     )}
                   </div>
+
+                  {((flags.scheduledBroadcasts || []).length > 0) && (
+                    <div className="scheduled-broadcasts-queue">
+                      <div className="scheduled-queue-head">
+                        <strong>Scheduled Broadcasts Queue</strong>
+                        <span className="admin-subtext">{(flags.scheduledBroadcasts || []).length} pending</span>
+                      </div>
+                      <div className="scheduled-queue-list">
+                        {(flags.scheduledBroadcasts || []).map(item => (
+                          <div key={item.id} className="scheduled-queue-item">
+                            <div>
+                              <strong>{item.title}</strong>
+                              <small>Send at: {new Date(item.sendAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} · Target: {item.target === "all" ? "Everyone" : item.target}</small>
+                            </div>
+                            <button
+                              type="button"
+                              className="admin-btn danger"
+                              style={{ fontSize: 11, padding: "2px 8px" }}
+                              onClick={() => {
+                                setFlags(f => ({
+                                  ...f,
+                                  scheduledBroadcasts: (f.scheduledBroadcasts || []).filter(x => x.id !== item.id),
+                                }));
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -5100,6 +5231,29 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             ].map(([id, label, count]) => <button type="button" className={userStatusFilter === id ? "is-active" : ""} aria-pressed={userStatusFilter === id} onClick={() => setUserStatusFilter(id)} key={id}>{label}<span>{count}</span></button>)}
           </div>
 
+          {/* Bulk section assignment tool */}
+          <section className="admin-card admin-g-users admin-users-section-assign">
+            <div className="admin-card-head">
+              <h3>Bulk section assignment</h3>
+            </div>
+            <p className="admin-subtext">Move multiple students between sections. Select students from the directory below, choose target section, and apply.</p>
+            <div className="admin-field-row" style={{ alignItems: "center", gap: 10 }}>
+              <span className="admin-subtext" style={{ fontWeight: 600 }}>{selectedUserIds.size} selected</span>
+              <select className="admin-input" style={{ maxWidth: 180 }} value={bulkSectionTarget} onChange={e => setBulkSectionTarget(e.target.value)}>
+                <option value="">Move to section…</option>
+                <option value="A">Section A</option>
+                <option value="B">Section B</option>
+              </select>
+              <button
+                className="admin-btn primary"
+                disabled={!selectedUserIds.size || !bulkSectionTarget || bulkAssigning || isReadOnlyAdmin}
+                onClick={applyBulkSectionAssign}
+              >
+                {bulkAssigning ? "Applying…" : `Apply to ${selectedUserIds.size} student${selectedUserIds.size !== 1 ? "s" : ""}`}
+              </button>
+            </div>
+          </section>
+
           <div className="admin-users-results-bar">
             <label>
               <input type="checkbox" aria-label="Select all filtered users" checked={filteredUsers.length > 0 && filteredUsers.every(u => selectedUserIds.has(u.user_id))} onChange={e => {
@@ -5115,7 +5269,28 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
           {selectedUserIds.size > 0 && (
              <div className="admin-users-bulkbar">
                 <span><Check size={14} /> {selectedUserIds.size} selected</span>
-                <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                   <select
+                     className="admin-input"
+                     style={{ maxWidth: 130, height: 28, fontSize: 11, padding: "2px 6px" }}
+                     value={bulkSectionTarget}
+                     onChange={e => setBulkSectionTarget(e.target.value)}
+                   >
+                     <option value="">Move section…</option>
+                     <option value="A">Section A</option>
+                     <option value="B">Section B</option>
+                   </select>
+                   {bulkSectionTarget && (
+                     <button
+                       className="admin-btn primary"
+                       style={{ height: 28, fontSize: 11, padding: "0 8px" }}
+                       onClick={applyBulkSectionAssign}
+                       disabled={bulkAssigning || isReadOnlyAdmin}
+                     >
+                       {bulkAssigning ? "…" : "Apply"}
+                     </button>
+                   )}
+
                    <button className="admin-btn danger" onClick={() => {
                       if (!confirm(`Ban ${selectedUserIds.size} selected user${selectedUserIds.size > 1 ? "s" : ""}? Takes effect on next Deploy.`)) return;
                       const next = [...(flags.bannedUsers || [])];
@@ -6132,6 +6307,34 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   </div>
                 );
               })}
+            </div>
+          </section>
+
+          {/* Admin login audit log */}
+          <section className="admin-card admin-g-system system-control-card system-audit-card">
+            <h2><Shield size={20} color="var(--blue-text, var(--blue))" /> Admin sign-in log <AdminActionBadge mode="live" /></h2>
+            <p className="admin-subtext">Recent administrator logins with timestamps and device/browser details. Spot unexpected access.</p>
+            <div className="audit-log-list">
+              {loginAuditLog.length === 0 ? (
+                <div className="admin-empty">No sign-in events recorded yet.</div>
+              ) : (
+                loginAuditLog.map((entry, i) => {
+                  const u = allUsers.find(x => x.user_id === (entry.admin_id || entry.user_id));
+                  const ua = entry.details?.userAgent || entry.metadata?.userAgent || "";
+                  return (
+                    <div key={entry.id || i} className="audit-log-row">
+                      <Avatar name={u?.name || entry.admin_id || "Admin"} email={u?.email} size={28} />
+                      <div className="audit-log-meta">
+                        <strong>{u?.name || entry.admin_id || "Admin"}</strong>
+                        <small>{new Date(entry.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</small>
+                      </div>
+                      {ua && (
+                        <code className="audit-log-agent" title={ua}>{ua.slice(0, 60)}</code>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </section>
 
