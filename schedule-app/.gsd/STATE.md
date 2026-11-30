@@ -2,8 +2,8 @@
 
 ## Current Position
 - **Phase:** 3
-- **Plan:** Ready for Plan 3.1
-- **Status:** Phase 2 Complete; Ready for Phase 3 (Plan 3.1: Role expiry)
+- **Plan:** Ready for Plan 3.2
+- **Status:** Plan 3.1 Complete; Ready for Plan 3.2 (Login audit, Scheduled broadcast, Bulk section assign)
 
 ## Roadmap Overview
 - **Phase 1: Quick Wins**
@@ -14,7 +14,7 @@
   - [x] Plan 2.2: Time-shift, Conflict detector, Holiday CSV import (Commits: 163322a, 5af828c)
   - [x] Plan 2.3: Peak hours heatmap, Flag adoption table (Commit: e758e9c)
 - **Phase 3: Complex Features**
-  - [ ] Plan 3.1: Role expiry
+  - [x] Plan 3.1: Role expiry (Commit: 1c1ce86)
   - [ ] Plan 3.2: Login audit, Scheduled broadcast, Bulk section assign
   - [ ] Plan 3.3: Nudge preview, Maintenance scheduler, SW version inspector
 
