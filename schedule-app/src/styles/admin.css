@@ -6389,3 +6389,72 @@
    with no pet underneath, scale them up and drop them to the tile's centre —
    the same move as .pet-hat-art on the student wardrobe. */
 .companion-hat-art .dg-pet-hat { inset: 0; width: 100%; height: 100%; translate: 0 32%; scale: 1.45; }
+
+/* ── Config Diff Viewer (Plan 2.1) ── */
+.config-diff-panel {
+  max-height: 420px;
+  overflow-y: auto;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  display: grid;
+  gap: 2px;
+}
+.config-diff-row {
+  display: flex;
+  padding: 6px 10px;
+  border-radius: 6px;
+  align-items: baseline;
+  gap: 8px;
+}
+.config-diff-row.is-added {
+  background: rgba(31, 169, 113, 0.1);
+  color: var(--live-text, #059669);
+}
+.config-diff-row.is-removed {
+  background: rgba(192, 57, 43, 0.08);
+  color: var(--danger, #dc2626);
+}
+.config-diff-row.is-changed {
+  background: rgba(201, 136, 43, 0.1);
+}
+.config-diff-prev {
+  text-decoration: line-through;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.config-diff-next {
+  color: var(--amber-text, #b45309);
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.config-diff-key {
+  font-weight: 700;
+  min-width: 180px;
+  flex-shrink: 0;
+}
+.config-diff-arrow {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.apw-diff-tag {
+  font-size: 9px;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 800;
+  margin-left: 8px;
+  letter-spacing: 0.4px;
+}
+.apw-diff-tag.is-added {
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+}
+.apw-diff-tag.is-removed {
+  background: rgba(239, 68, 68, 0.16);
+  color: #dc2626;
+}
+.apw-diff-tag.is-changed {
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+

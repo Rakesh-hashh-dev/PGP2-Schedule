@@ -195,8 +195,10 @@ function computeVisualDiff(domain, before = {}, proposed = {}) {
   const flagDiffs = [];
   for (const k of allKeys) {
     if (canonicalJson(bFlags[k]) !== canonicalJson(pFlags[k])) {
+      const type = bFlags[k] === undefined ? 'added' : pFlags[k] === undefined ? 'removed' : 'changed';
       flagDiffs.push({
         key: k,
+        type,
         before: bFlags[k],
         proposed: pFlags[k],
       });
@@ -210,6 +212,7 @@ export default function AdminPublishWorkspace({
   role,
   flags,
   originalFlags,
+  stagedDiff,
   announcement,
   originalAnnouncement,
   onPublished,
@@ -702,25 +705,34 @@ export default function AdminPublishWorkspace({
 
                     {/* System Diff */}
                     {visualDiff?.domain === 'system' && (
-                      <div className="apw-sys-diff-table">
+                      <div className="apw-sys-diff-table config-diff-panel">
                         <div className="apw-sys-row apw-sys-head">
                           <span>Setting / Flag Key</span>
                           <span>Live Server Value</span>
                           <span />
                           <span>Staged Proposal</span>
                         </div>
-                        {visualDiff.flagDiffs.map(({ key, before, proposed }) => (
-                          <div key={key} className="apw-sys-row">
-                            <span className="apw-sys-key"><code>{key}</code></span>
-                            <span className="apw-sys-val apw-val-before">
-                              {typeof before === 'boolean' ? String(before) : JSON.stringify(before) || 'unset'}
-                            </span>
-                            <ArrowRight size={13} className="apw-sys-arrow" />
-                            <span className="apw-sys-val apw-val-proposed">
-                              {typeof proposed === 'boolean' ? String(proposed) : JSON.stringify(proposed) || 'unset'}
-                            </span>
+                        {visualDiff.flagDiffs.length === 0 ? (
+                          <div className="apw-empty-diff" style={{ padding: "16px" }}>
+                            <p className="admin-subtext">No changes staged.</p>
                           </div>
-                        ))}
+                        ) : (
+                          visualDiff.flagDiffs.map(({ key, type, before, proposed }) => (
+                            <div key={key} className={`apw-sys-row config-diff-row is-${type || 'changed'}`}>
+                              <span className="apw-sys-key config-diff-key">
+                                <code>{key}</code>
+                                <span className={`apw-diff-tag is-${type || 'changed'}`}>{type || 'changed'}</span>
+                              </span>
+                              <span className="apw-sys-val apw-val-before config-diff-prev">
+                                {before === undefined ? 'unset' : (typeof before === 'boolean' ? String(before) : JSON.stringify(before))}
+                              </span>
+                              <ArrowRight size={13} className="apw-sys-arrow config-diff-arrow" />
+                              <span className="apw-sys-val apw-val-proposed config-diff-next">
+                                {proposed === undefined ? 'removed' : (typeof proposed === 'boolean' ? String(proposed) : JSON.stringify(proposed))}
+                              </span>
+                            </div>
+                          ))
+                        )}
                       </div>
                     )}
                   </>

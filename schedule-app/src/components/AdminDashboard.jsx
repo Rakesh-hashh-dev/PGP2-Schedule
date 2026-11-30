@@ -29,6 +29,7 @@ import "../styles/content-hub.css";
 import "../styles/broadcast-composers.css";
 import { Users, Megaphone, Flag, Save, Trash2, ShieldAlert, Check, CheckCircle2, Search, RefreshCw, AlertTriangle, CalendarDays, XCircle, VenetianMask, Ban, Terminal, Clock, Database, FileText, X, BellRing, Sparkles, Pencil, BarChart2, GraduationCap, PartyPopper, CloudOff, Shield, Smartphone, Copy, Activity, ChevronRight, Clock3, Download, Filter, Eye, ListFilter, PawPrint, BookOpen, Zap, Info } from "lucide-react";
 import { PlacementIcon, ExamIcon, CelebrationIcon, CancelClassIcon } from "./PremiumIcons.jsx";
+import { diffFlags } from "../lib/configDiff.js";
 import { supabase } from "../lib/supabase";
 import { logAdminAction } from "../lib/adminAudit.js";
 import { listAdminRoles, setAdminRole, removeAdminRole, myAdminRole, READ_ONLY_MESSAGE,ROLE_DESCRIPTIONS } from "../lib/adminRoles.js";
@@ -458,6 +459,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   }
   const [forceDeployReady, setForceDeployReady] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [stagedDiff, setStagedDiff] = useState(null);
   const [adminConfirm, setAdminConfirm] = useState(null);
   const [adminConfirmValue, setAdminConfirmValue] = useState("");
   const [adminConfirmBusy, setAdminConfirmBusy] = useState(false);
@@ -1274,6 +1276,8 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   async function openReviewChanges() {
     setReviewDrift(null);
+    const diff = diffFlags(originalFlags, preparedFlags || flags);
+    setStagedDiff(diff);
     setReviewOpen(true);
     if (!loadedUpdatedAt) return;
     const { data: cur } = await supabase.from("system_config").select("updated_at").eq("id", "global").single();
@@ -6304,6 +6308,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             role={myRole}
             flags={preparedFlags}
             originalFlags={originalFlags}
+            stagedDiff={stagedDiff}
             announcement={activeAnnouncement}
             originalAnnouncement={originalAnnouncement}
             scheduleAt={scheduleDeployAt}
