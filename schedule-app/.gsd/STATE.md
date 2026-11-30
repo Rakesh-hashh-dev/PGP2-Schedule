@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase:** 2
-- **Plan:** Ready for Plan 2.3
-- **Status:** Plan 2.2 Complete; Ready for Plan 2.3
+- **Phase:** 3
+- **Plan:** Ready for Plan 3.1
+- **Status:** Phase 2 Complete; Ready for Phase 3 (Plan 3.1: Role expiry)
 
 ## Roadmap Overview
 - **Phase 1: Quick Wins**
@@ -12,7 +12,7 @@
 - **Phase 2: Medium Features**
   - [x] Plan 2.1: Config diff viewer (Commits: b4182cc, cc506dd)
   - [x] Plan 2.2: Time-shift, Conflict detector, Holiday CSV import (Commits: 163322a, 5af828c)
-  - [ ] Plan 2.3: Peak hours heatmap, Flag adoption table
+  - [x] Plan 2.3: Peak hours heatmap, Flag adoption table (Commit: e758e9c)
 - **Phase 3: Complex Features**
   - [ ] Plan 3.1: Role expiry
   - [ ] Plan 3.2: Login audit, Scheduled broadcast, Bulk section assign
