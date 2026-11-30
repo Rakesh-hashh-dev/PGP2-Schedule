@@ -1,16 +1,16 @@
 # Project State
 
 ## Current Position
-- **Phase:** 1 Complete
-- **Plan:** Ready for Phase 2 (Plan 2.1)
-- **Status:** Phase 1 Fully Completed & Verified
+- **Phase:** 2
+- **Plan:** Ready for Plan 2.2
+- **Status:** Plan 2.1 Complete; Ready for Plan 2.2
 
 ## Roadmap Overview
 - **Phase 1: Quick Wins**
   - [x] Plan 1.1: Push tokens, Export CSV, Cache bust reason (Commits: a48c040, 1077816, 3d72161)
   - [x] Plan 1.2: Section targeting, Registro adoption % (Commits: 2658d4c, 994b53d)
 - **Phase 2: Medium Features**
-  - [ ] Plan 2.1: Config diff viewer
+  - [x] Plan 2.1: Config diff viewer (Commits: b4182cc, cc506dd)
   - [ ] Plan 2.2: Time-shift, Conflict detector, Holiday CSV import
   - [ ] Plan 2.3: Peak hours heatmap, Flag adoption table
 - **Phase 3: Complex Features**
