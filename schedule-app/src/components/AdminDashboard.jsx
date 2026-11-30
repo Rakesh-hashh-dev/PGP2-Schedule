@@ -528,6 +528,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   // New states for added features
   const [pushSubCount, setPushSubCount] = useState("...");
+  const [pushTokenCount, setPushTokenCount] = useState(null);
   const [skipStats, setSkipStats] = useState([]);
   const [friendPingsCount, setFriendPingsCount] = useState("...");
   const [shareCodes, setShareCodes] = useState([]);
@@ -1103,18 +1104,43 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
     async function fetchExtraAdminStats() {
       try {
-        const riskResult = await supabase.rpc("admin_attendance_risk");
-        setAttendanceRiskUnavailable(Boolean(riskResult.error));
-        if (!riskResult.error) setAttendanceRisk(riskResult.data || []);
-        const { data: sc } = await supabase.from("share_codes").select("*");
-        if (sc) setShareCodes(sc);
-
         // push_subscriptions / friend_pings / attendance are RLS-locked to the
         // requesting user, so counting them client-side only sees the admin's
         // own rows. get_admin_stats() (SECURITY DEFINER) returns true
         // cohort-wide aggregates; fall back to the clipped counts if the RPC
         // is ever dropped.
-        const { data: stats, error: statsErr } = await supabase.rpc("get_admin_stats");
+        const [riskSettled, shareSettled, pushTokenSettled, statsSettled] = await Promise.allSettled([
+          supabase.rpc("admin_attendance_risk"),
+          supabase.from("share_codes").select("*"),
+          supabase.from("push_subscriptions").select("user_id", { count: "exact", head: true }),
+          supabase.rpc("get_admin_stats"),
+        ]);
+
+        if (riskSettled.status === "fulfilled") {
+          const riskResult = riskSettled.value;
+          setAttendanceRiskUnavailable(Boolean(riskResult?.error));
+          if (!riskResult?.error) setAttendanceRisk(riskResult?.data || []);
+        } else {
+          setAttendanceRiskUnavailable(true);
+        }
+
+        if (shareSettled.status === "fulfilled" && shareSettled.value?.data) {
+          setShareCodes(shareSettled.value.data);
+        }
+
+        if (
+          pushTokenSettled.status === "fulfilled"
+          && !pushTokenSettled.value?.error
+          && typeof pushTokenSettled.value?.count === "number"
+        ) {
+          setPushTokenCount(pushTokenSettled.value.count);
+        } else {
+          setPushTokenCount(null);
+        }
+
+        const { data: stats, error: statsErr } = statsSettled.status === "fulfilled"
+          ? (statsSettled.value || {})
+          : { error: true };
         if (!statsErr && stats) {
           setPushSubCount(stats.push_subscriptions ?? 0);
           setFriendPingsCount(stats.friend_pings ?? 0);
@@ -5085,6 +5111,18 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             </div>
             <div className="insights-feature-list">
               {FEATURE_FLAGS.map(feature => <span key={feature.key} className={flags[feature.key] !== false ? "is-on" : "is-off"}><i />{feature.label}<small>{flags[feature.key] !== false ? "On" : "Off"}</small></span>)}
+            </div>
+          </section>
+
+          {/* Push subscriptions */}
+          <section className="admin-card admin-g-insights insights-metric-card insights-push-card">
+            <div className="insights-card-head">
+              <span><BellRing size={17} /></span>
+              <div><h2>Push subscriptions</h2><p>Live token count from Supabase</p></div>
+            </div>
+            <div className="insights-push-metric">
+              <strong>{pushTokenCount ?? "—"}</strong>
+              <small>{`of ${allUsers.length} users`}</small>
             </div>
           </section>
 

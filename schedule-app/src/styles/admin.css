@@ -3062,6 +3062,10 @@
 .insights-feature-list .is-on i { background: var(--live); }
 .insights-feature-list small { color: inherit; font-size: 8px; font-weight: 800; }
 .insights-feature-list .is-on small { color: var(--live-text); }
+.insights-push-metric { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--bg) 70%, var(--card)); }
+.insights-push-metric strong, .insights-push-metric small { display: block; }
+.insights-push-metric strong { margin: 2px 0; font-family: var(--display); font-size: 26px; line-height: 1.1; }
+.insights-push-metric small { color: var(--muted); font-size: 10px; }
 
 .insights-service-health { border-color: color-mix(in srgb, var(--live) 23%, var(--border)); }
 .insights-health-summary { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid color-mix(in srgb, var(--live) 28%, var(--border)); border-radius: 999px; color: var(--live-text); font-size: 9.5px; font-weight: 750; white-space: nowrap; }
