@@ -2080,7 +2080,15 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       setOriginalFlags(updatedFlags);
 
       try {
+        // Must subscribe before send — Supabase Realtime requires the channel
+        // to be joined (SUBSCRIBED) before it can broadcast to other clients.
         const chan = supabase.channel("system-broadcast");
+        await new Promise((resolve, reject) => {
+          chan.subscribe((status) => {
+            if (status === "SUBSCRIBED") resolve();
+            else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") reject(new Error(status));
+          });
+        });
         await chan.send({
           type: "broadcast",
           event: "cache-bust",
