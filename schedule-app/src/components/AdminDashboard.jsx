@@ -2076,18 +2076,21 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   }
 
   const [cacheBusting, setCacheBusting] = useState(false);
+  const [cacheBustReason, setCacheBustReason] = useState("");
 
   async function triggerEmergencyCacheBust() {
     if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
     setCacheBusting(true);
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
+    const trimmedReason = cacheBustReason.trim();
 
     try {
       const updatedFlags = {
         ...flags,
         cacheBustEpoch: now,
         cacheBustAt: nowIso,
+        ...(trimmedReason ? { cacheBustReason: trimmedReason } : {}),
       };
 
       const { error } = await supabase
@@ -2118,12 +2121,12 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
         await chan.send({
           type: "broadcast",
           event: "cache-bust",
-          payload: { epoch: now, timestamp: nowIso },
+          payload: { epoch: now, timestamp: nowIso, reason: trimmedReason || null },
         });
         supabase.removeChannel(chan);
       } catch { }
 
-      await logAdminAction(admin_id, "emergency_cache_bust", { epoch: now, timestamp: nowIso });
+      await logAdminAction(admin_id, "emergency_cache_bust", { epoch: now, timestamp: nowIso, reason: trimmedReason || null });
       setSaveMsg("Emergency cache-bust published! All student clients will wipe stale caches and pull the latest release.");
     } catch (e) {
       setSaveMsg("Cache-bust failed: " + e.message);
@@ -5812,15 +5815,28 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   </small>
                 )}
               </div>
-              <button
-                type="button"
-                className="admin-btn"
-                style={{ background: "var(--amber, #f59e0b)", color: "#111", fontWeight: 700, border: "none" }}
-                onClick={requestEmergencyCacheBust}
-                disabled={isReadOnlyAdmin || cacheBusting}
-              >
-                <Zap size={14} /> {cacheBusting ? "Purging…" : "Purge & Fix Clients"}
-              </button>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
+                <input
+                  type="text"
+                  className="admin-input"
+                  style={{ fontSize: 12, padding: "5px 9px", width: "100%", maxWidth: 220 }}
+                  placeholder="Reason for reload (optional)"
+                  value={cacheBustReason}
+                  onChange={e => setCacheBustReason(e.target.value)}
+                  maxLength={80}
+                  disabled={isReadOnlyAdmin || cacheBusting}
+                  aria-label="Reason for cache reload shown to students"
+                />
+                <button
+                  type="button"
+                  className="admin-btn"
+                  style={{ background: "var(--amber, #f59e0b)", color: "#111", fontWeight: 700, border: "none" }}
+                  onClick={requestEmergencyCacheBust}
+                  disabled={isReadOnlyAdmin || cacheBusting}
+                >
+                  <Zap size={14} /> {cacheBusting ? "Purging…" : "Purge & Fix Clients"}
+                </button>
+              </div>
             </div>
           </section>
 

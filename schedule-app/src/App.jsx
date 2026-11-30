@@ -702,6 +702,19 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   });
   const [dismissedFeedbackKeys, setDismissedFeedbackKeys] = useState(() => loadDismissedFeedbackAlerts());
   const [registroToast, setRegistroToast] = useState(null);
+  const [cacheBustToast, setCacheBustToast] = useState(null);
+
+  useEffect(() => {
+    try {
+      const reason = sessionStorage.getItem("pgp2.cache-bust-reason");
+      if (reason) {
+        sessionStorage.removeItem("pgp2.cache-bust-reason");
+        setCacheBustToast(`Refreshed: ${reason}`);
+        const t = setTimeout(() => setCacheBustToast(null), 6000);
+        return () => clearTimeout(t);
+      }
+    } catch { }
+  }, []);
   const [openRegistroSyncSignal, setOpenRegistroSyncSignal] = useState(0);
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [showIOSInstallHint, setShowIOSInstallHint] = useState(false);
@@ -1142,6 +1155,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
             if (remoteBustEpoch > seenEpoch) {
               localStorage.setItem(BUST_KEY, String(remoteBustEpoch));
               try { localStorage.removeItem("pgp2-feed-cache"); } catch { }
+              const reason = sysConfigRes.data?.flags?.cacheBustReason;
+              if (reason) {
+                try { sessionStorage.setItem("pgp2.cache-bust-reason", reason); } catch { }
+              }
               if (window.caches) {
                 caches.keys().then(names => Promise.all(names.map(n => caches.delete(n)))).finally(() => {
                   window.location.reload();
@@ -1497,6 +1514,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
           if (epoch > seenEpoch) {
             localStorage.setItem(BUST_KEY, String(epoch));
             try { localStorage.removeItem("pgp2-feed-cache"); } catch { }
+            const reason = payload?.payload?.reason;
+            if (reason) {
+              try { sessionStorage.setItem("pgp2.cache-bust-reason", reason); } catch { }
+            }
             if (window.caches) {
               caches.keys().then(names => Promise.all(names.map(n => caches.delete(n)))).finally(() => {
                 window.location.reload();
@@ -3199,6 +3220,13 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       {registroToast && (
         <div className="app-toast" role="status" aria-live="polite">
           <RefreshCw size={15} aria-hidden="true" /> {registroToast}
+        </div>
+      )}
+
+      {/* ── Cache bust reload reason toast ── */}
+      {cacheBustToast && (
+        <div className="app-toast" role="status" aria-live="polite">
+          <RefreshCw size={15} aria-hidden="true" /> {cacheBustToast}
         </div>
       )}
 
