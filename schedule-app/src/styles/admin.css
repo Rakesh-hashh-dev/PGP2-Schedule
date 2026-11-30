@@ -6458,3 +6458,20 @@
   color: #b45309;
 }
 
+/* ── Schedule Conflicts & Power Tools (Plan 2.2) ── */
+.admin-conflict-warn {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--amber-dim);
+  color: var(--amber-text);
+  font-size: 12px;
+  font-weight: 600;
+  margin: 8px 0;
+  border: 1px solid color-mix(in srgb, var(--amber, #f59e0b) 35%, transparent);
+}
+
+.schedule-time-shift {
+  border-left: 3px solid var(--violet);
+}
+
+

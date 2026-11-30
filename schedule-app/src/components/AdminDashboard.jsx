@@ -30,6 +30,7 @@ import "../styles/broadcast-composers.css";
 import { Users, Megaphone, Flag, Save, Trash2, ShieldAlert, Check, CheckCircle2, Search, RefreshCw, AlertTriangle, CalendarDays, XCircle, VenetianMask, Ban, Terminal, Clock, Database, FileText, X, BellRing, Sparkles, Pencil, BarChart2, GraduationCap, PartyPopper, CloudOff, Shield, Smartphone, Copy, Activity, ChevronRight, Clock3, Download, Filter, Eye, ListFilter, PawPrint, BookOpen, Zap, Info } from "lucide-react";
 import { PlacementIcon, ExamIcon, CelebrationIcon, CancelClassIcon } from "./PremiumIcons.jsx";
 import { diffFlags } from "../lib/configDiff.js";
+import { detectConflicts } from "../lib/scheduleConflicts.js";
 import { supabase } from "../lib/supabase";
 import { logAdminAction } from "../lib/adminAudit.js";
 import { listAdminRoles, setAdminRole, removeAdminRole, myAdminRole, READ_ONLY_MESSAGE,ROLE_DESCRIPTIONS } from "../lib/adminRoles.js";
@@ -581,6 +582,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [announcementSeverity, setAnnouncementSeverity] = useState("info"); // banner severity
   const [holidayStart, setHolidayStart] = useState("");
   const [holidayEnd, setHolidayEnd] = useState("");
+  const [holidayCsvInput, setHolidayCsvInput] = useState("");
+  const [shiftCourseCode, setShiftCourseCode] = useState("");
+  const [shiftMinutes, setShiftMinutes] = useState(0);
+  const [shiftFromDate, setShiftFromDate] = useState("");
+  const [conflictWarnings, setConflictWarnings] = useState([]);
   const [relocFrom, setRelocFrom] = useState("");
   const [relocTo, setRelocTo] = useState("");
   const [relocStart, setRelocStart] = useState("");
@@ -1409,6 +1415,98 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     logAdminAction(admin_id, "holiday_cancel", { start: holidayStart, end: holidayEnd, count: affected.length });
     setHolidayStart(""); setHolidayEnd("");
     alert(`Staged ${affected.length} cancellations. Review & Deploy Config to apply.`);
+  }
+
+  function shiftTimeStr(timeStr, deltaMinutes) {
+    if (!timeStr) return timeStr;
+    const [h, m] = timeStr.split(":").map(Number);
+    if (isNaN(h) || isNaN(m)) return timeStr;
+    let totalM = h * 60 + m + deltaMinutes;
+    totalM = ((totalM % 1440) + 1440) % 1440;
+    const newH = String(Math.floor(totalM / 60)).padStart(2, "0");
+    const newM = String(totalM % 60).padStart(2, "0");
+    return `${newH}:${newM}`;
+  }
+
+  function applyBulkTimeShift() {
+    if (!shiftCourseCode || !shiftMinutes || !shiftFromDate) {
+      return alert("Pick course, shift minutes, and starting date.");
+    }
+    const affected = liveSchedule.filter(c => c.code === shiftCourseCode && c.date >= shiftFromDate && c.type !== "break");
+    if (affected.length === 0) return alert(`No sessions of ${shiftCourseCode} found from ${shiftFromDate} onwards.`);
+    if (!confirm(`Shift ${affected.length} session(s) of ${shiftCourseCode} by ${shiftMinutes > 0 ? `+${shiftMinutes}` : shiftMinutes} minutes from ${shiftFromDate}? Stages overrides — Review & Deploy to apply.`)) return;
+
+    const next = { ...(flags.classOverrides || {}) };
+    affected.forEach(c => {
+      const key = classOverrideKey(c);
+      const existing = next[c.date]?.[key] || {};
+      const newStart = shiftTimeStr(existing.start || c.startTime, shiftMinutes);
+      const newEnd = shiftTimeStr(existing.end || c.endTime, shiftMinutes);
+      next[c.date] = {
+        ...(next[c.date] || {}),
+        [key]: {
+          type: "class",
+          ...existing,
+          start: newStart,
+          end: newEnd,
+          modifiedAt: new Date().toISOString(),
+          modifiedBy: admin_id,
+        },
+      };
+    });
+
+    setFlags({ ...flags, classOverrides: next });
+    logAdminAction(admin_id, "bulk_time_shift", { course: shiftCourseCode, minutes: shiftMinutes, fromDate: shiftFromDate, count: affected.length });
+    alert(`Staged time shift for ${affected.length} session(s). Review & Deploy Config to apply.`);
+    setShiftCourseCode("");
+    setShiftMinutes(0);
+    setShiftFromDate("");
+  }
+
+  function applyHolidayCsv() {
+    const raw = holidayCsvInput.trim();
+    if (!raw) return;
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const datesToCancel = [];
+    const errors = [];
+
+    lines.forEach((line, idx) => {
+      const parts = line.split(",").map(p => p.trim());
+      const datePart = parts[0];
+      if (idx === 0 && datePart.toLowerCase() === "date") return;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+        datesToCancel.push({ date: datePart, label: parts[1] || "Holiday" });
+      } else {
+        errors.push(`Line ${idx + 1}: Invalid date format "${datePart}" (expected YYYY-MM-DD)`);
+      }
+    });
+
+    if (errors.length > 0) {
+      alert(`CSV parsing issues:\n${errors.slice(0, 5).join("\n")}${errors.length > 5 ? `\n...and ${errors.length - 5} more` : ""}`);
+      if (datesToCancel.length === 0) return;
+    }
+
+    if (datesToCancel.length === 0) return alert("No valid dates found in CSV.");
+
+    const uniqueDates = [...new Set(datesToCancel.map(d => d.date))];
+    const affected = liveSchedule.filter(c => uniqueDates.includes(c.date) && c.type !== "break");
+
+    if (affected.length === 0) return alert(`No classes found on the ${uniqueDates.length} date(s).`);
+    if (!confirm(`Cancel ${affected.length} class(es) across ${uniqueDates.length} holiday date(s)? Stages overrides — Review & Deploy to apply.`)) return;
+
+    const next = { ...(flags.classOverrides || {}) };
+    affected.forEach(c => {
+      const key = classOverrideKey(c);
+      next[c.date] = {
+        ...(next[c.date] || {}),
+        [key]: { ...cancelOverride(lookupOverride(next[c.date], c) || {}, cancelVisibility), modifiedAt: new Date().toISOString(), modifiedBy: admin_id }
+      };
+    });
+
+    setFlags({ ...flags, classOverrides: next });
+    logAdminAction(admin_id, "bulk_holiday_csv", { dates: uniqueDates, count: affected.length });
+    setHolidayCsvInput("");
+    alert(`Staged cancellations for ${affected.length} class(es) across ${uniqueDates.length} holiday dates. Review & Deploy Config to apply.`);
   }
 
   // ── Bulk room relocation (e.g. "all A01 classes → A04" for a date range) ──
@@ -2282,6 +2380,20 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       alert("Please fill in Date, Class Code, and at least one change (Room, Start Time, or End Time).");
       return;
     }
+
+    const conflicts = detectConflicts(
+      { date: roomOverrideDate, room: roomOverrideRoom, start: roomOverrideStart, end: roomOverrideEnd, code: roomOverrideClass, section: roomOverrideSection },
+      liveSchedule
+    );
+    if (conflicts.length > 0) {
+      setConflictWarnings(conflicts);
+      if (!confirm(`⚠️ Room clash detected with ${conflicts.map(c => `${c.code} (${c.startTime || c.start}–${c.endTime || c.end})`).join(", ")} in room ${roomOverrideRoom}. Save anyway?`)) {
+        return;
+      }
+    } else {
+      setConflictWarnings([]);
+    }
+
     const nextOverrides = { ...(flags.classOverrides || {}) };
     nextOverrides[roomOverrideDate] = { ...(nextOverrides[roomOverrideDate] || {}) };
     
@@ -3180,6 +3292,27 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             {holidayStart && holidayEnd && holidayEnd >= holidayStart && (
               <div className="sched-range-note">{liveSchedule.filter(c => c.date >= holidayStart && c.date <= holidayEnd && c.type !== "break").length} class(es) will be cancelled in this range.</div>
             )}
+            <div className="system-subsection" style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
+              <div className="system-subhead"><span className="system-kicker">Holiday CSV bulk import</span></div>
+              <p className="admin-subtext">Paste CSV lines formatted as <code>YYYY-MM-DD,Label</code> to cancel multiple holidays at once.</p>
+              <textarea
+                className="admin-textarea"
+                rows={3}
+                placeholder={"date,label\n2026-10-02,Gandhi Jayanti\n2026-11-01,Diwali"}
+                value={holidayCsvInput}
+                onChange={e => setHolidayCsvInput(e.target.value)}
+                style={{ fontFamily: "var(--mono, monospace)", fontSize: 12, width: "100%", marginBottom: 8 }}
+                aria-label="Holiday CSV dates to cancel"
+              />
+              <button
+                type="button"
+                className="admin-btn primary sched-range-btn"
+                onClick={applyHolidayCsv}
+                disabled={!holidayCsvInput.trim()}
+              >
+                <XCircle size={14} /> Import &amp; cancel all
+              </button>
+            </div>
           </section>
 
           {/* Bulk room relocation */}
@@ -3202,6 +3335,58 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             </div>
             {relocFrom.trim() && relocStart && relocEnd && relocEnd >= relocStart && (
               <div className="sched-range-note">{liveSchedule.filter(c => c.date >= relocStart && c.date <= relocEnd && c.type !== "break" && (c.room || "").toLowerCase() === relocFrom.trim().toLowerCase()).length} class(es) in {relocFrom.trim()} will move.</div>
+            )}
+          </section>
+
+          {/* Bulk course time-shift */}
+          <section className="admin-card admin-span-all admin-g-schedule schedule-action-card schedule-time-shift" style={{ gridColumn: "1 / -1" }}>
+            <h2><Clock size={20} color="var(--violet)" /> Bulk Course Time-Shift</h2>
+            <p className="admin-subtext">Move all sessions of a course forward or backward by N minutes from a given date onwards.</p>
+            <div className="admin-field-row sched-range-row">
+              <div className="admin-field" style={{ minWidth: 160 }}>
+                <label>Course</label>
+                <select className="admin-input" value={shiftCourseCode} onChange={e => setShiftCourseCode(e.target.value)}>
+                  <option value="">Pick course…</option>
+                  {[...new Set(liveSchedule.map(c => c.code))].filter(Boolean).sort().map(code => (
+                    <option key={code} value={code}>{code}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="admin-field" style={{ width: 110 }}>
+                <label>Shift (±min)</label>
+                <input
+                  type="number"
+                  className="admin-input"
+                  value={shiftMinutes}
+                  onChange={e => setShiftMinutes(Number(e.target.value))}
+                  placeholder="±min"
+                  min={-180}
+                  max={180}
+                  step={5}
+                />
+              </div>
+              <div className="admin-field">
+                <label>From date</label>
+                <input
+                  type="date"
+                  className="admin-input"
+                  value={shiftFromDate}
+                  onChange={e => setShiftFromDate(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className="admin-btn primary sched-range-btn"
+                disabled={!shiftCourseCode || !shiftMinutes || !shiftFromDate}
+                onClick={applyBulkTimeShift}
+              >
+                <Clock size={15} /> Apply shift
+              </button>
+            </div>
+            {shiftCourseCode && shiftFromDate && (
+              <div className="sched-range-note">
+                {liveSchedule.filter(c => c.code === shiftCourseCode && c.date >= shiftFromDate && c.type !== "break").length} session(s) will be shifted by {shiftMinutes > 0 ? `+${shiftMinutes}` : shiftMinutes} minutes.
+              </div>
             )}
           </section>
 
@@ -3259,6 +3444,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <input type="text" placeholder="e.g. C-104" className="admin-input" value={roomOverrideRoom} onChange={e => setRoomOverrideRoom(e.target.value)} />
               </div>
             </div>
+            {conflictWarnings.length > 0 && (
+              <div className="admin-conflict-warn" role="alert" style={{ margin: "10px 0 6px", padding: "8px 12px", borderRadius: 8, background: "var(--amber-dim)", color: "var(--amber-text)", fontSize: 12, fontWeight: 600 }}>
+                ⚠️ Room conflict: clashes with {conflictWarnings.map(c => `${c.code} (${c.startTime || c.start}–${c.endTime || c.end})`).join(", ")} in room {roomOverrideRoom}
+              </div>
+            )}
             <div className="sched-editor-actions">
                <button className="admin-btn blue" onClick={handleAddRoomOverride}><CalendarDays size={15} /> Save Change</button>
                {roomOverrideDate && roomOverrideClass && flags.classOverrides?.[roomOverrideDate]?.[makeOverrideKey(roomOverrideClass, roomOverrideSection)] && (
