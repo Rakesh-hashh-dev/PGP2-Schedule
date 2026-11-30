@@ -34,7 +34,15 @@ export async function listAdminRoles() {
   return data || [];
 }
 
-export async function setAdminRole(userId, role) {
+export async function setAdminRole(userId, role, expiresAt = null) {
+  if (expiresAt) {
+    try {
+      const { error } = await supabase.rpc("admin_set_role", { p_user_id: userId, p_role: role, p_expires_at: expiresAt });
+      if (!error) return;
+    } catch {
+      // Fall through to 2-parameter call if 3-parameter RPC signature is not present
+    }
+  }
   const { error } = await supabase.rpc("admin_set_role", { p_user_id: userId, p_role: role });
   if (error) throw error;
 }

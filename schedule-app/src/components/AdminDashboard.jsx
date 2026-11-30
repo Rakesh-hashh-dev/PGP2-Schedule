@@ -19,7 +19,7 @@ import { csvCell } from '../lib/adminOperationalSearch.js';
 import { mergePublishedDomain } from '../lib/adminPublication.js';
 import {composePublicationFlags,pendingPublicationChanges,ADMIN_DEFAULT_FLAGS} from '../lib/adminPublicationDomains.js';
 import { stripPrivateAdminConfig } from '../lib/privateAdminConfig.js';
-import { hasAdminCapability } from '../lib/adminCapabilities.js';
+import { hasAdminCapability, resolveEffectiveRole } from '../lib/adminCapabilities.js';
 import { watchAdminRole } from '../lib/adminRoleWatcher.js';
 import { useState, useEffect, useRef, useId, useMemo } from "react";
 import "../styles/admin.css";
@@ -597,6 +597,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   // Must be a value admin_set_role accepts — the old "full" default was
   // rejected as "Unknown role" unless the dropdown was touched first.
   const [roleValue, setRoleValue] = useState("monitor");
+  const [roleExpiresAt, setRoleExpiresAt] = useState("");
   const [reEngaging, setReEngaging] = useState(false);
   const [reEngageMsg, setReEngageMsg] = useState("");
   const [inactiveDays, setInactiveDays] = useState(14);
@@ -868,7 +869,15 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const [roster, mine] = await Promise.allSettled([listAdminRoles(), myAdminRole()]);
     if (mine.status === 'rejected') throw mine.reason;
     if (roster.status === 'rejected') console.warn("Could not load the admin roster:", roster.reason?.message);
-    return { roster: roster.status === 'fulfilled' ? roster.value : null, mine: mine.value };
+    const rawRoster = roster.status === 'fulfilled' ? roster.value : null;
+    const expiries = flags?.adminRoleExpiries || {};
+    const enhancedRoster = rawRoster ? rawRoster.map(r => ({
+      ...r,
+      expires_at: r.expires_at || expiries[r.user_id] || null,
+    })) : null;
+    const myExpiry = expiries[admin_id] || (enhancedRoster?.find(r => r.user_id === admin_id)?.expires_at) || null;
+    const effectiveMine = resolveEffectiveRole({ role: mine.value, expires_at: myExpiry });
+    return { roster: enhancedRoster, mine: effectiveMine };
   }
   async function refreshAdminRoles() {
     try {
@@ -888,9 +897,16 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   }, []);
 
   useEffect(() => {
-    const watcher = watchAdminRole({ loadRole: myAdminRole, onRole: setMyRole });
+    const watcher = watchAdminRole({
+      loadRole: async () => {
+        const raw = await myAdminRole();
+        const exp = (flags?.adminRoleExpiries || {})[admin_id] || null;
+        return resolveEffectiveRole({ role: raw, expires_at: exp });
+      },
+      onRole: setMyRole,
+    });
     return () => watcher.stop();
-  }, []);
+  }, [flags?.adminRoleExpiries, admin_id]);
 
   // Realtime presence — who else is in the admin panel right now
   useEffect(() => {
@@ -1804,12 +1820,17 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const systemOverview = (() => {
     const maintenance = flags.maintenanceMode ? "Live lockout" : flags.maintenanceWindow?.start || flags.maintenanceWindow?.end ? "Window scheduled" : "Open";
     const staleJobs = cronHealth ? pushCronIssues(cronHealth, LOAD_NOW).length : 0;
+    const expiredCount = adminRoster.filter(r => {
+      const exp = r.expires_at || flags.adminRoleExpiries?.[r.user_id];
+      return exp && new Date(exp) < new Date();
+    }).length;
     const items = [
       ...(changesCount ? [{ id: "changes", tone: "watch", title: `${changesCount} staged change${changesCount === 1 ? "" : "s"}`, detail: "Review and deploy when the configuration is ready.", action: "Review changes", onClick: () => setReviewOpen(true) }] : []),
+      ...(expiredCount ? [{ id: "expired-roles", tone: "risk", title: `${expiredCount} expired admin role${expiredCount === 1 ? "" : "s"}`, detail: "Revoke or extend to maintain a clean access roster.", action: "Go to Access", onClick: () => { setActiveTab("system"); requestAnimationFrame(() => document.querySelector(".system-roles-card")?.scrollIntoView({ behavior: "smooth", block: "center" })); } }] : []),
       ...(staleJobs ? [{ id: "jobs", tone: "risk", title: `${staleJobs} automation job${staleJobs === 1 ? " needs" : "s need"} attention`, detail: "Open Insights for the latest cron and service health.", action: "Open health", onClick: () => setActiveTab("insights") }] : []),
       ...(flags.maintenanceMode ? [{ id: "maintenance", tone: "risk", title: "Maintenance lockout is live", detail: "Non-admin students cannot access TermFlow until it is turned off and deployed.", action: "Review lockout", onClick: () => { setActiveTab("system"); requestAnimationFrame(() => document.querySelector(".system-maintenance-card")?.scrollIntoView({ behavior: "smooth", block: "center" })); } }] : []),
     ];
-    return { maintenance, staleJobs, items: items.slice(0, 3) };
+    return { maintenance, staleJobs, items: items.slice(0, 4) };
   })();
   const broadcastOverview = (() => {
     const today = ymd(new Date(flashNow));
@@ -1938,8 +1959,17 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   async function saveAdminRole() {
     if (!roleTarget) return alert(roleUserId.trim() ? "No TermFlow account matches that email or user ID." : "Enter an email or user ID.");
     try {
-      await setAdminRole(roleTarget.user_id, roleValue);
+      const expiresIso = roleExpiresAt ? new Date(roleExpiresAt).toISOString() : null;
+      await setAdminRole(roleTarget.user_id, roleValue, expiresIso);
+      const nextExpiries = { ...(flags.adminRoleExpiries || {}) };
+      if (expiresIso) {
+        nextExpiries[roleTarget.user_id] = expiresIso;
+      } else {
+        delete nextExpiries[roleTarget.user_id];
+      }
+      setFlags(f => ({ ...f, adminRoleExpiries: nextExpiries }));
       setRoleUserId("");
+      setRoleExpiresAt("");
       await refreshAdminRoles();
     } catch (e) {
       alert(`Could not set role: ${e.message}`);
@@ -1948,6 +1978,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   async function revokeAdminRole(id) {
     try {
       await removeAdminRole(id);
+      const nextExpiries = { ...(flags.adminRoleExpiries || {}) };
+      delete nextExpiries[id];
+      setFlags(f => ({ ...f, adminRoleExpiries: nextExpiries }));
       await refreshAdminRoles();
     } catch (e) {
       // The last-superadmin guard lands here, and its message is the useful one.
@@ -2038,8 +2071,13 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   }
+  const expiredAdmins = adminRoster.filter(r => {
+    const exp = r.expires_at || flags.adminRoleExpiries?.[r.user_id];
+    return exp && new Date(exp) < new Date();
+  });
   const adminOverviewTasks = [
     ...(changesCount ? [{ id: "staged", tone: "watch", title: `${changesCount} staged change${changesCount === 1 ? "" : "s"} need review`, detail: "Nothing is live until the configuration is deployed.", action: "Review", mode: "staged", onClick: openReviewChanges }] : []),
+    ...(expiredAdmins.length ? [{ id: "expired-roles", tone: "risk", title: `${expiredAdmins.length} expired admin role${expiredAdmins.length === 1 ? "" : "s"}`, detail: "Revoke or extend to maintain a clean access roster.", action: "Review access", mode: "live", onClick: () => goToAdminTab("system") }] : []),
     ...(scheduleConflicts.length ? [{ id: "conflicts", tone: "risk", title: `${scheduleConflicts.length} schedule conflict${scheduleConflicts.length === 1 ? "" : "s"} detected`, detail: "Check room and time collisions before publishing schedule changes.", action: "Open schedule", mode: "readonly", onClick: () => goToAdminTab("schedule") }] : []),
     ...(systemOverview.staleJobs ? [{ id: "jobs", tone: "risk", title: `${systemOverview.staleJobs} automation job${systemOverview.staleJobs === 1 ? " needs" : "s need"} attention`, detail: "Review the latest cron and edge-function health report.", action: "Open health", mode: "live", onClick: () => goToAdminTab("insights") }] : []),
     ...(moderationExpiringSoon.length ? [{ id: "moderation", tone: "watch", title: `${moderationExpiringSoon.length} visible status${moderationExpiringSoon.length === 1 ? "" : "es"} expire within an hour`, detail: "Review student-facing statuses while they are still active.", action: "Moderate", mode: "live", onClick: () => goToAdminTab("moderation") }] : []),
@@ -2047,10 +2085,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     ...(ghostUsers.length ? [{ id: "inactive", tone: "info", title: `${ghostUsers.length} student${ghostUsers.length === 1 ? " has" : "s have"} been inactive for 7+ days`, detail: "Review engagement before deciding whether outreach is needed.", action: "Review users", mode: "readonly", onClick: () => goToAdminTab("users") }] : []),
   ];
   const insightIssues = [
+    ...(expiredAdmins.length ? [{ id: "expired-roles", tone: "risk", title: `${expiredAdmins.length} expired admin role${expiredAdmins.length === 1 ? "" : "s"}`, detail: "Revoke or extend to maintain a clean access roster.", action: "Review access", tab: "system" }] : []),
     ...(moderationExpiringSoon.length ? [{ id: "statuses", tone: "watch", title: `${moderationExpiringSoon.length} status${moderationExpiringSoon.length === 1 ? "" : "es"} expire within an hour`, detail: "Review the live-status queue before they disappear.", action: "Review statuses", tab: "moderation" }] : []),
     ...(ghostUsers.length ? [{ id: "inactive", tone: "watch", title: `${ghostUsers.length} students have been inactive for 7+ days`, detail: "Use the engagement controls to decide whether outreach is warranted.", action: "Review users", tab: "users" }] : []),
     ...(cronHealth && pushCronIssues(cronHealth, LOAD_NOW).length ? [{ id: "cron", tone: "risk", title: "Push delivery needs attention", detail: pushCronIssues(cronHealth, LOAD_NOW).join("; "), action: "Open health", tab: "insights" }] : []),
-  ].slice(0, 3);
+  ].slice(0, 4);
   const insightsSessions = activityChartData.reduce((sum, value) => sum + value, 0);
   const insightsWeeklyReach = typeof totalUsers === "number" && totalUsers ? Math.round((activeTiers.wau / totalUsers) * 100) : 0;
   const insightsPushReadiness = typeof totalUsers === "number" && totalUsers ? Math.round((Number(pushSubCount) / totalUsers) * 100) : 0;
@@ -6042,6 +6081,18 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 </select>
                 <small id="admin-role-permissions">{ROLE_DESCRIPTIONS[roleValue]}</small>
               </div>
+              <div className="admin-field" style={{ flex: 1 }}>
+                <label htmlFor="admin-role-expiry">Expires (optional)</label>
+                <input
+                  id="admin-role-expiry"
+                  type="datetime-local"
+                  className="admin-input"
+                  value={roleExpiresAt}
+                  onChange={e => setRoleExpiresAt(e.target.value)}
+                  min={new Date().toISOString().slice(0, 16)}
+                />
+                <small>Leave blank for permanent</small>
+              </div>
               <button className="admin-btn primary" style={{ flex: "0 0 auto", marginBottom: 10 }} onClick={saveAdminRole} disabled={!roleTarget}>Grant</button>
             </div>
             {roleQuery && (
@@ -6056,16 +6107,27 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               <div className="system-subhead"><span className="system-kicker">Current admins</span><small>{adminRoster.length} with a role</small></div>
               {adminRoster.length === 0 ? (
                 <div className="admin-empty">No admin roles assigned.</div>
-              ) : adminRoster.map(({ user_id: id, role }) => {
+              ) : adminRoster.map(({ user_id: id, role, expires_at }) => {
                 const u = allUsers.find(x => x.user_id === id);
+                const expiry = expires_at || flags.adminRoleExpiries?.[id] || null;
+                const isExpired = expiry && new Date(expiry) < new Date();
                 return (
-                  <div key={id} className="system-roster-row">
+                  <div key={id} className={`system-roster-row ${isExpired ? "is-expired" : ""}`}>
                     <Avatar name={u?.name || id} email={u?.email || id} />
                     <div className="system-roster-who">
                       <strong>{u?.name || id}{id === admin_id && <span className="system-you">You</span>}</strong>
                       <code>{u?.email || id}</code>
                     </div>
                     <span className={`system-role-pill is-${role}`}>{role}</span>
+                    {expiry ? (
+                      <span className={`system-role-expiry ${isExpired ? "is-expired" : ""}`}>
+                        {isExpired
+                          ? `Expired ${new Date(expiry).toLocaleDateString("en-IN")}`
+                          : `Until ${new Date(expiry).toLocaleDateString("en-IN")}`}
+                      </span>
+                    ) : (
+                      <span className="system-role-expiry is-permanent">No expiry</span>
+                    )}
                     <button type="button" onClick={() => requestRevokeAdminRole(id)} disabled={!canManageRoles} className="system-icon-btn is-danger" aria-label={`Remove admin access for ${u?.name || id}`}><Trash2 size={14} /></button>
                   </div>
                 );
