@@ -2385,6 +2385,28 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     logAdminAction(admin_id, "export_config", {});
   };
 
+  function exportUsersCSV(users) {
+    const headers = ["Name", "Email", "Section", "User ID", "Role", "Last Seen"];
+    const rows = (users || []).map(u => [
+      u.name || "",
+      u.email || "",
+      u.section || (typeof userSection === "function" ? userSection(u) : ""),
+      u.user_id || "",
+      adminRoster.find(r => r.user_id === u.user_id)?.role || "student",
+      u.last_seen || u.last_seen_at ? new Date(u.last_seen || u.last_seen_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "",
+    ]);
+    const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [headers.map(esc).join(","), ...rows.map(r => r.map(esc).join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `termflow-users-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    logAdminAction(admin_id, "export_users_csv", { count: rows.length });
+  }
+
   // ── API Health Check: probes real services ──────────────────
   const checkApiHealth = async () => {
     setHealthChecking(true);
@@ -4726,6 +4748,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <label className="admin-users-select"><Filter size={14} /><span>Section</span><select value={userSectionFilter} onChange={e => setUserSectionFilter(e.target.value)}><option value="All">All</option><option value="A">A</option><option value="B">B</option></select></label>
             <label className="admin-users-select"><BookOpen size={14} /><span>Course</span><select value={userCourseFilter} onChange={e => setUserCourseFilter(e.target.value)}><option value="">All</option>{[...new Set([...Object.keys(LEGEND || {}), ...attendanceRisk.map(row => row.code), ...(attendanceCoverage || []).map(row => row.code)])].map(code => <option key={code} value={code}>{code}</option>)}</select></label>
             <label className="admin-users-select"><Clock3 size={14} /><span>Sort</span><select value={userSort} onChange={e => setUserSort(e.target.value)}><option value="recent">Recently active</option><option value="oldest">Least recently active</option><option value="name">Name A–Z</option><option value="courses">Most courses</option></select></label>
+            <button type="button" className="admin-btn outline" onClick={() => exportUsersCSV(allUsers)} disabled={!allUsers.length} title="Export all registered users as CSV">
+              <Download size={14} /> Export CSV
+            </button>
           </div>
 
           <div className="admin-users-segments" role="group" aria-label="Filter users by status">
