@@ -541,6 +541,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [broadcastScheduledAt, setBroadcastScheduledAt] = useState("");
   const [bulkSectionTarget, setBulkSectionTarget] = useState("");
   const [bulkAssigning, setBulkAssigning] = useState(false);
+  const [swVersions, setSwVersions] = useState(null);
+  const [maintScheduleStart, setMaintScheduleStart] = useState("");
+  const [maintScheduleEnd, setMaintScheduleEnd] = useState("");
   const effectiveRegistroCount = useMemo(() => {
     if (typeof registroAdopterCount === "number") return registroAdopterCount;
     return (allUsers || []).filter(u => u.courses?._registro != null || u.registro_sync != null).length;
@@ -919,6 +922,18 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
         time: new Date().toISOString(),
       });
     }
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistration().then(reg => {
+        if (reg?.active) {
+          const ver = reg.active.scriptURL.split("?v=")[1] || "v1.3.0";
+          const lastLogged = sessionStorage.getItem("pgp2.sw-version-logged");
+          if (lastLogged !== ver) {
+            sessionStorage.setItem("pgp2.sw-version-logged", ver);
+            logAdminAction(admin_id, "sw_activated", { sw_version: ver });
+          }
+        }
+      }).catch(() => {});
+    }
   }, [admin_id]);
 
   // Realtime presence — who else is in the admin panel right now
@@ -1146,6 +1161,46 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
           setLoginAuditLog(logins);
         }
       } catch { }
+
+      try {
+        const { data: swData } = await supabase
+          .from("sw_checkins")
+          .select("sw_version, count")
+          .order("count", { ascending: false })
+          .limit(10);
+        if (Array.isArray(swData) && swData.length > 0) {
+          setSwVersions(swData);
+        } else {
+          const { data: swLogs } = await supabase
+            .from("admin_audit_logs")
+            .select("action, details")
+            .ilike("action", "%sw_%")
+            .limit(100);
+          if (Array.isArray(swLogs) && swLogs.length > 0) {
+            const counts = {};
+            for (const row of swLogs) {
+              const v = row.details?.sw_version || row.details?.version || "v1.3.0";
+              counts[v] = (counts[v] || 0) + 1;
+            }
+            setSwVersions(Object.entries(counts).map(([sw_version, count]) => ({ sw_version, count })).sort((a, b) => b.count - a.count));
+          } else {
+            if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+              navigator.serviceWorker.getRegistration().then(reg => {
+                if (reg?.active) {
+                  const ver = reg.active.scriptURL.split("?v=")[1] || "v1.3.0";
+                  setSwVersions([{ sw_version: ver, count: 1 }]);
+                } else {
+                  setSwVersions([]);
+                }
+              }).catch(() => setSwVersions([]));
+            } else {
+              setSwVersions([]);
+            }
+          }
+        }
+      } catch {
+        setSwVersions([]);
+      }
     }
 
     async function fetchInsightsRpcs() {
@@ -5387,6 +5442,23 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               </button>
             </div>
             {reEngageMsg && <div className="inactive-msg" style={{ color: reEngageMsg.startsWith("Queued") ? "var(--live)" : "var(--danger)" }}>{reEngageMsg}</div>}
+
+            <div className="nudge-preview-panel">
+              <div className="system-subhead">
+                <span className="system-kicker">Preview recipients</span>
+                <small>{inactiveUsers.length} of {allUsers.length} users</small>
+              </div>
+              <div className="nudge-preview-list">
+                {inactiveUsers.slice(0, 8).map(u => (
+                  <div key={u.user_id} className="nudge-preview-row">
+                    <Avatar name={u.name || u.user_id} email={u.email} size={24} />
+                    <span className="nudge-user-name">{u.name || u.email || u.user_id}</span>
+                    <small className="nudge-user-seen">{u.last_seen_at ? `Last seen ${new Date(u.last_seen_at).toLocaleDateString("en-IN")}` : "Never"}</small>
+                  </div>
+                ))}
+                {inactiveUsers.length > 8 && <small className="admin-subtext">+{inactiveUsers.length - 8} more students</small>}
+              </div>
+            </div>
             <div className="inactive-count"><b>{inactiveUsers.length}</b> of {allUsers.length} users inactive {inactiveDays}+ days</div>
             <div className="inactive-list">
               {inactiveUsers.slice(0, 50).map(u => (
@@ -6385,7 +6457,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
           {/* Maintenance — instant lockout and scheduled window in one place */}
           <section className="admin-card admin-g-system system-control-card system-maintenance-card">
             {(() => {
-              const win = flags.maintenanceWindow || {};
+              const win = flags.maintenanceSchedule || flags.maintenanceWindow || {};
               const startMs = win.start ? new Date(win.start).getTime() : null;
               const endMs = win.end ? new Date(win.end).getTime() : null;
               const fmt = ms => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -6408,20 +6480,57 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                       <span className="system-switch-copy"><strong>Lock out students now</strong><small>Non-admins see the “Under maintenance” screen as soon as this is deployed.</small></span>
                       <span className="admin-toggle"><input type="checkbox" checked={!!flags.maintenanceMode} onChange={e => setFlags({ ...flags, maintenanceMode: e.target.checked })} /><span className="slider" /></span>
                     </label>
-                    <div className="system-subhead"><span className="system-kicker">Scheduled window</span><small>Locks out automatically between these times. Leave blank for none.</small></div>
-                    <div className="admin-field-row">
+                    <div className="system-subhead"><span className="system-kicker">Schedule maintenance window</span><small>Locks out automatically between these times. Set a future ON time and optional OFF time.</small></div>
+                    <div className="admin-field-row" style={{ alignItems: "flex-end" }}>
                       <div className="admin-field">
-                        <label htmlFor="system-mw-start">Start</label>
-                        <input id="system-mw-start" type="datetime-local" className="admin-input" value={win.start || ""} onChange={e => setFlags({ ...flags, maintenanceWindow: { ...win, start: e.target.value } })} />
+                        <label htmlFor="system-mw-start">ON at</label>
+                        <input id="system-mw-start" type="datetime-local" className="admin-input" value={maintScheduleStart} min={new Date().toISOString().slice(0, 16)} onChange={e => setMaintScheduleStart(e.target.value)} />
                       </div>
                       <div className="admin-field">
-                        <label htmlFor="system-mw-end">End</label>
-                        <input id="system-mw-end" type="datetime-local" className="admin-input" min={win.start || undefined} value={win.end || ""} onChange={e => setFlags({ ...flags, maintenanceWindow: { ...win, end: e.target.value } })} />
+                        <label htmlFor="system-mw-end">OFF at (optional)</label>
+                        <input id="system-mw-end" type="datetime-local" className="admin-input" min={maintScheduleStart || new Date().toISOString().slice(0, 16)} value={maintScheduleEnd} onChange={e => setMaintScheduleEnd(e.target.value)} />
                       </div>
+                      <button
+                        type="button"
+                        className="admin-btn primary"
+                        disabled={!maintScheduleStart || isReadOnlyAdmin}
+                        style={{ height: 38, marginBottom: 1 }}
+                        onClick={() => {
+                          const startIso = new Date(maintScheduleStart).toISOString();
+                          const endIso = maintScheduleEnd ? new Date(maintScheduleEnd).toISOString() : null;
+                          setFlags(f => ({
+                            ...f,
+                            maintenanceSchedule: { start: startIso, end: endIso },
+                            maintenanceWindow: { start: maintScheduleStart, end: maintScheduleEnd || "" },
+                          }));
+                          setMaintScheduleStart("");
+                          setMaintScheduleEnd("");
+                        }}
+                      >
+                        Schedule
+                      </button>
                     </div>
                     {badWindow && <p className="system-field-error" role="alert"><AlertTriangle size={13} /> The window ends before it starts.</p>}
-                    {(win.start || win.end) && (
-                      <button type="button" className="admin-btn outline" onClick={() => { const n = { ...flags }; delete n.maintenanceWindow; setFlags(n); }}>Clear window</button>
+                    {(flags.maintenanceSchedule?.start || flags.maintenanceWindow?.start) && (
+                      <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <small className="admin-subtext">
+                          Scheduled: ON {new Date(flags.maintenanceSchedule?.start || flags.maintenanceWindow?.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                          {(flags.maintenanceSchedule?.end || flags.maintenanceWindow?.end) ? ` → OFF ${new Date(flags.maintenanceSchedule?.end || flags.maintenanceWindow?.end).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}` : " (no auto-off)"}
+                        </small>
+                        <button
+                          type="button"
+                          className="admin-btn outline"
+                          style={{ padding: "2px 8px", fontSize: 11 }}
+                          onClick={() => setFlags(f => {
+                            const n = { ...f };
+                            delete n.maintenanceSchedule;
+                            delete n.maintenanceWindow;
+                            return n;
+                          })}
+                        >
+                          Cancel schedule
+                        </button>
+                      </div>
                     )}
                   </fieldset>
                 </>
@@ -6486,6 +6595,27 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 >
                   <Zap size={14} /> {cacheBusting ? "Purging…" : "Purge & Fix Clients"}
                 </button>
+              </div>
+            </div>
+            <div className="admin-danger-row">
+              <div>
+                <strong className="system-row-title">Client SW versions</strong>
+                <span className="admin-subtext">Distribution of active Service Worker versions across the cohort (last 7 days).</span>
+                <div style={{ marginTop: 8 }}>
+                  {swVersions === null
+                    ? <small className="admin-subtext">Loading…</small>
+                    : swVersions.length === 0
+                      ? <small className="admin-subtext">No version data yet — clients will check in after next reload.</small>
+                      : swVersions.map((row, i) => (
+                          <div key={i} className="sw-version-row">
+                            <code>{row.sw_version || "unknown"}</code>
+                            <span>{row.count} client{row.count !== 1 ? "s" : ""}</span>
+                            {i === 0 && <span className="system-role-pill is-superadmin">latest</span>}
+                            {i > 0 && <span className="system-role-pill is-monitor">stale</span>}
+                          </div>
+                        ))
+                  }
+                </div>
               </div>
             </div>
           </section>
