@@ -4521,6 +4521,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                           image: pushImage(pushPoster),
                           target: pushTarget,
                           section: pushTarget.startsWith("section_") ? pushTarget.replace("section_", "") : null,
+                          recipientIds: pushTarget !== "all" ? (audienceIds(pushTarget) || []) : null,
                           createdBy: admin_id,
                           createdAt: new Date().toISOString(),
                         };

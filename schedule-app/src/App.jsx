@@ -1,4 +1,5 @@
 import { useAppControls, getControls } from './lib/appControls.js';
+import { isMaintenanceActive } from './lib/maintenanceGate.js';
 import { navVisible, navLabel } from './lib/navigationControls.js';
 import './styles/tablet-notifications.css';
 import { rememberSplitInvite, pendingSplitInvite, clearSplitInvite } from "./lib/splitInvite.js";
@@ -2694,10 +2695,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     );
   }
 
-  const _mw = sysConfig?.flags?.maintenanceWindow;
-  const inMaintenanceWindow = !!(_mw?.start && _mw?.end &&
-    Date.now() >= new Date(_mw.start).getTime() && Date.now() <= new Date(_mw.end).getTime());
-  if ((sysConfig?.flags?.maintenanceMode || inMaintenanceWindow) && !isAdmin) {
+  if (isMaintenanceActive(sysConfig?.flags) && !isAdmin) {
     return (
       <main className="login-screen" style={{ flexDirection: "column", gap: 20 }}>
         <CloudOff size={64} color="var(--danger, #e74c3c)" style={{ filter: "drop-shadow(0 4px 12px rgba(231,76,60,0.3))" }} />

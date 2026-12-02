@@ -21,6 +21,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { pushImage } from "../_shared/pushPresentation.ts";
+import { splitDueScheduledBroadcasts, matchBroadcastRecipients } from "../../../src/lib/scheduledBroadcasts.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -61,7 +62,11 @@ Deno.serve(async (req) => {
   const flags = cfg.flags ?? {};
   const scheduled: Array<{ id: string; title: string; body: string; url?: string; icon?: string; image?: string; date: string; time: string }> =
     flags.scheduledPushes ?? [];
-  if (scheduled.length === 0) return json(200, { fired: 0, remaining: 0 });
+  const scheduledBroadcasts: Array<{ id: string; title: string; body: string; url?: string; image?: string; sendAt: string; target?: string; section?: string | null; recipientIds?: string[] | null }> =
+    flags.scheduledBroadcasts ?? [];
+  if (scheduled.length === 0 && scheduledBroadcasts.length === 0) {
+    return json(200, { fired: 0, remaining: 0, broadcastsFired: 0, broadcastsRemaining: 0 });
+  }
 
   // 2. Split due vs pending.
   // The admin UI stores date+time as IST wall-clock (what the admin typed —
@@ -72,18 +77,23 @@ Deno.serve(async (req) => {
   const nowISTISO = new Date(Date.now() + 5.5 * 3600_000).toISOString();
   const due       = scheduled.filter(p => `${p.date}T${p.time}:00.000Z` <= nowISTISO);
   const remaining = scheduled.filter(p => `${p.date}T${p.time}:00.000Z`  > nowISTISO);
-  if (due.length === 0) return json(200, { fired: 0, remaining: remaining.length });
+  const { due: dueBroadcasts, remaining: remainingBroadcasts } = splitDueScheduledBroadcasts(scheduledBroadcasts, Date.now());
+  if (due.length === 0 && dueBroadcasts.length === 0) {
+    return json(200, {
+      fired: 0,
+      remaining: remaining.length,
+      broadcastsFired: 0,
+      broadcastsRemaining: remainingBroadcasts.length,
+    });
+  }
 
-  // 3. Fan out each due push to every user as a notification row. `dispatch`
-  // delivers the push on its next tick; the row is already due so scheduled_for
-  // stays null. dedup_key = broadcast:<push.id> makes the fan-out idempotent even
-  // if this function runs twice before the dequeue lands.
-  const { data: users, error: usersErr } = await supabase.from("profiles").select("user_id");
+  // 3. Fan out each due push / broadcast to matching users as notification rows.
+  const { data: users, error: usersErr } = await supabase.from("profiles").select("user_id, section, courses");
   if (usersErr) return json(500, { error: usersErr.message });
 
   let queued = 0;
   if (users && users.length > 0) {
-    const rows = due.flatMap((push) =>
+    const pushRows = due.flatMap((push) =>
       users.map((u) => ({
         user_id: u.user_id,
         type: "admin_broadcast",
@@ -95,17 +105,47 @@ Deno.serve(async (req) => {
         dedup_key: `broadcast:${push.id}`,
       }))
     );
-    const { data: inserted, error: insErr } = await supabase
-      .from("notifications")
-      .upsert(rows, { onConflict: "user_id,dedup_key", ignoreDuplicates: true })
-      .select("id");
-    if (insErr) return json(500, { error: insErr.message });
-    queued = inserted?.length ?? 0;
+    const broadcastRows = dueBroadcasts.flatMap((b) =>
+      matchBroadcastRecipients(users, b).map((u) => ({
+        user_id: u.user_id,
+        type: "admin_broadcast",
+        title: b.title,
+        body: b.body,
+        url: b.url || "/",
+        icon: null,
+        data: { urgency: "normal", ttl: 24 * 3600, image: pushImage(b.image) },
+        dedup_key: `scheduled-broadcast:${b.id}`,
+      }))
+    );
+    const rows = [...pushRows, ...broadcastRows];
+    if (rows.length > 0) {
+      const { data: inserted, error: insErr } = await supabase
+        .from("notifications")
+        .upsert(rows, { onConflict: "user_id,dedup_key", ignoreDuplicates: true })
+        .select("id");
+      if (insErr) return json(500, { error: insErr.message });
+      queued = inserted?.length ?? 0;
+    }
   }
 
-  // 4. Remove fired items from the queue — atomic single-key update so a
-  // concurrent admin edit to classOverrides in this same minute isn't clobbered.
-  await supabase.rpc("dequeue_scheduled_pushes", { remaining });
+  // 4. Remove fired items from both queues.
+  if (due.length > 0) {
+    await supabase.rpc("dequeue_scheduled_pushes", { remaining });
+  }
+  if (dueBroadcasts.length > 0) {
+    const { data: latestCfg } = await supabase.from("system_config").select("flags").eq("id", "global").single();
+    const latestFlags = latestCfg?.flags ?? flags;
+    await supabase
+      .from("system_config")
+      .update({ flags: { ...latestFlags, scheduledBroadcasts: remainingBroadcasts } })
+      .eq("id", "global");
+  }
 
-  return json(200, { fired: due.length, queued, remaining: remaining.length });
+  return json(200, {
+    fired: due.length,
+    queued,
+    remaining: remaining.length,
+    broadcastsFired: dueBroadcasts.length,
+    broadcastsRemaining: remainingBroadcasts.length,
+  });
 });
