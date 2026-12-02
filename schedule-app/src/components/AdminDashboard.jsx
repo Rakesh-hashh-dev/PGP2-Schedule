@@ -2198,6 +2198,41 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     }
   }
 
+  async function resetRegistroForUsers(userIds) {
+    const ids = Array.isArray(userIds) ? userIds.filter(Boolean) : [];
+    if (!ids.length) return;
+    if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
+    if (!confirm(`Clear Registro sync & cached elective metadata for ${ids.length} student${ids.length > 1 ? "s" : ""}? They will re-sync cleanly on next open.`)) return;
+    setBulkAssigning(true);
+    try {
+      const idSet = new Set(ids);
+      for (const uid of ids) {
+        const u = allUsers.find(x => x.user_id === uid);
+        const updatedCourses = { ...(u?.courses || {}) };
+        delete updatedCourses._registro;
+        await supabase.from("profiles").update({ courses: updatedCourses, registro_sync: null }).eq("user_id", uid);
+      }
+      setAllUsers(users => users.map(u => {
+        if (!idSet.has(u.user_id)) return u;
+        const updatedCourses = { ...(u.courses || {}) };
+        delete updatedCourses._registro;
+        return { ...u, courses: updatedCourses, registro_sync: null };
+      }));
+      if (selectedUser && idSet.has(selectedUser.user_id)) {
+        const updatedCourses = { ...(selectedUser.courses || {}) };
+        delete updatedCourses._registro;
+        setSelectedUser({ ...selectedUser, courses: updatedCourses, registro_sync: null });
+      }
+      await logAdminAction(admin_id, "reset_user_registro", { count: ids.length, target_users: ids.slice(0, 10) });
+      setSaveMsg(`Cleared Registro sync for ${ids.length} student${ids.length > 1 ? "s" : ""}`);
+      if (ids.length > 1) setSelectedUserIds(new Set());
+    } catch (err) {
+      alert(`Could not reset Registro data: ${err.message}`);
+    } finally {
+      setBulkAssigning(false);
+    }
+  }
+
   // ── Re-engagement push to inactive users ──
   const inactiveUsers = allUsers.filter(u => {
     if (!u.last_seen_at) return true;
@@ -5461,6 +5496,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                    }}>Unban</button>
 
                    <button className="admin-btn outline" onClick={pushSelectedUsers} disabled={isReadOnlyAdmin}><BellRing size={12} /> Push</button>
+                   <button className="admin-btn outline" onClick={() => resetRegistroForUsers([...selectedUserIds])} disabled={bulkAssigning || isReadOnlyAdmin}><RefreshCw size={12} /> Reset Registro</button>
 
                    <button className="admin-btn outline" onClick={() => setSelectedUserIds(new Set())}>Clear</button>
                 </div>
@@ -7269,6 +7305,37 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <div className="admin-user-xray-courses">
                   {userCourseCount(selectedUser) ? Object.keys(selectedUser.courses || {}).filter(c => !c.startsWith("_")).map(c => <span key={c}>{c}</span>) : <em>No courses selected.</em>}
                 </div>
+                {(() => {
+                  const userCourses = selectedUser.courses || {};
+                  const baseCodes = new Set(Object.keys(userCourses).filter(k => !k.startsWith("_")));
+                  const todayClasses = liveSchedule
+                    .filter(c => c.date === scheduleToday && c.type !== "break")
+                    .filter(c => !c.code || baseCodes.has(c.code))
+                    .filter(c => {
+                      const sec = userCourses[c.code];
+                      return !sec || !c.section || c.section === "All" || c.section === "Single" || c.section === sec;
+                    })
+                    .slice(0, 6);
+                  return (
+                    <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+                      <strong style={{ fontSize: 11, textTransform: "uppercase", color: "var(--muted)", display: "block", marginBottom: 6 }}>
+                        Today ({scheduleToday}) · {todayClasses.length} class{todayClasses.length === 1 ? "" : "es"}
+                      </strong>
+                      {todayClasses.length === 0 ? (
+                        <small className="admin-subtext">No classes scheduled today for this student.</small>
+                      ) : (
+                        <div style={{ display: "grid", gap: 4 }}>
+                          {todayClasses.map((c, idx) => (
+                            <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "4px 8px", borderRadius: 6, background: "var(--bg)", border: "1px solid var(--border)" }}>
+                              <span><b>{c.code}</b>{c.section ? ` (${c.section})` : ""}{c.room ? ` · ${c.room}` : ""}</span>
+                              <span style={{ color: "var(--muted)" }}>{c.startTime}–{c.endTime}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </section>
             </div>
 
@@ -7575,6 +7642,16 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               <div>
                 <button onClick={() => { setViewAsUser(selectedUser); setSelectedUser(null); }} className="admin-btn outline">
                   <VenetianMask size={16} /> View as
+                </button>
+                <button onClick={async () => {
+                   const res = await pushToUserIds([selectedUser.user_id], { title: "TermFlow Push Check", body: "Your device push token is active and healthy." });
+                   if (res?.ok) { await logAdminAction(admin_id, "test_push_user", { target_user: selectedUser.user_id }); alert("Test push queued. Check Notification Diagnostics to verify delivery."); }
+                   else alert("Test push failed.");
+                }} className="admin-btn outline">
+                  <Zap size={16} /> Send Test Push
+                </button>
+                <button onClick={() => resetRegistroForUsers([selectedUser.user_id])} disabled={bulkAssigning || isReadOnlyAdmin} className="admin-btn outline">
+                  <RefreshCw size={16} /> Reset Registro
                 </button>
                 <button onClick={async () => {
                    const msg = prompt(`Send a direct push notification to ${selectedUser.name}:`);
