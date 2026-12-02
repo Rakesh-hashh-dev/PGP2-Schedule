@@ -27,10 +27,12 @@ import "../styles/assignments.css";
 import "../styles/cmdk.css";
 import "../styles/content-hub.css";
 import "../styles/broadcast-composers.css";
-import { Users, Megaphone, Flag, Save, Trash2, ShieldAlert, Check, CheckCircle2, Search, RefreshCw, AlertTriangle, CalendarDays, XCircle, VenetianMask, Ban, Terminal, Clock, Database, FileText, X, BellRing, Sparkles, Pencil, BarChart2, GraduationCap, PartyPopper, CloudOff, Shield, Smartphone, Copy, Activity, ChevronRight, Clock3, Download, Filter, Eye, ListFilter, PawPrint, BookOpen, Zap, Info } from "lucide-react";
+import { Users, Megaphone, Flag, Save, Trash2, ShieldAlert, Check, CheckCircle2, Search, RefreshCw, AlertTriangle, CalendarDays, XCircle, VenetianMask, Ban, Terminal, Clock, Database, FileText, X, BellRing, Sparkles, Pencil, BarChart2, GraduationCap, PartyPopper, CloudOff, Shield, Smartphone, Copy, Activity, ChevronRight, Clock3, Download, Filter, Eye, ListFilter, PawPrint, BookOpen, Zap, Info, History } from "lucide-react";
 import { PlacementIcon, ExamIcon, CelebrationIcon, CancelClassIcon } from "./PremiumIcons.jsx";
 import { diffFlags } from "../lib/configDiff.js";
 import { detectConflicts } from "../lib/scheduleConflicts.js";
+import { fetchSchedule } from "../lib/sheet.js";
+import { diffScheduleFeeds } from "../lib/scheduleFeedDiff.js";
 import { supabase } from "../lib/supabase";
 import { logAdminAction } from "../lib/adminAudit.js";
 import { listAdminRoles, setAdminRole, removeAdminRole, myAdminRole, READ_ONLY_MESSAGE,ROLE_DESCRIPTIONS } from "../lib/adminRoles.js";
@@ -544,6 +546,17 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [swVersions, setSwVersions] = useState(null);
   const [maintScheduleStart, setMaintScheduleStart] = useState("");
   const [maintScheduleEnd, setMaintScheduleEnd] = useState("");
+  const [lastBulkOverrideBackup, setLastBulkOverrideBackup] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("pgp2.bulk-override-backup");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [feedDiffPreview, setFeedDiffPreview] = useState(null);
+  const [feedDiffLoading, setFeedDiffLoading] = useState(false);
+  const [feedDiffError, setFeedDiffError] = useState("");
   const effectiveRegistroCount = useMemo(() => {
     if (typeof registroAdopterCount === "number") return registroAdopterCount;
     return (allUsers || []).filter(u => u.courses?._registro != null || u.registro_sync != null).length;
@@ -1516,6 +1529,43 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     return null;
   }
 
+  function snapshotBulkOverrides(label) {
+    const backup = {
+      label,
+      prevOverrides: JSON.parse(JSON.stringify(flags.classOverrides || {})),
+      timestamp: new Date().toISOString(),
+    };
+    setLastBulkOverrideBackup(backup);
+    try {
+      sessionStorage.setItem("pgp2.bulk-override-backup", JSON.stringify(backup));
+    } catch {}
+  }
+
+  function undoLastBulkOverrides() {
+    if (!lastBulkOverrideBackup) return;
+    if (!confirm(`Restore class overrides to before "${lastBulkOverrideBackup.label}"?`)) return;
+    setFlags(f => ({ ...f, classOverrides: lastBulkOverrideBackup.prevOverrides || {} }));
+    logAdminAction(admin_id, "bulk_override_rollback", { label: lastBulkOverrideBackup.label });
+    setLastBulkOverrideBackup(null);
+    try {
+      sessionStorage.removeItem("pgp2.bulk-override-backup");
+    } catch {}
+  }
+
+  async function runFeedDiffPreview() {
+    setFeedDiffLoading(true);
+    setFeedDiffError("");
+    try {
+      const fresh = await fetchSchedule(true);
+      const incoming = fresh?.CLASSES || [];
+      setFeedDiffPreview(diffScheduleFeeds(liveSchedule, incoming));
+    } catch (e) {
+      setFeedDiffError(e?.message || "Failed to fetch live feed");
+    } finally {
+      setFeedDiffLoading(false);
+    }
+  }
+
   // ── Holiday / day-off bulk cancel ──
   function applyHolidayCancel() {
     if (!holidayStart || !holidayEnd) return alert("Pick a start and end date.");
@@ -1523,6 +1573,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const affected = liveSchedule.filter(c => c.date >= holidayStart && c.date <= holidayEnd && c.type !== "break");
     if (affected.length === 0) return alert("No classes found in that range.");
     if (!confirm(`Cancel ${affected.length} class(es) between ${holidayStart} and ${holidayEnd}? This writes overrides — deploy to apply.`)) return;
+    snapshotBulkOverrides(`Holiday ${holidayStart}→${holidayEnd}`);
     const next = { ...flags.classOverrides };
     affected.forEach(c => {
       const key = classOverrideKey(c);
@@ -1552,6 +1603,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const affected = liveSchedule.filter(c => c.code === shiftCourseCode && c.date >= shiftFromDate && c.type !== "break");
     if (affected.length === 0) return alert(`No sessions of ${shiftCourseCode} found from ${shiftFromDate} onwards.`);
     if (!confirm(`Shift ${affected.length} session(s) of ${shiftCourseCode} by ${shiftMinutes > 0 ? `+${shiftMinutes}` : shiftMinutes} minutes from ${shiftFromDate}? Stages overrides — Review & Deploy to apply.`)) return;
+    snapshotBulkOverrides(`Time shift ${shiftCourseCode}`);
 
     const next = { ...(flags.classOverrides || {}) };
     affected.forEach(c => {
@@ -1610,6 +1662,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
     if (affected.length === 0) return alert(`No classes found on the ${uniqueDates.length} date(s).`);
     if (!confirm(`Cancel ${affected.length} class(es) across ${uniqueDates.length} holiday date(s)? Stages overrides — Review & Deploy to apply.`)) return;
+    snapshotBulkOverrides(`Holiday CSV (${uniqueDates.length}d)`);
 
     const next = { ...(flags.classOverrides || {}) };
     affected.forEach(c => {
@@ -1634,6 +1687,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const affected = liveSchedule.filter(c => c.date >= relocStart && c.date <= relocEnd && c.type !== "break" && (c.room || "").toLowerCase() === from.toLowerCase());
     if (affected.length === 0) return alert(`No classes found in room ${from} in that range.`);
     if (!confirm(`Move ${affected.length} class(es) from ${from} to ${to} between ${relocStart} and ${relocEnd}? Stages overrides — Review & Deploy to apply.`)) return;
+    snapshotBulkOverrides(`Relocate ${from}→${to}`);
     const next = { ...flags.classOverrides };
     affected.forEach(c => {
       const key = classOverrideKey(c);
@@ -3517,7 +3571,41 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               <button type="button" className="admin-btn outline" onClick={() => { setHolidayStart(scheduleToday); setHolidayEnd(scheduleToday); }}><XCircle size={14} /> Prepare day-off</button>
               <button type="button" className="admin-btn outline" onClick={() => setRoomOverrideDate(scheduleToday)}><Pencil size={14} /> Edit today&apos;s class</button>
               <button type="button" className="admin-btn outline" onClick={() => setOvrFilterType("all")}><ListFilter size={14} /> Review overrides</button>
+              <button type="button" className="admin-btn outline" onClick={runFeedDiffPreview} disabled={feedDiffLoading}>
+                <RefreshCw size={14} /> {feedDiffLoading ? "Checking feed…" : "Preview feed diff"}
+              </button>
+              {lastBulkOverrideBackup && (
+                <button type="button" className="admin-btn outline" onClick={undoLastBulkOverrides}>
+                  <History size={14} /> Undo ({lastBulkOverrideBackup.label})
+                </button>
+              )}
             </div>
+            {feedDiffError && <p className="system-field-error" role="alert" style={{ marginTop: 10 }}>{feedDiffError}</p>}
+            {feedDiffPreview && (
+              <div style={{ marginTop: 12, padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <strong style={{ fontSize: 13 }}>
+                    Feed dry-run: +{feedDiffPreview.added.length} added · -{feedDiffPreview.removed.length} removed · ~{feedDiffPreview.modified.length} modified
+                  </strong>
+                  <button type="button" className="admin-btn outline" style={{ padding: "2px 8px", fontSize: 11 }} onClick={() => setFeedDiffPreview(null)}>Dismiss</button>
+                </div>
+                {feedDiffPreview.added.length === 0 && feedDiffPreview.removed.length === 0 && feedDiffPreview.modified.length === 0 ? (
+                  <small className="admin-subtext">Live Google Sheet matches your current snapshot with no differences.</small>
+                ) : (
+                  <div style={{ display: "grid", gap: 4, maxHeight: 160, overflowY: "auto", fontSize: 12 }}>
+                    {feedDiffPreview.added.slice(0, 4).map((c, i) => (
+                      <div key={`add-${i}`} style={{ color: "var(--live-text)" }}>+ {c.date} {c.startTime} · {c.code} ({c.section || "All"}) {c.room || ""}</div>
+                    ))}
+                    {feedDiffPreview.modified.slice(0, 4).map((m, i) => (
+                      <div key={`mod-${i}`} style={{ color: "var(--amber-text)" }}>~ {m.incoming.date} {m.incoming.startTime} · {m.incoming.code}: {m.changes.join(", ")}</div>
+                    ))}
+                    {feedDiffPreview.removed.slice(0, 4).map((c, i) => (
+                      <div key={`rem-${i}`} style={{ color: "var(--danger)" }}>- {c.date} {c.startTime} · {c.code} ({c.section || "All"})</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
           {/* Holiday / Day-off bulk cancel */}
           <section className="admin-card admin-span-all admin-g-schedule schedule-action-card schedule-action-card--holiday" style={{ gridColumn: "1 / -1" }}>
