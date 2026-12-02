@@ -30,7 +30,7 @@ import "../styles/broadcast-composers.css";
 import { Users, Megaphone, Flag, Save, Trash2, ShieldAlert, Check, CheckCircle2, Search, RefreshCw, AlertTriangle, CalendarDays, XCircle, VenetianMask, Ban, Terminal, Clock, Database, FileText, X, BellRing, Sparkles, Pencil, BarChart2, GraduationCap, PartyPopper, CloudOff, Shield, Smartphone, Copy, Activity, ChevronRight, Clock3, Download, Filter, Eye, ListFilter, PawPrint, BookOpen, Zap, Info, History } from "lucide-react";
 import { PlacementIcon, ExamIcon, CelebrationIcon, CancelClassIcon } from "./PremiumIcons.jsx";
 import { diffFlags } from "../lib/configDiff.js";
-import { detectConflicts } from "../lib/scheduleConflicts.js";
+import { detectConflicts, detectCrossScheduleClashes } from "../lib/scheduleConflicts.js";
 import { fetchSchedule } from "../lib/sheet.js";
 import { diffScheduleFeeds } from "../lib/scheduleFeedDiff.js";
 import { supabase } from "../lib/supabase";
@@ -3721,19 +3721,29 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
           {/* Room / time conflict detector */}
           <section className="admin-card admin-span-all admin-g-schedule schedule-conflicts-card" style={{ gridColumn: "1 / -1" }}>
             <h2><AlertTriangle size={20} color="var(--amber-text)" /> Room &amp; Time Conflicts</h2>
-            <p className="admin-subtext">Same room booked for different classes at the same date &amp; time in the bundled schedule.</p>
-            {scheduleConflicts.length === 0 ? (
-              <div className="admin-empty">No conflicts detected.</div>
-            ) : (
-              <div className="sched-conflict-list">
-                {scheduleConflicts.map((c, i) => (
-                  <div key={i} className="sched-conflict-row">
-                    <span className="sched-conflict-where"><b>{c.room}</b> @ {c.start} · {c.date}</span>
-                    <span className="sched-conflict-codes">{c.codes.join(" vs ")}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+            <p className="admin-subtext">Same room booked for different classes at the same date &amp; time in the bundled schedule, plus Exam/BidFlow clashes against active overrides.</p>
+            {(() => {
+              const examClashes = detectCrossScheduleClashes(liveSchedule, flags.classOverrides);
+              if (scheduleConflicts.length === 0 && examClashes.length === 0) {
+                return <div className="admin-empty">No conflicts or exam clashes detected.</div>;
+              }
+              return (
+                <div className="sched-conflict-list">
+                  {scheduleConflicts.map((c, i) => (
+                    <div key={`room-${i}`} className="sched-conflict-row">
+                      <span className="sched-conflict-where"><b>{c.room}</b> @ {c.start} · {c.date}</span>
+                      <span className="sched-conflict-codes">{c.codes.join(" vs ")}</span>
+                    </div>
+                  ))}
+                  {examClashes.map((c, i) => (
+                    <div key={`exam-${i}`} className="sched-conflict-row">
+                      <span className="sched-conflict-where"><b>Exam/BidFlow Clash</b> · {c.date} {c.special.startTime}</span>
+                      <span className="sched-conflict-codes">{c.special.code} vs {c.regular.code} ({c.reason})</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </section>
 
           {/* Class Editor */}

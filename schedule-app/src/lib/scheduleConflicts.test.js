@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { detectConflicts } from "./scheduleConflicts.js";
+import { detectConflicts, detectCrossScheduleClashes } from "./scheduleConflicts.js";
 
 describe("detectConflicts", () => {
   const existingClasses = [
@@ -72,5 +72,24 @@ describe("detectConflicts", () => {
     };
     const conflicts = detectConflicts(selfUpdate, existingClasses);
     expect(conflicts.length).toBe(0);
+  });
+});
+
+describe("detectCrossScheduleClashes", () => {
+  it("detects exam/bidflow overlap with regular classes and respects cancelled overrides", () => {
+    const classes = [
+      { code: "FIN", section: "A", date: "2026-12-05", startTime: "09:00", endTime: "10:30", room: "A01", type: "class" },
+      { code: "MKT-EXAM", section: "A", date: "2026-12-05", startTime: "09:30", endTime: "11:00", room: "A02", type: "exam" },
+    ];
+    const clashes = detectCrossScheduleClashes(classes, {});
+    expect(clashes).toHaveLength(1);
+    expect(clashes[0].reason).toContain("Section A");
+
+    const cancelled = {
+      "2026-12-05": {
+        "FIN|09:00|A": { cancelled: true },
+      },
+    };
+    expect(detectCrossScheduleClashes(classes, cancelled)).toHaveLength(0);
   });
 });
