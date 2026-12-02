@@ -17,9 +17,10 @@
 // Secrets: SB_URL / SB_SERVICE_ROLE_KEY fall back to platform SUPABASE_* vars.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { resolveAlertThresholds, evaluateSwStaleness } from "../../../src/lib/healthThresholds.js";
+import { isAdminRoleActive } from "../../../src/lib/adminCapabilities.js";
 
 const SHEETS_FEED = "https://script.google.com/macros/s/AKfycbwOCmpZAbzN7hRkb-xx6-SDejt3c45E5NBZ0NHuJW8CBRYO4ROJfwE_MI_g4aODwo08Gg/exec";
-const STALE_MS = 20 * 60 * 1000; // a frequent job silent this long = stalled
 const BUCKET_MS = 3 * 60 * 60 * 1000; // re-alert cadence for an unresolved problem
 
 // A "frequent" job is expected to run at least every ~hour; daily jobs are exempt
@@ -35,19 +36,25 @@ Deno.serve(async () => {
     Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  // 1. Resolve admin recipients.
+  // 1. Resolve admin recipients (ignoring expired adminRoles) & thresholds.
   const { data: cfg } = await supabase
     .from("system_config").select("flags").eq("id", "global").single();
   const flags = cfg?.flags ?? {};
+  const thresholds = resolveAlertThresholds(flags);
+  const staleMs = thresholds.staleCronMin * 60 * 1000;
+  const now = Date.now();
   const explicit: string[] = Array.isArray(flags.alertRecipients) ? flags.alertRecipients : [];
-  const roleIds: string[] = flags.adminRoles ? Object.keys(flags.adminRoles) : [];
+  const roleIds: string[] = flags.adminRoles
+    ? Object.entries(flags.adminRoles)
+        .filter(([, entry]) => isAdminRoleActive(entry, now))
+        .map(([uid]) => uid)
+    : [];
   const recipients = [...new Set([...explicit, ...roleIds])].filter(Boolean);
   if (recipients.length === 0) {
     return new Response(JSON.stringify({ skipped: "no admin recipients configured" }));
   }
 
   const problems: string[] = [];
-  const now = Date.now();
 
   // 2. Cron health via the SECURITY DEFINER RPC (jobname/status/last_run/schedule/active).
   try {
@@ -61,7 +68,7 @@ Deno.serve(async () => {
         if (status === "failed") { problems.push(`${j.jobname}: last run FAILED`); continue; }
         if (isFrequent(j.schedule)) {
           const age = j.last_run ? now - new Date(j.last_run).getTime() : Infinity;
-          if (age > STALE_MS) problems.push(`${j.jobname}: no successful run in ${j.last_run ? Math.round(age / 60000) + " min" : "recorded history"}`);
+          if (age > staleMs) problems.push(`${j.jobname}: no successful run in ${j.last_run ? Math.round(age / 60000) + " min" : "recorded history"}`);
         }
       }
     }
@@ -78,6 +85,22 @@ Deno.serve(async () => {
     if (!resp.ok) problems.push(`Sheets feed returned HTTP ${resp.status}`);
   } catch (e) {
     problems.push(`Sheets feed unreachable (${(e as Error).name === "AbortError" ? "timeout" : (e as Error).message})`);
+  }
+
+  // 4. Service Worker staleness check (from sw_activated check-ins in last 7 days).
+  try {
+    const { data: swLogs } = await supabase
+      .from("admin_audit_logs")
+      .select("metadata")
+      .eq("action", "sw_activated")
+      .gte("created_at", new Date(now - 7 * 86400_000).toISOString())
+      .limit(500);
+    const swCheck = evaluateSwStaleness(swLogs ?? [], thresholds.staleSwPct);
+    if (swCheck.exceeded) {
+      problems.push(`Client SW staleness: ${swCheck.stalePct}% on older versions (latest: ${swCheck.latestVersion})`);
+    }
+  } catch {
+    // Optional telemetry — do not fail health monitor if log query is unavailable
   }
 
   if (problems.length === 0) {

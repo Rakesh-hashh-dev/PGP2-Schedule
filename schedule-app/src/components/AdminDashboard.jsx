@@ -6449,6 +6449,45 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                       })}
                     </div>
                   )}
+                  <div className="system-subhead" style={{ marginTop: 12 }}><span className="system-kicker">Alert thresholds</span><small>Triggers admin alert when exceeded</small></div>
+                  <div className="admin-field-row">
+                    <div className="admin-field">
+                      <label htmlFor="health-stale-cron">Stale cron (min)</label>
+                      <input
+                        id="health-stale-cron"
+                        type="number"
+                        min={5}
+                        max={240}
+                        className="admin-input"
+                        value={flags.alertThresholds?.staleCronMin ?? 20}
+                        onChange={e => setFlags({
+                          ...flags,
+                          alertThresholds: {
+                            ...(flags.alertThresholds || {}),
+                            staleCronMin: Number(e.target.value) || 20,
+                          },
+                        })}
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label htmlFor="health-stale-sw">Stale SW (%)</label>
+                      <input
+                        id="health-stale-sw"
+                        type="number"
+                        min={1}
+                        max={100}
+                        className="admin-input"
+                        value={flags.alertThresholds?.staleSwPct ?? 25}
+                        onChange={e => setFlags({
+                          ...flags,
+                          alertThresholds: {
+                            ...(flags.alertThresholds || {}),
+                            staleSwPct: Number(e.target.value) || 25,
+                          },
+                        })}
+                      />
+                    </div>
+                  </div>
                   <small className="system-help">Needs the <code>health-monitor</code> edge function and its cron deployed.</small>
                 </fieldset>
               );

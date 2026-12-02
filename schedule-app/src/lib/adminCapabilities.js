@@ -14,7 +14,7 @@ export function resolveEffectiveRole(roleOrRow, now = new Date()) {
   if (!roleOrRow) return null;
   const role = typeof roleOrRow === 'string' ? roleOrRow : roleOrRow.role;
   if (!isKnownAdminRole(role)) return null;
-  const expiresAt = typeof roleOrRow === 'object' ? roleOrRow.expires_at : null;
+  const expiresAt = typeof roleOrRow === 'object' ? (roleOrRow.expires_at ?? roleOrRow.expiresAt ?? null) : null;
   if (expiresAt) {
     const expiryTime = new Date(expiresAt).getTime();
     const currentTime = new Date(now).getTime();
@@ -23,6 +23,10 @@ export function resolveEffectiveRole(roleOrRow, now = new Date()) {
     }
   }
   return role;
+}
+
+export function isAdminRoleActive(roleOrRow, now = new Date()) {
+  return resolveEffectiveRole(roleOrRow, now) !== null;
 }
 
 export function hasAdminCapability(roleOrRow, capability, now = new Date()) {
