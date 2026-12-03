@@ -760,6 +760,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const viewAsDialogRef = useDialog(!!viewAsUser, () => setViewAsUser(null));
   const liveEditorDialogRef = useDialog(!!liveEditorModal, () => setLiveEditorModal(null));
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
 
   // Database Data Explorer State
   const [dbTable, setDbTable] = useState("profiles");
@@ -985,6 +986,33 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     document.addEventListener("open-admin-command-palette", handleOpen);
     return () => document.removeEventListener("open-admin-command-palette", handleOpen);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = (e.target?.tagName || "").toLowerCase();
+      const inInput = tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsCommandPaletteOpen(true);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (changesCount > 0 && !isReadOnlyAdmin) openReviewChanges();
+        return;
+      }
+      if (inInput || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        setIsCommandPaletteOpen(true);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShowShortcutsHelp(v => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [changesCount, isReadOnlyAdmin]);
 
   const fetchSysMetrics = async () => {
     let adminKey = localStorage.getItem("pgp2.push-admin-key") || "";
@@ -3011,9 +3039,18 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               <button
                 onClick={() => setIsCommandPaletteOpen(true)}
                 className="admin-hero-action-btn"
-                title="Open Command Palette (⌘⇧K / Ctrl+Shift+K)"
+                title="Open Command Palette (⌘K / /)"
               >
                 <Search size={15} />
+              </button>
+              <button
+                onClick={() => setShowShortcutsHelp(true)}
+                className="admin-hero-action-btn"
+                title="Keyboard Shortcuts (?)"
+                aria-label="Keyboard Shortcuts"
+                style={{ fontWeight: 700, fontSize: 13 }}
+              >
+                ?
               </button>
               <button
                 onClick={() => setIsModernUi(!isModernUi)}
@@ -6780,14 +6817,31 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                     ? <small className="admin-subtext">Loading…</small>
                     : swVersions.length === 0
                       ? <small className="admin-subtext">No version data yet — clients will check in after next reload.</small>
-                      : swVersions.map((row, i) => (
-                          <div key={i} className="sw-version-row">
-                            <code>{row.sw_version || "unknown"}</code>
-                            <span>{row.count} client{row.count !== 1 ? "s" : ""}</span>
-                            {i === 0 && <span className="system-role-pill is-superadmin">latest</span>}
-                            {i > 0 && <span className="system-role-pill is-monitor">stale</span>}
-                          </div>
-                        ))
+                      : (() => {
+                          const total = swVersions.reduce((s, r) => s + (r.count || 0), 0);
+                          const latestPct = total > 0 ? Math.round(((swVersions[0]?.count || 0) / total) * 100) : 0;
+                          return (
+                            <>
+                              <div className="sw-rollout-wrap">
+                                <div className="sw-rollout-head">
+                                  <span>Latest adoption (<code>{swVersions[0]?.sw_version || "unknown"}</code>)</span>
+                                  <strong>{latestPct}% ({swVersions[0]?.count || 0}/{total})</strong>
+                                </div>
+                                <div className="sw-rollout-bar" role="progressbar" aria-valuenow={latestPct} aria-valuemin={0} aria-valuemax={100}>
+                                  <div className="sw-rollout-fill" style={{ width: `${latestPct}%` }} />
+                                </div>
+                              </div>
+                              {swVersions.map((row, i) => (
+                                <div key={i} className="sw-version-row">
+                                  <code>{row.sw_version || "unknown"}</code>
+                                  <span>{row.count} client{row.count !== 1 ? "s" : ""}</span>
+                                  {i === 0 && <span className="system-role-pill is-superadmin">latest</span>}
+                                  {i > 0 && <span className="system-role-pill is-monitor">stale</span>}
+                                </div>
+                              ))}
+                            </>
+                          );
+                        })()
                   }
                 </div>
               </div>
@@ -8361,6 +8415,21 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
         </AdminModal>
       )}
 
+      {showShortcutsHelp && (
+        <AdminModal
+          title="Keyboard Shortcuts"
+          subtitle="Quick navigation and publishing shortcuts for Admin Tools."
+          onClose={() => setShowShortcutsHelp(false)}
+          width={420}
+        >
+          <div className="admin-shortcuts-list">
+            <div className="admin-shortcut-row"><span>Open operational search</span><kbd>Ctrl / ⌘ + K</kbd></div>
+            <div className="admin-shortcut-row"><span>Quick search (outside inputs)</span><kbd>/</kbd></div>
+            <div className="admin-shortcut-row"><span>Review &amp; Deploy staged changes</span><kbd>Ctrl / ⌘ + S</kbd></div>
+            <div className="admin-shortcut-row"><span>Toggle this shortcuts guide</span><kbd>?</kbd></div>
+          </div>
+        </AdminModal>
+      )}
       <AdminCommandPalette 
          role={myRole} onCommand={runAdminCommand}
          isOpen={isCommandPaletteOpen}

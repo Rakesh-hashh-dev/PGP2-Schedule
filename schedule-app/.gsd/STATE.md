@@ -1,9 +1,9 @@
 # Project State
 
 ## Current Position
-- **Phase:** 3 (Complete)
-- **Plan:** All plans complete (1.1 – 3.3)
-- **Status:** Roadmap 100% Complete — All 3 phases implemented, verified, and committed.
+- **Phase:** 6 (Complete)
+- **Plan:** All plans complete (1.1 – 6.2)
+- **Status:** Roadmap 100% Complete — Phases 1–6 implemented, verified, and committed.
 
 ## Roadmap Overview
 - **Phase 1: Quick Wins**
@@ -17,6 +17,17 @@
   - [x] Plan 3.1: Role expiry (Commit: 1c1ce86)
   - [x] Plan 3.2: Login audit, Scheduled broadcast, Bulk section assign (Commit: 0d7bbe4)
   - [x] Plan 3.3: Nudge preview, Maintenance scheduler, SW version inspector (Commit: e99eca5)
+- **Phase 4: Backend & Cron Wiring**
+  - [x] Plan 4.1: Scheduled broadcasts runner & maintenance schedule gate (Commit: 29657d0)
+  - [x] Plan 4.2: Health alert thresholds, SW staleness check & role expiry guard (Commit: d9a609a)
+- **Phase 5: Schedule Operations & Safety**
+  - [x] Plan 5.1: Feed sync dry-run diff preview & bulk override undo (Commit: d31da25)
+  - [x] Plan 5.2: Exam / BidFlow clash detector against active overrides (Commit: 5db3c59)
+- **Phase 6: User Support Inspector & System Polish**
+  - [x] Plan 6.1: Inline today schedule preview, per-user test push & Registro reset (Commit: 8566095)
+  - [x] Plan 6.2: SW rollout progress bar & keyboard shortcuts (`Ctrl/⌘+K`, `/`, `Ctrl/⌘+S`, `?`)
+- **UI Fixes**
+  - [x] Full Schedule dark-mode contrast fix for `.fs-scroll-top` and `.ev-tooltip` (Commit: 1707587)
 
 ## Accumulated Decisions
 - Workspace path: `f:\Web Dev\Antigravity\PGP2 Schedule\schedule-app`

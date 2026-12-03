@@ -6827,6 +6827,57 @@
   border-radius: 4px;
 }
 
+.sw-rollout-wrap {
+  margin-bottom: 10px;
+}
+
+.sw-rollout-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.sw-rollout-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.sw-rollout-fill {
+  height: 100%;
+  background: var(--live, #1fa971);
+  transition: width 0.25s ease;
+}
+
+.admin-shortcuts-list {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-shortcut-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.admin-shortcut-row kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
 
 
 
