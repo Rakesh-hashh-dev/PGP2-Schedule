@@ -987,33 +987,6 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     return () => document.removeEventListener("open-admin-command-palette", handleOpen);
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      const tag = (e.target?.tagName || "").toLowerCase();
-      const inInput = tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setIsCommandPaletteOpen(true);
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        if (changesCount > 0 && !isReadOnlyAdmin) openReviewChanges();
-        return;
-      }
-      if (inInput || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "/") {
-        e.preventDefault();
-        setIsCommandPaletteOpen(true);
-      } else if (e.key === "?") {
-        e.preventDefault();
-        setShowShortcutsHelp(v => !v);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [changesCount, isReadOnlyAdmin]);
-
   const fetchSysMetrics = async () => {
     let adminKey = localStorage.getItem("pgp2.push-admin-key") || "";
     if (!adminKey) return;
@@ -1437,6 +1410,36 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   const preparedFlags=composePublicationFlags(flags,feedbackFlashes,{title:updatePromptTitle,desc:updatePromptDesc,highlights:updatePromptHighlights.split('\n').filter(line=>line.trim())},originalFlags);
   const changesCount=pendingPublicationChanges(originalFlags,preparedFlags,originalAnnouncement,activeAnnouncement);
+
+  // Keyboard shortcuts. Must sit below `changesCount`: its dependency array is
+  // evaluated during render, so referencing the const before its declaration
+  // throws "Cannot access 'changesCount' before initialization".
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = (e.target?.tagName || "").toLowerCase();
+      const inInput = tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsCommandPaletteOpen(true);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (changesCount > 0 && !isReadOnlyAdmin) openReviewChanges();
+        return;
+      }
+      if (inInput || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        setIsCommandPaletteOpen(true);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShowShortcutsHelp(v => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [changesCount, isReadOnlyAdmin]);
 
   async function openReviewChanges() {
     setReviewDrift(null);
