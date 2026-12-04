@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isExamSession, courseSkipStats, sessionKey } from "./attendance.js";
+import { isExamSession, courseSkipStats } from "./attendance.js";
 
 describe("attendance isExamSession", () => {
   it("recognizes exam by type: exam", () => {

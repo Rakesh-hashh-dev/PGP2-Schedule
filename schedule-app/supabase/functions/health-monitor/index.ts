@@ -3,9 +3,10 @@
 // unreachable Google Sheets feed, then pushes an alert to ADMINS ONLY.
 //
 // "Admins only" = the union of:
-//   • system_config.flags.alertRecipients  (explicit user_ids, managed from the
-//     admin panel's "Health Alerts" card — normally just the admin's own id)
-//   • system_config.flags.adminRoles keys  (anyone granted an admin role)
+//   • public.admin_alert_recipients  (explicit user_ids, managed from the
+//     admin panel's "Health Alerts" card), kept only while their admin role is
+//     active (active_admin_ids() RPC, which honours admins.expires_at);
+//   • or, when no explicit list is set, every active admin.
 // If that set is empty, the function no-ops (never pushes to regular students).
 //
 // Alerts are written straight to the `notifications` table (service role) and
@@ -13,12 +14,13 @@
 // bucketed dedup_key (problem signature + 3h bucket) makes re-runs idempotent, so
 // admins get at most one ping per distinct problem per 3 hours.
 //
-// Auth: invoked by cron via pg_net (platform JWT). No public surface needed.
+// Auth: service-role bearer (cron via pg_net) or the legacy x-push-key secret.
+// Anything else gets 401 — this function reads cron state and pings admins.
 // Secrets: SB_URL / SB_SERVICE_ROLE_KEY fall back to platform SUPABASE_* vars.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isServiceRole, hasLegacySecret } from "../_shared/auth.ts";
 import { resolveAlertThresholds, evaluateSwStaleness } from "../../../src/lib/healthThresholds.js";
-import { isAdminRoleActive } from "../../../src/lib/adminCapabilities.js";
 
 const SHEETS_FEED = "https://script.google.com/macros/s/AKfycbwOCmpZAbzN7hRkb-xx6-SDejt3c45E5NBZ0NHuJW8CBRYO4ROJfwE_MI_g4aODwo08Gg/exec";
 const BUCKET_MS = 3 * 60 * 60 * 1000; // re-alert cadence for an unresolved problem
@@ -30,7 +32,10 @@ function isFrequent(schedule: string): boolean {
   return s.includes("* * * * *") || /^\*\/\d+ /.test(s) || /^[\d,]+ \* /.test(s);
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  if (!isServiceRole(req) && !hasLegacySecret(req, "x-push-key")) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+  }
   const supabase = createClient(
     Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -43,37 +48,45 @@ Deno.serve(async () => {
   const thresholds = resolveAlertThresholds(flags);
   const staleMs = thresholds.staleCronMin * 60 * 1000;
   const now = Date.now();
-  const explicit: string[] = Array.isArray(flags.alertRecipients) ? flags.alertRecipients : [];
-  const roleIds: string[] = flags.adminRoles
-    ? Object.entries(flags.adminRoles)
-        .filter(([, entry]) => isAdminRoleActive(entry, now))
-        .map(([uid]) => uid)
-    : [];
-  const recipients = [...new Set([...explicit, ...roleIds])].filter(Boolean);
+  // Recipients live in the admin-only admin_alert_recipients table (they used
+  // to be flags.alertRecipients, which was world-readable).
+  const { data: recipientRows } = await supabase.from("admin_alert_recipients").select("user_id");
+  const explicit: string[] = (recipientRows ?? []).map((r: { user_id: string }) => r.user_id);
+  // Roles moved off flags.adminRoles onto public.admins (expiry enforced in
+  // SQL). Only currently-active admins may receive alerts — an explicit
+  // recipient whose role lapsed is dropped too.
+  const { data: activeRows } = await supabase.rpc("active_admin_ids");
+  const activeIds = new Set<string>((activeRows ?? []).map((r: unknown) => typeof r === "string" ? r : (r as { active_admin_ids?: string }).active_admin_ids ?? ""));
+  // Explicit list (Health Alerts card) wins; with none set, all active admins.
+  const recipients = (explicit.length ? explicit.filter((id) => activeIds.has(id)) : [...activeIds]).filter(Boolean);
   if (recipients.length === 0) {
     return new Response(JSON.stringify({ skipped: "no admin recipients configured" }));
   }
 
-  const problems: string[] = [];
+  // Each problem has a stable `key` (what is wrong) and a `text` (details that
+  // change run to run — minutes stale, percentages). Only keys feed the dedup
+  // signature, so an unresolved issue re-pings every 3 h, not every 15 min.
+  const problems: { key: string; text: string }[] = [];
+  const add = (key: string, text: string) => problems.push({ key, text });
 
   // 2. Cron health via the SECURITY DEFINER RPC (jobname/status/last_run/schedule/active).
   try {
     const { data: jobs, error } = await supabase.rpc("get_cron_health");
     if (error) {
-      problems.push(`cron health RPC error: ${error.message}`);
+      add("cron-rpc", `cron health RPC error: ${error.message}`);
     } else {
       for (const j of jobs ?? []) {
         if (!j.active) continue; // paused on purpose
         const status = String(j.status ?? "").toLowerCase();
-        if (status === "failed") { problems.push(`${j.jobname}: last run FAILED`); continue; }
+        if (status === "failed") { add(`cron-failed:${j.jobname}`, `${j.jobname}: last run FAILED`); continue; }
         if (isFrequent(j.schedule)) {
           const age = j.last_run ? now - new Date(j.last_run).getTime() : Infinity;
-          if (age > staleMs) problems.push(`${j.jobname}: no successful run in ${j.last_run ? Math.round(age / 60000) + " min" : "recorded history"}`);
+          if (age > staleMs) add(`cron-stale:${j.jobname}`, `${j.jobname}: no successful run in ${j.last_run ? Math.round(age / 60000) + " min" : "recorded history"}`);
         }
       }
     }
   } catch (e) {
-    problems.push(`cron health check threw: ${(e as Error).message}`);
+    add("cron-threw", `cron health check threw: ${(e as Error).message}`);
   }
 
   // 3. Google Sheets live feed.
@@ -82,9 +95,9 @@ Deno.serve(async () => {
     const timer = setTimeout(() => ctrl.abort(), 8000);
     const resp = await fetch(`${SHEETS_FEED}?action=ping`, { signal: ctrl.signal });
     clearTimeout(timer);
-    if (!resp.ok) problems.push(`Sheets feed returned HTTP ${resp.status}`);
+    if (!resp.ok) add("feed", `Sheets feed returned HTTP ${resp.status}`);
   } catch (e) {
-    problems.push(`Sheets feed unreachable (${(e as Error).name === "AbortError" ? "timeout" : (e as Error).message})`);
+    add("feed", `Sheets feed unreachable (${(e as Error).name === "AbortError" ? "timeout" : (e as Error).message})`);
   }
 
   // 4. Service Worker staleness check (from sw_activated check-ins in last 7 days).
@@ -97,7 +110,7 @@ Deno.serve(async () => {
       .limit(500);
     const swCheck = evaluateSwStaleness(swLogs ?? [], thresholds.staleSwPct);
     if (swCheck.exceeded) {
-      problems.push(`Client SW staleness: ${swCheck.stalePct}% on older versions (latest: ${swCheck.latestVersion})`);
+      add("sw-stale", `Client SW staleness: ${swCheck.stalePct}% on older versions (latest: ${swCheck.latestVersion})`);
     }
   } catch {
     // Optional telemetry — do not fail health monitor if log query is unavailable
@@ -109,11 +122,11 @@ Deno.serve(async () => {
 
   // 4. Alert admins. Signature = sorted problem set; bucket the time so an
   //    unresolved issue re-pings every BUCKET_MS instead of every run.
-  const signature = [...problems].sort().join("|");
+  const signature = [...new Set(problems.map((p) => p.key))].sort().join("|");
   const bucket = Math.floor(now / BUCKET_MS);
   const dedupKey = `health:${bucket}:${hash(signature)}`;
   const title = problems.length === 1 ? "⚠️ TermFlow health alert" : `⚠️ TermFlow: ${problems.length} health issues`;
-  const bodyText = problems.slice(0, 4).join(" · ") + (problems.length > 4 ? ` · +${problems.length - 4} more` : "");
+  const bodyText = problems.slice(0, 4).map((p) => p.text).join(" · ") + (problems.length > 4 ? ` · +${problems.length - 4} more` : "");
 
   const rows = recipients.map((uid) => ({
     user_id: uid,
@@ -131,7 +144,7 @@ Deno.serve(async () => {
     .select("id");
   if (insErr) return new Response(JSON.stringify({ error: insErr.message }), { status: 500 });
 
-  return new Response(JSON.stringify({ alerted: inserted?.length ?? 0, recipients: recipients.length, problems }));
+  return new Response(JSON.stringify({ alerted: inserted?.length ?? 0, recipients: recipients.length, problems: problems.map((p) => p.text) }));
 });
 
 // Tiny stable string hash for the dedup key (djb2).

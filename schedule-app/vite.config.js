@@ -169,10 +169,23 @@ export default defineConfig({
           '**/CalendarExportModal-*.*',
           '**/TermFlow-og.jpg',
           '**/*.xlsx',
+          '**/assets/exceljs-*.js',
+          '**/assets/tesseract-*.js',
         ],
         // Web Push handlers live in public/push-sw.js (imported, not precached)
         importScripts: ['push-sw.js'],
         runtimeCaching: [
+          {
+            // Heavy on-demand libs (ExcelJS/JSZip, Tesseract): not precached,
+            // cached on first use so they still work offline afterwards.
+            urlPattern: /\/assets\/(exceljs|tesseract)-.*\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'heavy-libs-cache',
+              expiration: { maxEntries: 6, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             // Cache on-demand lazy chunks (Admin, Split, Compare, Wrapped, etc.) when actually visited
             urlPattern: /\/assets\/(AdminDashboard|SplitPage|CompareView|WrappedView|CalendarExportModal)-.*\.(js|css)$/,
@@ -260,7 +273,10 @@ export default defineConfig({
             if (id.includes('@supabase')) return 'supabase';
             // Isolate heavy/optional libs so an eager import of a small lib
             // (e.g. @vercel/analytics) can never drag these onto first paint.
-            if (id.includes('xlsx')) return 'xlsx';
+            // Heavy, dynamically-imported-only libs: stable names so the PWA
+            // precache can ignore them (see globIgnores / runtimeCaching).
+            if (/node_modules[\\/](exceljs|jszip)[\\/]/.test(id)) return 'exceljs';
+            if (/node_modules[\\/]tesseract\.js(-core)?[\\/]/.test(id)) return 'tesseract';
             if (id.includes('@dnd-kit')) return 'dnd-kit';
             if (id.includes('cmdk')) return 'cmdk';
             if (id.includes('@vercel/analytics')) return 'analytics';

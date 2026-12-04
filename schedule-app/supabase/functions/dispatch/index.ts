@@ -21,6 +21,7 @@
 //       headers := jsonb_build_object('Content-Type','application/json','x-push-key','<secret>'),
 //       body := '{}'::jsonb) $$);
 
+import { isServiceRole, hasLegacySecret } from "../_shared/auth.ts";
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { buildPushPayload } from "../_shared/pushPresentation.ts";
@@ -83,14 +84,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "POST only" });
 
-  // Auth: x-push-key (PUSH_ADMIN_SECRET) OR a service-role bearer (used by the
-  // pg_cron caller, mirroring dispatch-scheduled-pushes).
-  const adminSecret = Deno.env.get("PUSH_ADMIN_SECRET");
-  const serviceKey  = Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const authHeader  = req.headers.get("authorization") || "";
-  const authorized  = (adminSecret && req.headers.get("x-push-key") === adminSecret)
-                   || (serviceKey && authHeader.includes(serviceKey));
-  if (!authorized) return json(401, { error: "Unauthorized" });
+  // Auth: service-role bearer (pg_cron) or the legacy x-push-key secret —
+  // exact, constant-time comparisons (see _shared/auth.ts).
+  if (!isServiceRole(req) && !hasLegacySecret(req, "x-push-key")) return json(401, { error: "Unauthorized" });
 
   const vapidPublic = Deno.env.get("VAPID_PUBLIC_KEY");
   const vapidPrivate = Deno.env.get("VAPID_PRIVATE_KEY");

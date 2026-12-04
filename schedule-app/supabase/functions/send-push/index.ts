@@ -5,7 +5,7 @@
 // broadcast also lands in the in-app inbox with per-user read state.
 //
 // Auth: requests must carry either:
-//   * x-push-key: <PUSH_ADMIN_SECRET> (cron/legacy admin callers), or
+//   * a service-role bearer (server-to-server), or
 //   * a signed-in admin's Clerk bearer token. The latter is checked against
 //     communications.send capability, so read-only monitors cannot send live pushes.
 // Secrets required (supabase secrets set ...):
@@ -22,6 +22,7 @@
 // per user. The admin health-check still relies on the "title and body required"
 // 400 and a fast 2xx, so both are preserved.
 
+import { isServiceRole, hasAdminCapability } from "../_shared/auth.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { pushImage } from "../_shared/pushPresentation.ts";
 
@@ -42,27 +43,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "POST only" });
 
-  const adminSecret = Deno.env.get("PUSH_ADMIN_SECRET");
-  const secretAuthorized = Boolean(adminSecret && req.headers.get("x-push-key") === adminSecret);
-  let sessionAuthorized = false;
-
-  if (!secretAuthorized) {
-    const authorization = req.headers.get("authorization") || "";
-    const bearerToken = authorization.replace(/^Bearer\s+/i, "").trim();
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
-    const supabaseUrl = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL") ?? "";
-
-    if (bearerToken && anonKey && supabaseUrl) {
-      const caller = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: `Bearer ${bearerToken}` } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { data, error } = await caller.rpc('admin_has_capability', { p_capability: 'communications.send' });
-      sessionAuthorized = !error && data === true;
-    }
-  }
-
-  if (!secretAuthorized && !sessionAuthorized) {
+  // Broadcast-to-everyone is admin-only: a signed-in admin with
+  // communications.send (checked in Postgres), or a service-role server call.
+  // The old shared x-push-key secret no longer unlocks this endpoint.
+  if (!isServiceRole(req) && !(await hasAdminCapability(req, "communications.send"))) {
     return json(401, { error: "Unauthorized" });
   }
 

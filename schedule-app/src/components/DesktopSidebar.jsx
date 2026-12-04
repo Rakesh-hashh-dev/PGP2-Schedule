@@ -20,7 +20,7 @@ function SbAdminLink({ view, children, ...rest }) {
   const on = (useNavView() ?? view) === "admin";
   return <button className={`sb-link${on ? " on" : ""}`} aria-current={on ? "page" : undefined} {...rest}>{children}</button>;
 }
-import { NAV_GROUPS, itemsForGroup } from "../lib/navItems.js";
+import { NAV_GROUPS, itemsForGroup, badgeLabel } from "../lib/navItems.js";
 // SidebarClassStatus is intentionally parked for a future sidebar iteration.
 // import SidebarClassStatus from "./SidebarClassStatus.jsx";
 import { SIDEBAR_PINS_KEY, SIDEBAR_COMPACT_KEY, MAX_SIDEBAR_PINS, normalizeSidebarPins, toggleSidebarPin } from "../lib/sidebarPreferences.js";
@@ -130,7 +130,7 @@ export default function DesktopSidebar({
       key={item.id}
       item={item}
       view={view}
-      badge={item.badge && showBadge(item.badge.key) ? item.badge.label : null}
+      badge={badgeLabel(item, showBadge)}
       count={item.count ? counts[item.count] : 0}
       onSelect={onSelect}
       onIntent={() => preloadView?.(item.view)}
@@ -235,7 +235,7 @@ export default function DesktopSidebar({
                   onClick={() => { if (!sbCollapsed) setSbToolsOpen(o => !o); }}
                 >
                   <span className="sb-nav-label">{group.label}</span>
-                  {!showSbTools && items.some(item => item.badge && showBadge(item.badge.key)) && <span className="sb-unseen-dot" role="img" aria-label="Unseen features in More" />}
+                  {!showSbTools && items.some(item => badgeLabel(item, showBadge)) && <span className="sb-unseen-dot" role="img" aria-label="Unseen features in More" />}
                   {!sbCollapsed && <ChevronDown size={13} className={`sb-nav-caret${showSbTools ? " open" : ""}`} />}
                 </button>}
                 {showSbTools && items.map(renderItem)}

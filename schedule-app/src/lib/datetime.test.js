@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { toMin, fmtTime12, fmtWait, ymd, clsDate, prettyDate, timeAgo } from "./datetime.js";
+import { toMin, fmtTime12, fmtWait, ymd, clsDate, prettyDate, timeAgo, fmtTimeRangeCompact } from "./datetime.js";
 
 describe("toMin", () => {
   it("converts HH:MM to minutes since midnight", () => {
@@ -77,5 +77,18 @@ describe("timeAgo", () => {
     expect(timeAgo(ago(5 * 60000))).toBe("5m ago");
     expect(timeAgo(ago(3 * 3600000))).toBe("3h ago");
     expect(timeAgo(ago(2 * 24 * 3600000))).toBe("2d ago");
+  });
+});
+
+describe("fmtTimeRangeCompact", () => {
+  it("shares the suffix within a half-day", () => {
+    expect(fmtTimeRangeCompact("08:00", "09:30")).toBe("8:00–9:30AM");
+    expect(fmtTimeRangeCompact("14:30", "16:00")).toBe("2:30–4:00PM");
+  });
+  it("keeps both suffixes across noon", () => {
+    expect(fmtTimeRangeCompact("11:30", "13:00")).toBe("11:30AM–1:00PM");
+  });
+  it("passes through unparseable times", () => {
+    expect(fmtTimeRangeCompact("", "10:00")).toBe("–10:00AM");
   });
 });

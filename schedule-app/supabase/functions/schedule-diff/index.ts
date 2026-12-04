@@ -16,6 +16,7 @@
 //
 // Cron: select cron.schedule('termflow-schedule-diff','*/10 * * * *', $$ ... $$);
 
+import { isServiceRole, hasLegacySecret } from "../_shared/auth.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { scheduleNoticeCovered } from '../_shared/scheduleNoticeCoverage.js';
 import { scheduleNoticeCopy } from '../_shared/notificationCopy.js';
@@ -60,20 +61,22 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "POST only" });
 
-  // Auth: x-push-key (PUSH_ADMIN_SECRET) OR a service-role bearer (pg_cron caller).
-  const adminSecret = Deno.env.get("PUSH_ADMIN_SECRET");
-  const serviceKey  = Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const authHeader  = req.headers.get("authorization") || "";
-  const authorized  = (adminSecret && req.headers.get("x-push-key") === adminSecret)
-                   || (serviceKey && authHeader.includes(serviceKey));
-  if (!authorized) return json(401, { error: "Unauthorized" });
+  // Auth: service-role bearer (pg_cron) or the legacy x-push-key secret —
+  // exact, constant-time comparisons (see _shared/auth.ts).
+  if (!isServiceRole(req) && !hasLegacySecret(req, "x-push-key")) return json(401, { error: "Unauthorized" });
 
   const supabase = createClient(
     Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  const work = runDiff(supabase).then(
+  // "Class is back on" sweep (see migration 20261204140000): independent of the
+  // feed, so a feed outage never delays it, and a failure never blocks the diff.
+  const restored = Promise.resolve(supabase.rpc("emit_class_restored_notices")).then(
+    ({ data, error }) => console.log("class-restored:", error ? `failed: ${error.message}` : `created ${data}`),
+    (e) => console.error("class-restored failed:", e),
+  );
+  const work = Promise.all([runDiff(supabase), restored]).then(([stats]) => stats).then(
     (stats) => console.log("schedule-diff:", JSON.stringify(stats)),
     (e) => console.error("schedule-diff failed:", e),
   );

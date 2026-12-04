@@ -1,0 +1,45 @@
+/* Placements view — uses the app theme tokens so light/dark (data-theme) just work. */
+.pl-page { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; max-width: 760px; margin: 0 auto; width: 100%; }
+.pl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pl-head h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.15rem; color: var(--text); }
+.pl-sub { margin: 0; color: var(--muted); font-size: var(--fs-2xs, 12px); }
+.pl-card, .pl-editor, .pl-item { background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+.pl-card { padding: 12px 14px; }
+.pl-card h2 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 0.85rem; color: var(--text); }
+.pl-deadlines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pl-deadlines li { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; color: var(--text); }
+.pl-due { color: var(--muted); white-space: nowrap; }
+.pl-deadlines li.is-soon .pl-due { color: var(--amber, #b7791f); font-weight: 600; }
+.pl-deadlines li.is-overdue .pl-due, .pl-meta.is-overdue { color: var(--danger, #c0392b); font-weight: 600; }
+.pl-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.pl-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 0.8rem; white-space: nowrap; cursor: pointer; min-height: 32px; }
+.pl-chip span { color: var(--muted); font-size: 0.72rem; }
+.pl-chip.on { border-color: var(--violet); color: var(--violet); }
+.pl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pl-item { display: flex; justify-content: space-between; gap: 10px; padding: 12px 14px; border-left: 4px solid var(--violet); }
+.pl-item.stage-offer { border-left-color: var(--green, #2f9e44); }
+.pl-item.stage-rejected { border-left-color: var(--border); }
+.pl-item.is-closed { opacity: 0.75; }
+.pl-item-main { min-width: 0; display: grid; gap: 4px; color: var(--text); }
+.pl-role { color: var(--muted); }
+.pl-meta { font-size: 0.8rem; color: var(--muted); }
+.pl-notes { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pl-links { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.8rem; }
+.pl-links a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent, var(--violet)); }
+.pl-item-side { display: flex; align-items: flex-start; gap: 4px; flex-shrink: 0; }
+.pl-item-side select, .pl-editor input, .pl-editor select, .pl-editor textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border-input, var(--border)); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 0.85rem; width: 100%; box-sizing: border-box; }
+.pl-item-side select { width: auto; }
+.pl-editor { padding: 14px; display: grid; gap: 10px; }
+.pl-editor-head { display: flex; justify-content: space-between; align-items: center; color: var(--text); }
+.pl-editor label { display: grid; gap: 4px; font-size: 0.78rem; color: var(--muted); }
+.pl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pl-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.pl-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; min-height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.pl-btn-primary { background: var(--violet); border-color: var(--violet); color: #fff; }
+.pl-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.pl-icon-btn:hover { color: var(--text); background: var(--bg); }
+@media (max-width: 560px) {
+  .pl-grid { grid-template-columns: 1fr; }
+  .pl-item { flex-direction: column; }
+  .pl-item-side { justify-content: space-between; }
+}

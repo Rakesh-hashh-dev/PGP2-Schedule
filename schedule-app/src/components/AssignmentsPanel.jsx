@@ -203,7 +203,15 @@ function SwipeableTaskRow({ task, onToggle, onDelete, onOpen, courseCode, course
         >
           {task.completed ? <CheckCircle2 size={20}/> : <Circle size={20}/>}
         </button>
-        <div className="assign-task-content">
+        <div
+          className="assign-task-content"
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onOpen(); }
+          }}
+        >
           <div className="assign-task-main">
             {courseCode && (
               <span
@@ -491,7 +499,7 @@ export default function AssignmentsPanel({ enrolled, legend, userId, onTaskCompl
                   <div className="spotlight-dot" style={{ background: course.color }} />
                   <span className="spotlight-item-title">{task.title || "Untitled Task"}</span>
                   {task.dueDate && (
-                    <span className={`assign-task-due due-${getUrgencyState(task.dueDate)}`} style={{ fontSize:10 }}>{formatDueLabel(task.dueDate)}</span>
+                    <span className={`assign-task-due due-${getUrgencyState(task.dueDate)}`} style={{ fontSize:11 }}>{formatDueLabel(task.dueDate)}</span>
                   )}
                 </button>
               ))}

@@ -1,6 +1,8 @@
 import AdminDiwaliControls from './AdminDiwaliControls.jsx';
 import { diwaliDecorEnabled } from '../../supabase/functions/_shared/diwali.js';
+import { istDate } from "../lib/messControls.js";
 import AdminMessControls from './AdminMessControls.jsx';
+import AdminTermRollover from './AdminTermRollover.jsx';
 import AdminBidFlowControls from './AdminBidFlowControls.jsx';
 import AdminNavigationControls from './AdminNavigationControls.jsx';
 import AdminDashboardDefaults from './AdminDashboardDefaults.jsx';
@@ -31,7 +33,10 @@ import { Users, Megaphone, Flag, Save, Trash2, ShieldAlert, Check, CheckCircle2,
 import { PlacementIcon, ExamIcon, CelebrationIcon, CancelClassIcon } from "./PremiumIcons.jsx";
 import { diffFlags } from "../lib/configDiff.js";
 import { detectConflicts, detectCrossScheduleClashes } from "../lib/scheduleConflicts.js";
-import { fetchSchedule } from "../lib/sheet.js";
+import { fetchSchedule, FEED_URL } from "../lib/sheet.js";
+// Apps Script cold starts routinely take 5–10s; a shorter limit reports a
+// healthy-but-sleeping feed as "Timeout".
+const FEED_CHECK_TIMEOUT_MS = 15000;
 import { diffScheduleFeeds } from "../lib/scheduleFeedDiff.js";
 import { supabase } from "../lib/supabase";
 import { logAdminAction } from "../lib/adminAudit.js";
@@ -392,9 +397,6 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [dbSize, setDbSize] = useState("...");
   // Metrics fetch stays live (loadDashboardData); the display card was removed,
   // so the read halves are intentionally unused for now.
-  const [_sysMetrics, setSysMetrics] = useState(null);
-  const [_sysMetricsLoading, setSysMetricsLoading] = useState(false);
-  const [_sysMetricsError, setSysMetricsError] = useState("");
   
   const [announcement, setAnnouncement] = useState("");
   const [activeAnnouncement, setActiveAnnouncement] = useState(null);
@@ -434,7 +436,6 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [flags, setFlags] = useState(()=>structuredClone(ADMIN_DEFAULT_FLAGS));
   
   const [popularCourses, setPopularCourses] = useState([]);
-  const [overrideDate] = useState(new Date().toISOString().split("T")[0]);
   const [overrideClass, setOverrideClass] = useState("");
   const [overrideSection, setOverrideSection] = useState("All");
 
@@ -636,7 +637,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [scheduleDeployAt, _setScheduleDeployAt] = useState(""); // scheduled config deploy time
   const [relocEmail, setRelocEmail] = useState(""); // email→relocation parser input
   const [viewAsUser, setViewAsUser] = useState(null); // read-only "view as" impersonation
-  const [viewAsDate, setViewAsDate] = useState(() => new Date().toISOString().split("T")[0]); // date picker for view-as schedule
+  const [viewAsDate, setViewAsDate] = useState(() => istDate(new Date())); // date picker for view-as schedule (IST today)
   const [selfTest, setSelfTest] = useState(null); // aggregated self-test result
   const [selfTesting, setSelfTesting] = useState(false);
   const [tplLabel, setTplLabel] = useState(""); // new announcement-template name
@@ -779,6 +780,15 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [moderationBusyId, setModerationBusyId] = useState(null);
   const [moderationMessage, setModerationMessage] = useState("");
   const [auditExpandedId, setAuditExpandedId] = useState(null);
+  // Health-alert recipients live in an admin-only table (not the public flags blob).
+  const [alertRecipients, setAlertRecipientsState] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    supabase.rpc("admin_get_alert_recipients").then(({ data, error }) => {
+      if (alive && !error && Array.isArray(data)) setAlertRecipientsState(data);
+    });
+    return () => { alive = false; };
+  }, []);
 
   // Keep original fetched config for diffing
   const [originalFlags, setOriginalFlags] = useState(null);
@@ -806,7 +816,6 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
 
   // Reactive flag — avoids stale localStorage.getItem() at render time
-  const [_hasAdminKey, setHasAdminKey] = useState(() => !!localStorage.getItem("pgp2.push-admin-key"));
 
   // Live Editor Modal — controlled input state (replaces document.getElementById anti-pattern)
   const [modalSection, setModalSection] = useState("All");
@@ -890,15 +899,10 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const [roster, mine] = await Promise.allSettled([listAdminRoles(), myAdminRole()]);
     if (mine.status === 'rejected') throw mine.reason;
     if (roster.status === 'rejected') console.warn("Could not load the admin roster:", roster.reason?.message);
+    // Expiry is enforced in Postgres (admins.expires_at → admin_role() returns
+    // null once expired); resolveEffectiveRole just validates the role name.
     const rawRoster = roster.status === 'fulfilled' ? roster.value : null;
-    const expiries = flags?.adminRoleExpiries || {};
-    const enhancedRoster = rawRoster ? rawRoster.map(r => ({
-      ...r,
-      expires_at: r.expires_at || expiries[r.user_id] || null,
-    })) : null;
-    const myExpiry = expiries[admin_id] || (enhancedRoster?.find(r => r.user_id === admin_id)?.expires_at) || null;
-    const effectiveMine = resolveEffectiveRole({ role: mine.value, expires_at: myExpiry });
-    return { roster: enhancedRoster, mine: effectiveMine };
+    return { roster: rawRoster, mine: resolveEffectiveRole(mine.value) };
   }
   async function refreshAdminRoles() {
     try {
@@ -919,15 +923,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   useEffect(() => {
     const watcher = watchAdminRole({
-      loadRole: async () => {
-        const raw = await myAdminRole();
-        const exp = (flags?.adminRoleExpiries || {})[admin_id] || null;
-        return resolveEffectiveRole({ role: raw, expires_at: exp });
-      },
+      loadRole: async () => resolveEffectiveRole(await myAdminRole()),
       onRole: setMyRole,
     });
     return () => watcher.stop();
-  }, [flags?.adminRoleExpiries, admin_id]);
+  }, [admin_id]);
 
   useEffect(() => {
     if (admin_id) {
@@ -987,36 +987,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     return () => document.removeEventListener("open-admin-command-palette", handleOpen);
   }, []);
 
-  const fetchSysMetrics = async () => {
-    let adminKey = localStorage.getItem("pgp2.push-admin-key") || "";
-    if (!adminKey) return;
-    setSysMetricsLoading(true);
-    setSysMetricsError("");
-    try {
-      const resp = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-metrics`, {
-        headers: { "x-admin-key": adminKey }
-      });
-      if (!resp.ok) {
-        setSysMetricsError(`Failed to fetch metrics: ${resp.status}`);
-      } else {
-        const data = await resp.json();
-        setSysMetrics(data.metrics);
-      }
-    } catch (e) {
-      setSysMetricsError(e.message);
-    }
-    setSysMetricsLoading(false);
-  };
 
-  // Kept for the (currently unwired) metrics card — underscore keeps lint quiet.
-  const _promptAdminKey = () => {
-    const key = prompt("Enter the Admin Secret Key (set as ADMIN_SECRET or PUSH_ADMIN_SECRET in Supabase):");
-    if (key) {
-      localStorage.setItem("pgp2.push-admin-key", key);
-      setHasAdminKey(true);
-      fetchSysMetrics();
-    }
-  };
+  // The old shared push secret lived in localStorage — clear any leftover copy.
+  // (get-metrics is still deployed, gated by diagnostics.read, but nothing in
+  // the dashboard displayed its result, so it is no longer fetched on load.)
+  useEffect(() => { try { localStorage.removeItem("pgp2.push-admin-key"); } catch { /* storage unavailable */ } }, []);
 
   // Fetches everything; loading flags start true at mount, so only the manual
   // Refresh action needs to flip them back on (see fetchDashboardData below).
@@ -1350,7 +1325,6 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       fetchStatsAndUsers(),
       fetchDbSize(),
       fetchFeedbackAndLogs(),
-      fetchSysMetrics(),
       fetchExtraAdminStats(),
       fetchAttendanceCoverage(),
       fetchInsightsRpcs()
@@ -1411,9 +1385,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const preparedFlags=composePublicationFlags(flags,feedbackFlashes,{title:updatePromptTitle,desc:updatePromptDesc,highlights:updatePromptHighlights.split('\n').filter(line=>line.trim())},originalFlags);
   const changesCount=pendingPublicationChanges(originalFlags,preparedFlags,originalAnnouncement,activeAnnouncement);
 
-  // Keyboard shortcuts. Must sit below `changesCount`: its dependency array is
-  // evaluated during render, so referencing the const before its declaration
-  // throws "Cannot access 'changesCount' before initialization".
+  // Keyboard shortcuts. Must sit below `changesCount`: the dependency array is
+  // evaluated during render, so declaring it earlier hit the TDZ and crashed
+  // the whole admin view ("Cannot access 'changesCount' before initialization").
   useEffect(() => {
     const onKeyDown = (e) => {
       const tag = (e.target?.tagName || "").toLowerCase();
@@ -1858,8 +1832,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       } catch (e) { checks.push({ name: `${fn} fn`, ok: false, detail: e.message }); }
     }
     // 5. Google Sheets feed
-    const FEED_URL = "https://script.google.com/macros/s/AKfycbwOCmpZAbzN7hRkb-xx6-SDejt3c45E5NBZ0NHuJW8CBRYO4ROJfwE_MI_g4aODwo08Gg/exec";
-    try { const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 6000); const resp = await fetch(`${FEED_URL}?action=ping`, { signal: ctrl.signal }); clearTimeout(timer); checks.push({ name: "Sheets feed", ok: resp.ok, detail: resp.ok ? "reachable" : `HTTP ${resp.status}` }); }
+    try { const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), FEED_CHECK_TIMEOUT_MS); const resp = await fetch(`${FEED_URL}?action=ping`, { signal: ctrl.signal }); clearTimeout(timer); checks.push({ name: "Sheets feed", ok: resp.ok, detail: resp.ok ? "reachable" : `HTTP ${resp.status}` }); }
     catch (e) { checks.push({ name: "Sheets feed", ok: false, detail: e.name === "AbortError" ? "timeout" : e.message }); }
     setSelfTest({ at: new Date().toISOString(), checks });
     setSelfTesting(false);
@@ -1989,8 +1962,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const maintenance = flags.maintenanceMode ? "Live lockout" : flags.maintenanceWindow?.start || flags.maintenanceWindow?.end ? "Window scheduled" : "Open";
     const staleJobs = cronHealth ? pushCronIssues(cronHealth, LOAD_NOW).length : 0;
     const expiredCount = adminRoster.filter(r => {
-      const exp = r.expires_at || flags.adminRoleExpiries?.[r.user_id];
-      return exp && new Date(exp) < new Date();
+      return r.expires_at && new Date(r.expires_at) < new Date();
     }).length;
     const items = [
       ...(changesCount ? [{ id: "changes", tone: "watch", title: `${changesCount} staged change${changesCount === 1 ? "" : "s"}`, detail: "Review and deploy when the configuration is ready.", action: "Review changes", onClick: () => setReviewOpen(true) }] : []),
@@ -2129,13 +2101,6 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     try {
       const expiresIso = roleExpiresAt ? new Date(roleExpiresAt).toISOString() : null;
       await setAdminRole(roleTarget.user_id, roleValue, expiresIso);
-      const nextExpiries = { ...(flags.adminRoleExpiries || {}) };
-      if (expiresIso) {
-        nextExpiries[roleTarget.user_id] = expiresIso;
-      } else {
-        delete nextExpiries[roleTarget.user_id];
-      }
-      setFlags(f => ({ ...f, adminRoleExpiries: nextExpiries }));
       setRoleUserId("");
       setRoleExpiresAt("");
       await refreshAdminRoles();
@@ -2146,9 +2111,6 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   async function revokeAdminRole(id) {
     try {
       await removeAdminRole(id);
-      const nextExpiries = { ...(flags.adminRoleExpiries || {}) };
-      delete nextExpiries[id];
-      setFlags(f => ({ ...f, adminRoleExpiries: nextExpiries }));
       await refreshAdminRoles();
     } catch (e) {
       // The last-superadmin guard lands here, and its message is the useful one.
@@ -2307,10 +2269,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   }
-  const expiredAdmins = adminRoster.filter(r => {
-    const exp = r.expires_at || flags.adminRoleExpiries?.[r.user_id];
-    return exp && new Date(exp) < new Date();
-  });
+  const expiredAdmins = adminRoster.filter(r => r.expires_at && new Date(r.expires_at) < new Date());
   const adminOverviewTasks = [
     ...(changesCount ? [{ id: "staged", tone: "watch", title: `${changesCount} staged change${changesCount === 1 ? "" : "s"} need review`, detail: "Nothing is live until the configuration is deployed.", action: "Review", mode: "staged", onClick: openReviewChanges }] : []),
     ...(expiredAdmins.length ? [{ id: "expired-roles", tone: "risk", title: `${expiredAdmins.length} expired admin role${expiredAdmins.length === 1 ? "" : "s"}`, detail: "Revoke or extend to maintain a clean access roster.", action: "Review access", mode: "live", onClick: () => goToAdminTab("system") }] : []),
@@ -2725,8 +2684,12 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   const handleAddOverride = () => {
     const code = overrideClass.trim().toUpperCase();
-    if (!overrideDate || !code) {
-      alert("Please select a date and enter a class code to cancel.");
+    // Quick-cancel targets *today in IST*, computed at click time — a UTC date
+    // frozen at mount cancelled yesterday's class between 00:00 and 05:29 IST,
+    // or after the panel sat open overnight.
+    const overrideDate = istDate(new Date());
+    if (!code) {
+      alert("Please enter a class code to cancel.");
       return;
     }
     if (!LEGEND[code] && !window.confirm(`"${code}" isn't a known course code. Cancel it anyway?`)) return;
@@ -2926,10 +2889,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     } catch (e) { next.push = "error"; }
 
     // 3. Google Sheets live feed — HEAD-like fetch with a short timeout
-    const FEED_URL = "https://script.google.com/macros/s/AKfycbwOCmpZAbzN7hRkb-xx6-SDejt3c45E5NBZ0NHuJW8CBRYO4ROJfwE_MI_g4aODwo08Gg/exec";
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 6000);
+      const timer = setTimeout(() => ctrl.abort(), FEED_CHECK_TIMEOUT_MS);
       const resp = await fetch(`${FEED_URL}?action=ping`, { signal: ctrl.signal, redirect: "follow" });
       clearTimeout(timer);
       next.sheets = resp.ok ? "ok" : "error";
@@ -3198,8 +3160,8 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       {/* ── Card flow: 2-col masonry ≥1200px, single column below ── */}
       {activeTab === 'schedule' && <nav className="admin-schedule-subnav" aria-label="Schedule sections">{[['class', 'Class'], ['menu', 'Menu'], ['bidflow', 'BidFlow']].map(([id, label]) => <button type="button" className={`admin-btn ${scheduleSection === id ? '' : 'outline'}`} aria-pressed={scheduleSection === id} key={id} onClick={() => setScheduleSection(id)}>{label}</button>)}</nav>}
       <div className="admin-workspace-tools">
-      <AdminWorkspaceShortcuts key={admin_id} userId={admin_id} role={myRole} onCommand={runAdminCommand} />
-      {originalFlags && <AdminDraftRecovery key={admin_id} role={myRole} flags={preparedFlags} originalFlags={originalFlags} announcement={activeAnnouncement} originalAnnouncement={originalAnnouncement} baseOverrides={draftBases} resetKeys={draftResetKeys}
+      <AdminWorkspaceShortcuts key={`shortcuts:${admin_id}`} userId={admin_id} role={myRole} onCommand={runAdminCommand} />
+      {originalFlags && <AdminDraftRecovery key={`drafts:${admin_id}`} role={myRole} flags={preparedFlags} originalFlags={originalFlags} announcement={activeAnnouncement} originalAnnouncement={originalAnnouncement} baseOverrides={draftBases} resetKeys={draftResetKeys}
         onResume={(domain,payload,base) => {
           setFlags(current=>({...structuredClone(ADMIN_DEFAULT_FLAGS),...mergePublishedDomain(current,domain,payload)}));
           setDraftBases(current=>({...current,[domain]:base}));
@@ -3216,7 +3178,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       <div className="admin-masonry" data-active-tab={activeTab} data-schedule-section={scheduleSection}>
         {activeTab === "schedule" && scheduleSection === 'menu' && <AdminMessControls initialDate={menuTargetDate} readOnly={!hasAdminCapability(myRole, 'system.publish')} />}
         {activeTab === "schedule" && scheduleSection === 'bidflow' && <AdminBidFlowControls role={myRole} onReloadAccess={refreshAdminRoles} />}
-        {activeTab === "system" && <><AdminNavigationControls readOnly={!hasAdminCapability(myRole, 'system.publish')} /><AdminDashboardDefaults readOnly={!hasAdminCapability(myRole, 'system.publish')} /></>}
+        {activeTab === "system" && <><AdminNavigationControls readOnly={!hasAdminCapability(myRole, 'system.publish')} /><AdminDashboardDefaults readOnly={!hasAdminCapability(myRole, 'system.publish')} />{hasAdminCapability(myRole, 'system.publish') && <AdminTermRollover />}</>}
         {activeTab === 'broadcast' && hasAdminCapability(myRole,'diagnostics.read') && <section className="admin-card admin-span-all admin-g-broadcast admin-diagnostics-link" aria-label="Notification diagnostics shortcut"><Activity size={19} aria-hidden="true" /><div><h2>Check notification delivery</h2><p>Investigate provider handoffs and recorded checks in Insights.</p></div><button type="button" className="admin-btn outline" onClick={() => openNotificationDiagnostics()}>Open diagnostics<ChevronRight size={14} aria-hidden="true" /></button></section>}
         {activeTab === 'database' && myRole && <AdminHistoryExplorer workspace="database" key={recordSearchKey} requestedDataset={recordSearchDataset} userId={admin_id} role={myRole} initialDataset={hasAdminCapability(myRole,'support.read') ? 'students' : 'versions'} onInspect={id => { const student=allUsers.find(row=>row.user_id===id); if(student) setSelectedUser(student); }} />}
         {activeTab === 'moderation' && myRole && <section className="admin-card admin-span-all admin-g-moderation admin-record-link" aria-label="Admin records search shortcut"><Search size={19} aria-hidden="true" /><div><h2>Need to investigate a record?</h2><p>Search activity, feedback and publication history in Database. Your role determines which records are available.</p></div><button type="button" className="admin-btn outline" onClick={() => openAdminRecordSearch(hasAdminCapability(myRole,'diagnostics.read') ? 'audit' : hasAdminCapability(myRole,'support.read') ? 'feedback' : 'versions')}>Search admin records<ChevronRight size={14} aria-hidden="true" /></button></section>}
@@ -6531,7 +6493,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <div className="admin-empty">No admin roles assigned.</div>
               ) : adminRoster.map(({ user_id: id, role, expires_at }) => {
                 const u = allUsers.find(x => x.user_id === id);
-                const expiry = expires_at || flags.adminRoleExpiries?.[id] || null;
+                const expiry = expires_at || null;
                 const isExpired = expiry && new Date(expiry) < new Date();
                 return (
                   <div key={id} className={`system-roster-row ${isExpired ? "is-expired" : ""}`}>
@@ -6587,17 +6549,19 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
           {/* Health alerts — admin-only push when a job stalls or the feed dies */}
           <section className="admin-card admin-g-system system-control-card system-alerts-card">
-            <h2><BellRing size={20} color="var(--amber-text)" /> Health Alerts <AdminActionBadge mode="staged" /></h2>
+            <h2><BellRing size={20} color="var(--amber-text)" /> Health Alerts <AdminActionBadge mode="live" /></h2>
             <p className="admin-subtext">The <code>health-monitor</code> cron checks every 15 min for stalled or failed jobs and a dead Sheets feed, then pushes an alert to the admins listed here — never to students.</p>
             {(() => {
-              const recipients = flags.alertRecipients || [];
+              const recipients = alertRecipients;
               const meIncluded = recipients.includes(admin_id);
-              // An emptied list goes back to "unset" when the live config had none,
-              // so add-then-remove leaves nothing staged.
+              // Saved immediately through a private RPC (not staged in flags).
               const setRecipients = list => {
-                const next = { ...flags, alertRecipients: list };
-                if (!list.length && !("alertRecipients" in (originalFlags || {}))) delete next.alertRecipients;
-                setFlags(next);
+                const prev = alertRecipients;
+                setAlertRecipientsState(list);
+                supabase.rpc("admin_set_alert_recipients", { p_user_ids: list }).then(({ data, error }) => {
+                  if (error) setAlertRecipientsState(prev);
+                  else if (Array.isArray(data)) setAlertRecipientsState(data);
+                });
               };
               return (
                 <fieldset className="admin-readonly-group" disabled={isReadOnlyAdmin}>
@@ -7396,8 +7360,8 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               </section>
             </div>
 
-            {hasAdminCapability(myRole,'support.read') && <AdminStudentSupport key={selectedUser.user_id} userId={selectedUser.user_id} role={myRole} onNavigate={(area,id) => { setSelectedUser(null); if(area==='diagnostics') { openNotificationDiagnostics(id); } else { setActiveTab('users'); requestAnimationFrame(()=>document.querySelector('[aria-label="Feedback triage"]')?.scrollIntoView({behavior:'smooth'})); } }} />}
-            {hasAdminCapability(myRole, 'notes.read') && <AdminStudentNotes key={selectedUser.user_id} userId={selectedUser.user_id} readOnly={!hasAdminCapability(myRole, 'notes.write')} onDirtyChange={dirty=>{noteDirtyRef.current=dirty;}} />}
+            {hasAdminCapability(myRole,'support.read') && <AdminStudentSupport key={`support:${selectedUser.user_id}`} userId={selectedUser.user_id} role={myRole} onNavigate={(area,id) => { setSelectedUser(null); if(area==='diagnostics') { openNotificationDiagnostics(id); } else { setActiveTab('users'); requestAnimationFrame(()=>document.querySelector('[aria-label="Feedback triage"]')?.scrollIntoView({behavior:'smooth'})); } }} />}
+            {hasAdminCapability(myRole, 'notes.read') && <AdminStudentNotes key={`notes:${selectedUser.user_id}`} userId={selectedUser.user_id} readOnly={!hasAdminCapability(myRole, 'notes.write')} onDirtyChange={dirty=>{noteDirtyRef.current=dirty;}} />}
 
             <fieldset className="admin-readonly-group" disabled={!hasAdminCapability(myRole, 'system.publish')}>
             <section className="admin-user-xray-section">

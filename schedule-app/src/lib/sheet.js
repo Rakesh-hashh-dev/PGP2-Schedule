@@ -1,9 +1,9 @@
 import { AREA } from "../data/areas.js";
-import { normalizeScheduleBreak } from "./scheduleBreaks.js";
+import { normalizeClasses, cleanRoom, normalizeEndTermExam } from "../../supabase/functions/_shared/scheduleNormalize.js";
 // Eager import — snapshot is bundled, no network round-trip needed for fallback
 import { TERM, LEGEND, CLASSES, STUDENTS } from "../data/schedule.js";
 
-const FEED_URL = "https://script.google.com/macros/s/AKfycbwOCmpZAbzN7hRkb-xx6-SDejt3c45E5NBZ0NHuJW8CBRYO4ROJfwE_MI_g4aODwo08Gg/exec";
+export const FEED_URL = "https://script.google.com/macros/s/AKfycbwOCmpZAbzN7hRkb-xx6-SDejt3c45E5NBZ0NHuJW8CBRYO4ROJfwE_MI_g4aODwo08Gg/exec";
 
 // SHA-256 hash of a string, returns lowercase hex (matches Code.gs)
 export async function sha256hex(str) {
@@ -18,126 +18,20 @@ export async function sha256hex(str) {
 
 const CACHE_KEY = "pgp2-feed-cache";
 
-// Term V courses whose source feed sometimes emits stray A/B rows. Repair
-// them only while the current roster allocates every enrolled student Single.
-// Recheck this term-specific list on rollover. Exact combined duplicates are
-// removed after normalization; distinct sessions and A/B courses stay separate.
-const SINGLE_SECTION_CODES = new Set(["CRM", "SCA", "AOA"]);
-function normalizeSingleSection(c, combinedCodes) {
-  if (c.type !== "class") return c;
-  // Repair guest cells the feed regex failed on: a line break in the sheet cell
-  // ("DVB-9\n(Guest Session)") makes the whole cell land in `code` with an
-  // empty session, so the enrollment filter (keyed by code) drops them.
-  // The section is kept as-is: section-wise guests belong to their section;
-  // combined guests already arrive from the feed as "Single" (merged cell).
-  if (!c.session && /guest/i.test(c.code || "")) {
-    const m = c.code.replace(/\s+/g, " ").match(/^([A-Za-z]+)[\s-]*(.*)$/);
-    if (m) c = { ...c, code: m[1], session: m[2].trim(), name: m[0] };
-  }
-  if (combinedCodes.has(c.code) && (c.section === "A" || c.section === "B")) {
-    return { ...c, section: "Single" };
-  }
-  return c;
-}
-
-// The source sheet pads faculty cells with runs of whitespace (spreadsheet
-// column alignment) — collapse to single spaces so it renders cleanly.
-function cleanFaculty(f) {
-  if (!f) return f;
-  return f.replace(/\s+/g, " ").replace(/\s*&\s*/g, " & ").trim();
-}
-
-// The sheet's room column is sometimes used for the guest speaker or their
-// company instead of a venue ("Zoho", "Mr. Procyon Mukherjee"), which then
-// renders as the room. Two tells, both precise enough to leave real rooms
-// alone: a personal title, or a value that already appears in the session /
-// class name — a genuine room number never does.
-export function cleanRoom(c) {
-  const room = (c.room || "").trim();
-  if (!room) return "";
-  if (/^(mr|mrs|ms|dr|prof)\.?\s/i.test(room)) return "";
-  const context = `${c.session || ""} ${c.name || ""}`.toLowerCase();
-  if (context.includes(room.toLowerCase())) return "";
-  return room;
-}
-
-// A feed "class" whose code isn't a real course (not in the legend) isn't a
-// class — the sheet has full-day festival/event banners (NUAKHAI, Dussehra,
-// Foundation Day, …) and the occasional stray token in a slot. Multi-letter
-// cells become holidays (so they render as non-teaching blocks); 1–2 char
-// stray tokens (e.g. a leftover "B") are dropped. Real courses are always in
-// the legend, so this never touches a genuine class.
-function reclassifyUnknown(c, legend) {
-  if (c.type !== "class" || !c.code || legend[c.code]) return c;
-  const label = String(c.name || c.code).replace(/\s+/g, " ").trim();
-  if (label.replace(/[^A-Za-z]/g, "").length >= 3) {
-    return { ...c, type: "holiday", code: "", session: "", name: label };
-  }
-  return null; // stray noise → drop
-}
-
-// End Term exam window: from 2026-12-11 through term end (2026-12-20).
-// In the institute timetable sheet, End Term exams are scheduled in 5.5-hour blocks
-// (08:00–13:30 slot 0 and 14:30–20:00 slot 4) with empty session strings and course codes,
-// which causes the feed classifier to emit them as type: "class".
-// We normalize these to type: "exam" with session: "End Term Exam" so they don't count
-// toward attendance tracking and appear in the Exams tab, Today Timeline, and Leave Planner Exam Shields.
-export function normalizeEndTermExam(c) {
-  if (!c || c.type === "break" || c.type === "holiday") return c;
-  const isEndTermPeriod = c.date >= "2026-12-11" && c.date <= "2026-12-20";
-  const hasExamIndicators = /end[\s-]*term/i.test(c.session || "") || /end[\s-]*term/i.test(c.name || "");
-  const isBroadExamSlot = c.slot === 0 || c.slot === 4 || (c.start === "08:00" && c.end === "13:30") || (c.start === "14:30" && c.end === "20:00");
-
-  if (isEndTermPeriod && c.code && (hasExamIndicators || isBroadExamSlot || !c.session)) {
-    const sessionLabel = c.session && /end[\s-]*term/i.test(c.session)
-      ? c.session
-      : (c.session ? `${c.session} (End Term)` : "End Term Exam");
-    return {
-      ...c,
-      type: "exam",
-      session: sessionLabel,
-    };
-  }
-  return c;
-}
+// Normalisation lives in supabase/functions/_shared so the class-reminders edge
+// function runs exactly the same rules as the app (see that file for details).
+export { cleanRoom, normalizeEndTermExam };
 
 function withAreas(data) {
   const legend = {};
   for (const code in data.LEGEND) {
     legend[code] = { ...data.LEGEND[code], area: AREA[code] || "Other" };
   }
-  const rawClasses = data.CLASSES || [];
-  const legendMap = data.LEGEND || {};
-  // Normalize only courses whose current roster confirms one combined section.
-  const allocations = Object.values(data.STUDENTS || STUDENTS);
-  const combinedCodes = new Set([...SINGLE_SECTION_CODES].filter(code => {
-    const sections = allocations.map(student => student[code]).filter(Boolean);
-    return sections.length > 0 && sections.every(section => section === "Single");
-  }));
-  const seenCombined = new Set();
-  const classes = [];
-  for (let i = 0; i < rawClasses.length; i++) {
-    let c = rawClasses[i];
-    if (!c) continue;
-    c = normalizeSingleSection(normalizeScheduleBreak(c), combinedCodes);
-    if (!c) continue;
-    c = reclassifyUnknown(c, legendMap);
-    if (!c) continue;
-    c = normalizeEndTermExam(c);
-    // The feed can repeat a combined event once as A/B and once as Single.
-    // Compare every field after normalization so distinct sessions stay intact.
-    if ((c.type === "class" || c.type === "exam") && combinedCodes.has(c.code)) {
-      const key = JSON.stringify(Object.keys(c).sort().map(field => [field, c[field]]));
-      if (seenCombined.has(key)) continue;
-      seenCombined.add(key);
-    }
-    classes.push({
-      ...c,
-      area: c.code ? (AREA[c.code] || "Other") : "",
-      faculty: cleanFaculty(c.faculty),
-      room: cleanRoom(c),
-    });
-  }
+  const classes = normalizeClasses(data.CLASSES || [], {
+    legend: data.LEGEND || {},
+    allocations: Object.values(data.STUDENTS || STUDENTS),
+    decorate: (c) => ({ ...c, area: c.code ? (AREA[c.code] || "Other") : "" }),
+  });
   // Preserve static fields (like number) that the live feed may omit
   const term = data.TERM ? { number: TERM.number, ...data.TERM } : data.TERM;
   return { ...data, TERM: term, LEGEND: legend, CLASSES: classes };

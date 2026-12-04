@@ -143,5 +143,5 @@ const S = {
   th: { padding: "6px 10px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".4px", opacity: .7, whiteSpace: "nowrap" },
   sticky: { position: "sticky", left: 0, background: "var(--bg)", zIndex: 5 },
   td: { padding: 14, textAlign: "center", verticalAlign: "middle" },
-  tally: { display: "block", marginTop: 2, fontSize: 10, fontWeight: 800, opacity: .55 },
+  tally: { display: "block", marginTop: 2, fontSize: 11, fontWeight: 800, opacity: .55 },
 };

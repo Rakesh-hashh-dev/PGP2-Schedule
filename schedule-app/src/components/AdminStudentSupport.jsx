@@ -95,6 +95,8 @@ export default function AdminStudentSupport({ userId, role, onNavigate }) {
 
   useEffect(() => {
     let active = true;
+    // Loading flag for the fetch this effect starts (external sync).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     supabase.rpc('admin_student_support', { p_user_id: userId })
       .then(({ data, error: failure }) => {

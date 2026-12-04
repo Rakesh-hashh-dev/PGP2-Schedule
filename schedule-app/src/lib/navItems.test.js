@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { NAV_GROUPS, NAV_ITEMS, itemsForGroup, MORE_VIEWS, viewTitle } from "./navItems.js";
+import { NAV_GROUPS, NAV_ITEMS, itemsForGroup, MORE_VIEWS, viewTitle, badgeLabel, mobileV1ToolItems, mobileV2Groups, MOBILE_V1_TAB_IDS, MOBILE_V2_PRIMARY_IDS } from "./navItems.js";
 
 const GROUP_IDS = NAV_GROUPS.map(g => g.id);
 
@@ -55,12 +55,14 @@ describe("NAV_ITEMS shape", () => {
 describe("itemsForGroup", () => {
   it("drops gated rows when their flag is off", () => {
     const off = itemsForGroup("track", {}).map(i => i.id);
-    expect(off).toEqual(["assignments"]);
+    expect(off).toContain("assignments");
+    expect(off).not.toContain("attendance");
+    expect(off).not.toContain("exams");
   });
 
   it("keeps gated rows when their flag is on", () => {
     const on = itemsForGroup("track", { enableAttendance: true, enableExams: true }).map(i => i.id);
-    expect(on).toEqual(["attendance", "exams", "assignments"]);
+    expect(on.slice(0, 3)).toEqual(["attendance", "exams", "assignments"]);
   });
 
   it("returns ungated rows regardless of flags", () => {
@@ -108,5 +110,62 @@ describe("viewTitle", () => {
     expect(viewTitle("week")).toBe("This week · TermFlow");
     expect(viewTitle("courseHub", "BAV")).toBe("BAV · Courses · TermFlow");
     expect(viewTitle("nope")).toBe("TermFlow");
+  });
+});
+
+const ALL_FLAGS = { enableAttendance: true, enableExams: true, enableFriends: true, companionEnabled: true, wrappedActive: true };
+
+describe("badgeLabel", () => {
+  const item = { badge: { key: "k", label: "New", until: "2026-12-31" } };
+  it("shows until the date (inclusive), then expires", () => {
+    expect(badgeLabel(item, () => true, new Date(2026, 11, 31))).toBe("New");
+    expect(badgeLabel(item, () => true, new Date(2027, 0, 1))).toBeNull();
+  });
+  it("hides once seen", () => {
+    expect(badgeLabel(item, () => false, new Date(2026, 0, 1))).toBeNull();
+  });
+  it("keeps undated badges permanent and handles no badge", () => {
+    expect(badgeLabel({ badge: { key: "s", label: "Beta" } }, () => true, new Date(2099, 0, 1))).toBe("Beta");
+    expect(badgeLabel({}, () => true)).toBeNull();
+  });
+  it("has no stale dated badge in NAV_ITEMS", () => {
+    for (const i of NAV_ITEMS.filter(i => i.badge?.until)) {
+      expect(i.badge.until, i.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+});
+
+describe("mobile derivation", () => {
+  const ids = list => list.map(i => i.id);
+  it("v1 Tools lists every nav item that has no tab-strip button", () => {
+    const expected = NAV_ITEMS.filter(i => !MOBILE_V1_TAB_IDS.includes(i.id)).map(i => i.id).sort();
+    expect(ids(mobileV1ToolItems(ALL_FLAGS)).sort()).toEqual(expected);
+  });
+  it("v2 More lists every nav item outside its primary tabs, using NAV_ITEMS labels and icons", () => {
+    const items = mobileV2Groups(ALL_FLAGS).flatMap(g => g.items);
+    expect(ids(items).sort()).toEqual(NAV_ITEMS.filter(i => !MOBILE_V2_PRIMARY_IDS.includes(i.id)).map(i => i.id).sort());
+    for (const it of items) {
+      const src = NAV_ITEMS.find(n => n.id === it.id);
+      expect(it.label).toBe(src.label);
+      expect(it.icon).toBe(src.icon);
+    }
+  });
+  it("applies gates and custom labels/order/visibility", () => {
+    expect(ids(mobileV1ToolItems({}))).not.toContain("pet");
+    const nav = { order: ["wrapped"], items: { board: { visible: false }, split: { label: "Money" } } };
+    const v1 = mobileV1ToolItems(ALL_FLAGS, nav);
+    expect(v1[0].id).toBe("wrapped");
+    expect(ids(v1)).not.toContain("board");
+    expect(v1.find(i => i.id === "split").label).toBe("Money");
+  });
+  it("a newly added NAV_ITEMS entry appears on mobile automatically", () => {
+    // every non-primary id is derived, so there is no per-surface list to update
+    const union = new Set([...mobileV1ToolItems(ALL_FLAGS), ...mobileV2Groups(ALL_FLAGS).flatMap(g => g.items)].map(i => i.id));
+    for (const i of NAV_ITEMS) {
+      expect(union.has(i.id) || (MOBILE_V1_TAB_IDS.includes(i.id) && MOBILE_V2_PRIMARY_IDS.includes(i.id)), i.id).toBe(true);
+    }
+  });
+  it("gives every item a detail for the v2 page", () => {
+    for (const i of NAV_ITEMS) expect(i.detail, i.id).toBeTruthy();
   });
 });

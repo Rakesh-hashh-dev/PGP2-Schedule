@@ -6,7 +6,7 @@
   background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--danger) 12%, var(--card)), color-mix(in srgb, var(--danger) 12%, var(--card)) 7px, color-mix(in srgb, var(--danger) 5%, var(--card)) 7px, color-mix(in srgb, var(--danger) 5%, var(--card)) 14px);
   border: 1px solid color-mix(in srgb, var(--danger) 25%, var(--border));
 }
-.cancellation-stripe.is-compact { display: inline-flex; min-height: 22px; padding: 3px 6px; font-size: 10px; letter-spacing: 0; }
+.cancellation-stripe.is-compact { display: inline-flex; min-height: 22px; padding: 3px 6px; font-size: var(--fs-2xs); letter-spacing: 0; }
 .cancelled-class-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 .cancelled-class-actions button, .sched-class-btn:disabled {
   opacity: .45; cursor: not-allowed; transform: none !important; box-shadow: none !important;

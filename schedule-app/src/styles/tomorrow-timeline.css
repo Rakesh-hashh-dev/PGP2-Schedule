@@ -116,7 +116,7 @@
 .timeline-tomorrow .rt-end,
 .mobile-ui-v2 .timeline-tomorrow .row-time .rt-end {
   margin-top: 5px;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   line-height: 1.1;
   color: var(--muted);
@@ -227,7 +227,7 @@
   gap: 0 9px;
   min-height: 18px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 
@@ -284,9 +284,9 @@ body.premium-mode .timeline-tomorrow .rail > li.row {
   }
 
   .timeline-tomorrow .rt-start,
-  .mobile-ui-v2 .timeline-tomorrow .row-time .rt-start { font-size: 10px; }
+  .mobile-ui-v2 .timeline-tomorrow .row-time .rt-start { font-size: var(--fs-2xs); }
   .timeline-tomorrow .rt-end,
-  .mobile-ui-v2 .timeline-tomorrow .row-time .rt-end { font-size: 9px; }
+  .mobile-ui-v2 .timeline-tomorrow .row-time .rt-end { font-size: var(--fs-2xs); }
 
   .timeline-tomorrow .row-body,
   .mobile-ui-v2 .timeline-tomorrow .row-body {

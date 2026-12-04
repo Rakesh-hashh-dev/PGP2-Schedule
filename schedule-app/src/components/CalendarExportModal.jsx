@@ -32,6 +32,7 @@ import {
   CalendarEventBadgeSVG,
   GlowingAlarmBellSVG,
 } from "./CalendarSVGs.jsx";
+import { googleSubscribeLinkFor } from "../lib/googleCalendarSubscribe.js";
 import { useBackClose } from "../lib/backClose.js";
 import { useDialog, dialogProps } from "../hooks/useDialog.js";
 
@@ -153,6 +154,19 @@ export default function CalendarExportModal({
     const filename = `termflow_${termLabel.toLowerCase().replace(/\s+/g, "_")}_schedule.ics`;
     downloadICS(ics, filename);
     recordFeatureUse(userId, "calendar_export");
+  };
+
+  const handleSubscribeGoogle = () => {
+    if (selectedCodes.size === 0) return;
+    const url = googleSubscribeLinkFor({
+      origin: typeof window !== "undefined" ? window.location.origin : undefined,
+      enrolled,
+      selectedCodes: Array.from(selectedCodes),
+      includeExams,
+      reminderMinutes: Number(reminderMinutes),
+    });
+    window.open(url, "_blank", "noopener,noreferrer");
+    recordFeatureUse(userId, "calendar_subscribe");
   };
 
   const handleCopyInstructions = () => {
@@ -545,6 +559,16 @@ export default function CalendarExportModal({
           </button>
 
           <div className="cal-footer-secondary">
+            <button
+              className="cal-btn-sec"
+              onClick={handleSubscribeGoogle}
+              disabled={selectedCodes.size === 0}
+              type="button"
+              title="Adds a live calendar that updates automatically when the timetable changes"
+            >
+              <GoogleCalendarSVG size={15} />
+              <span>Subscribe (live)</span>
+            </button>
             <button className="cal-btn-sec" onClick={handleDownloadFile} type="button">
               <Download size={15} />
               <span>Download .ics</span>

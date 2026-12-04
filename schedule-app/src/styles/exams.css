@@ -75,7 +75,7 @@ html[data-theme="dark"] .exam-aura i { opacity: .2; }
   align-items: center;
   gap: 6px;
   color: var(--violet);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   letter-spacing: .11em;
   text-transform: uppercase;
@@ -170,7 +170,7 @@ html[data-theme="dark"] .exam-aura i { opacity: .2; }
   gap: 7px;
   margin-bottom: 18px;
   color: rgba(255, 255, 255, .68);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -232,7 +232,7 @@ html[data-theme="dark"] .exam-aura i { opacity: .2; }
 }
 
 .exam-focus-countdown strong { font: 800 50px/.9 var(--display); letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
-.exam-focus-countdown span { margin-top: 8px; color: rgba(255, 255, 255, .64); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.exam-focus-countdown span { margin-top: 8px; color: rgba(255, 255, 255, .64); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .exam-focus-clear { color: #6ee7b7; }
 
 /* Overview strip */
@@ -255,7 +255,7 @@ html[data-theme="dark"] .exam-aura i { opacity: .2; }
 .exam-stat-icon.blue { color: var(--blue-text); background: color-mix(in srgb, var(--blue) 11%, transparent); }
 .exam-stat > div { display: flex; flex-direction: column; min-width: 0; }
 .exam-stat strong { color: var(--text); font: 800 20px/1 var(--display); font-variant-numeric: tabular-nums; }
-.exam-stat > div > span { margin-top: 4px; overflow: hidden; color: var(--muted); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.exam-stat > div > span { margin-top: 4px; overflow: hidden; color: var(--muted); font-size: var(--fs-2xs); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Shared section shell */
 .exam-section {
@@ -282,7 +282,7 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
 .exam-filter-pill,
 .exam-view-toggle { padding: 3px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
 .exam-fp-btn,
-.exam-vt-btn { min-height: 30px; border: 0; border-radius: 8px; color: var(--muted); background: transparent; font: 700 10.5px/1 var(--body); cursor: pointer; }
+.exam-vt-btn { min-height: 30px; border: 0; border-radius: 8px; color: var(--muted); background: transparent; font: 700 var(--fs-2xs)/1 var(--body); cursor: pointer; }
 .exam-fp-btn { padding: 0 10px; }
 .exam-vt-btn { display: grid; width: 31px; padding: 0; place-items: center; }
 .exam-fp-btn.on,
@@ -290,8 +290,8 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
 
 /* Timeline */
 .exam-timeline { display: flex; flex-direction: column; gap: 9px; }
-.exam-list-label { display: flex; align-items: center; gap: 8px; padding: 0 2px 2px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
-.exam-list-label span:last-child { display: grid; width: 19px; height: 19px; place-items: center; border-radius: 50%; color: var(--violet); background: var(--violet-dim); font-size: 9px; }
+.exam-list-label { display: flex; align-items: center; gap: 8px; padding: 0 2px 2px; color: var(--muted); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.exam-list-label span:last-child { display: grid; width: 19px; height: 19px; place-items: center; border-radius: 50%; color: var(--violet); background: var(--violet-dim); font-size: var(--fs-2xs); }
 .exam-row {
   --row-accent: var(--violet);
   position: relative;
@@ -316,22 +316,22 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
 .exam-row:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--row-accent) 35%, var(--border)); box-shadow: 0 10px 24px rgba(24, 24, 45, .07); }
 .exam-row-date { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 62px; border: 1px solid color-mix(in srgb, var(--row-accent) 38%, var(--border)); border-radius: 12px; background: color-mix(in srgb, var(--row-accent) 22%, var(--card)); }
 .exam-row-date span,
-.exam-row-date small { color: color-mix(in srgb, var(--row-accent) 80%, var(--muted)); font-size: 8px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.exam-row-date small { color: color-mix(in srgb, var(--row-accent) 80%, var(--muted)); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
 .exam-row-date strong { margin: 2px 0; color: var(--text); font: 800 23px/.9 var(--display); }
 .exam-row-main { min-width: 0; }
-.exam-row-kicker { display: flex; align-items: center; gap: 7px; color: var(--row-accent); font-size: 9px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
-.exam-row-kicker .ses { font-size: 8.5px; }
+.exam-row-kicker { display: flex; align-items: center; gap: 7px; color: var(--row-accent); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.exam-row-kicker .ses { font-size: var(--fs-2xs); }
 .exam-row h3 { margin: 5px 0 6px; overflow: hidden; color: var(--text); font-size: 13.5px; font-weight: 750; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .exam-row-meta,
 .exam-row-meta span { display: flex; align-items: center; }
 .exam-row-meta { flex-wrap: wrap; gap: 5px 13px; }
-.exam-row-meta span { gap: 4px; color: var(--muted); font-size: 10.5px; font-weight: 600; }
+.exam-row-meta span { gap: 4px; color: var(--muted); font-size: var(--fs-2xs); font-weight: 600; }
 .exam-row-meta svg { color: var(--row-accent); opacity: .8; }
 .exam-course-link { border: 0; background: transparent; color: var(--violet); font: inherit; font-size: 11px; font-weight: 700; padding: 2px 0; cursor: pointer; }
 .exam-course-link:hover { text-decoration: underline; }
 .exam-row-status { display: flex; flex-direction: column; align-items: flex-end; min-width: 70px; }
 .exam-row-status strong { color: var(--row-accent); font: 800 13px/1.1 var(--display); }
-.exam-row-status > span:last-child { margin-top: 4px; color: var(--muted); font-size: 8.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.exam-row-status > span:last-child { margin-top: 4px; color: var(--muted); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .exam-status-dot { width: 6px; height: 6px; margin-bottom: 7px; border-radius: 50%; background: var(--danger); animation: exam-pulse 2s ease-in-out infinite; }
 .exam-past { margin-top: 5px; border-top: 1px solid var(--border); }
 .exam-past summary { display: flex; align-items: center; justify-content: space-between; padding: 15px 2px 6px; color: var(--muted); font-size: 11px; font-weight: 750; cursor: pointer; list-style: none; }
@@ -350,7 +350,7 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
 .ecal-today-btn { margin-left: auto; padding: 0 10px; color: var(--violet); font: 700 10px/1 var(--body); }
 .ecal-month { min-width: 130px; color: var(--text); font: 750 14px/1 var(--display); text-align: center; }
 .ecal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-.ecal-hd { padding: 5px 0; color: var(--muted); font-size: 8.5px; font-weight: 800; letter-spacing: .05em; text-align: center; text-transform: uppercase; }
+.ecal-hd { padding: 5px 0; color: var(--muted); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .05em; text-align: center; text-transform: uppercase; }
 .ecal-cell { position: relative; min-height: 72px; padding: 7px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--card) 65%, transparent); }
 .ecal-empty { visibility: hidden; }
 .ecal-cell.ecal-term { background: color-mix(in srgb, var(--violet) 4%, var(--card)); }
@@ -367,14 +367,14 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
 .ecal-dot.tone-past { background: var(--muted); }
 .ecal-tooltip { position: absolute; z-index: 20; left: 50%; bottom: calc(100% + 8px); display: none; width: 190px; padding: 10px; border: 1px solid var(--border); border-radius: 11px; background: var(--card); box-shadow: 0 14px 34px rgba(16, 16, 32, .2); transform: translateX(-50%); }
 .ecal-cell:hover .ecal-tooltip { display: block; }
-.ecal-tooltip-date { margin-bottom: 6px; color: var(--text); font-size: 10px; font-weight: 800; }
+.ecal-tooltip-date { margin-bottom: 6px; color: var(--text); font-size: var(--fs-2xs); font-weight: 800; }
 .ecal-tooltip-item { display: flex; gap: 6px; padding: 4px 0; }
 .ecal-tooltip-dot { flex: none; margin-top: 4px; }
 .ecal-tooltip-content { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ecal-tooltip-title { color: var(--text); font-size: 10.5px; font-weight: 700; }
+.ecal-tooltip-title { color: var(--text); font-size: var(--fs-2xs); font-weight: 700; }
 .ecal-tooltip-time { color: var(--muted); font: 9px/1.3 var(--mono); }
 .ecal-legend { display: flex; gap: 15px; margin-top: 12px; }
-.ecal-leg-item { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 9.5px; font-weight: 650; }
+.ecal-leg-item { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--fs-2xs); font-weight: 650; }
 .ecal-leg-swatch { width: 7px; height: 7px; border-radius: 50%; }
 .ecal-leg-today { background: var(--violet); }
 .ecal-leg-exam { background: var(--danger); }
@@ -393,10 +393,10 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
 .ecc-ring-fg { fill: none; stroke-width: 4; }
 .ecc-ring-bg { stroke: var(--border); }
 .ecc-ring-fg { stroke: var(--violet); stroke-linecap: round; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--violet) 40%, transparent)); transition: stroke-dashoffset .7s var(--ease-out-strong); }
-.ecc-ring-pct { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text); font: 800 10px/1 var(--display); }
+.ecc-ring-pct { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text); font: 800 var(--fs-2xs)/1 var(--display); }
 .ecc-info { min-width: 0; flex: 1; }
 .ecc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ecc-cr { color: var(--violet); font: 700 9.5px/1 var(--mono); }
+.ecc-cr { color: var(--violet); font: 700 var(--fs-2xs)/1 var(--mono); }
 .ecc-name { margin-top: 5px; overflow: hidden; color: var(--text); font-size: 12.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .exam-dot-trail { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 7px; }
 .exam-sp { width: 6px; height: 6px; border-radius: 2px; background: var(--border-hi); }
@@ -404,7 +404,7 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
 .exam-sp-absent { background: var(--danger); }
 .exam-sp-future { border: 1px solid var(--border-hi); background: transparent; }
 .ecc-bot { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding-top: 10px; border-top: 1px solid var(--border); }
-.ecc-pill { padding: 4px 7px; border-radius: 7px; color: var(--muted); background: var(--surface); font-size: 9.5px; font-weight: 650; }
+.ecc-pill { padding: 4px 7px; border-radius: 7px; color: var(--muted); background: var(--surface); font-size: var(--fs-2xs); font-weight: 650; }
 .ecc-pill span { color: var(--text); font-weight: 800; }
 .ecc-pill-att.att-good { color: var(--live-text); background: var(--live-dim); }
 .ecc-pill-att.att-warn { color: var(--amber-text); background: var(--amber-dim); }
@@ -415,36 +415,36 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
 .exam-cc-card.is-open .ecc-caret { transform: rotate(180deg); }
 .ecc-detail { display: flex; flex-direction: column; gap: 11px; padding: 0 14px 14px; border-top: 1px solid var(--border); animation: exam-rise .22s ease both; }
 .ecc-detail-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 12px; }
-.ecc-detail-row { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: var(--muted); font-size: 10.5px; }
+.ecc-detail-row { display: flex; align-items: flex-start; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--fs-2xs); }
 .ecc-detail-row svg { flex: none; color: var(--violet); }
 .ecc-detail-row span { overflow: hidden; text-overflow: ellipsis; }
-.ecc-skip { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 9px; color: var(--live-text); background: var(--live-dim); font-size: 10.5px; font-weight: 650; }
+.ecc-skip { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 9px; color: var(--live-text); background: var(--live-dim); font-size: var(--fs-2xs); font-weight: 650; }
 .ecc-skip.is-warn { color: var(--amber-text); background: var(--amber-dim); }
 .ecc-skip.is-bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
-.ecc-detail-label { margin-bottom: 6px; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ecc-detail-label { margin-bottom: 6px; color: var(--muted); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .ecc-upcoming { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 0; padding: 0; list-style: none; }
 .ecc-up-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .ecc-up-item.is-soon { border-color: color-mix(in srgb, var(--violet) 35%, var(--border)); background: var(--violet-dim); }
 .ecc-up-cal { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 34px; height: 38px; border-radius: 8px; color: var(--text); background: var(--card); }
-.ecc-up-dow { color: var(--muted); font-size: 7px; font-weight: 800; text-transform: uppercase; }
+.ecc-up-dow { color: var(--muted); font-size: var(--fs-2xs); font-weight: 800; text-transform: uppercase; }
 .ecc-up-dnum { font: 800 13px/1.1 var(--display); }
 .ecc-up-main { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
-.ecc-up-rel { overflow: hidden; color: var(--text); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.ecc-up-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; color: var(--muted); font-size: 8.5px; }
+.ecc-up-rel { overflow: hidden; color: var(--text); font-size: var(--fs-2xs); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.ecc-up-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; color: var(--muted); font-size: var(--fs-2xs); }
 .ecc-up-meta svg { flex: none; }
-.ecc-up-more { align-self: center; color: var(--muted); font-size: 9px; }
+.ecc-up-more { align-self: center; color: var(--muted); font-size: var(--fs-2xs); }
 .ecc-detail-foot { display: flex; }
-.ecc-detail-tag { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 999px; color: var(--violet); background: var(--violet-dim); font-size: 9.5px; font-weight: 700; }
+.ecc-detail-tag { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 999px; color: var(--violet); background: var(--violet-dim); font-size: var(--fs-2xs); font-weight: 700; }
 
 /* Credits */
 .exam-cr-grid-new { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .exam-cr-badge { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; padding: 11px; border: 1px solid var(--border); border-radius: 13px; background: color-mix(in srgb, var(--card) 66%, var(--surface)); animation: exam-rise .35s var(--ease-out-strong) both; }
 .exam-cr-badge .ses { align-self: center; }
 .ecr-content { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
-.ecr-area { overflow: hidden; color: var(--violet); font-size: 8px; font-weight: 800; letter-spacing: .07em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.ecr-name { overflow: hidden; color: var(--text); font-size: 10.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.ecr-area { overflow: hidden; color: var(--violet); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .07em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.ecr-name { overflow: hidden; color: var(--text); font-size: var(--fs-2xs); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .ecr-val { color: var(--text); font: 800 18px/1 var(--display); }
-.ecr-val small { margin-left: 2px; color: var(--muted); font-size: 8px; font-weight: 700; }
+.ecr-val small { margin-left: 2px; color: var(--muted); font-size: var(--fs-2xs); font-weight: 700; }
 .ecr-val.ecr-missing { color: var(--muted); }
 .exam-page > .empty-state { margin-top: 20px; }
 
@@ -481,7 +481,7 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
   .exam-focus-clear { position: absolute; top: 20px; right: 18px; width: 70px; height: 70px; margin: 0; }
   .exam-focus-countdown::before { inset: 5px; border-width: 1px; }
   .exam-focus-countdown strong { font-size: 26px; }
-  .exam-focus-countdown span { max-width: 48px; margin-top: 4px; font-size: 6.5px; text-align: center; }
+  .exam-focus-countdown span { max-width: 48px; margin-top: 4px; font-size: var(--fs-2xs); text-align: center; }
   .exam-focus-clear svg { width: 26px; }
   .exam-stat { padding: 11px; }
   .exam-stat-icon { width: 29px; height: 29px; }
@@ -496,7 +496,7 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
   .exam-row h3 { font-size: 12.5px; }
   .exam-row-meta { gap: 4px 9px; }
   .ecal-cell { min-height: 52px; padding: 4px; }
-  .ecal-d { width: 20px; height: 20px; font-size: 9px; }
+  .ecal-d { width: 20px; height: 20px; font-size: var(--fs-2xs); }
   .ecal-dots { margin-top: 5px; }
   .ecal-tooltip { display: none !important; }
   .exam-cr-grid-new { grid-template-columns: 1fr; }
@@ -506,7 +506,7 @@ html[data-theme="dark"] .exam-cal-sync-btn { background: color-mix(in srgb, var(
   .exam-head p { display: none; }
   .exam-stats { gap: 7px; }
   .exam-stat { gap: 8px; padding: 9px; }
-  .exam-stat > div > span { font-size: 8.5px; }
+  .exam-stat > div > span { font-size: var(--fs-2xs); }
   .exam-fp-btn { padding: 0 8px; }
   .exam-section-count,
   .exam-total-credits { display: none; }

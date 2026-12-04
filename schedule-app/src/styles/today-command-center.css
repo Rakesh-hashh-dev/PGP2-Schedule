@@ -35,7 +35,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--violet) 13%, var(--card));
   color: var(--violet);
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 850;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -122,7 +122,7 @@
 
 .today-stat-pill span {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
@@ -184,7 +184,7 @@
 
 .today-brief small {
   color: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: .04em;
@@ -233,7 +233,7 @@
 
 .today-action-copy > span {
   color: var(--violet);
-  font-size: 8.5px;
+  font-size: var(--fs-2xs);
   font-weight: 850;
   letter-spacing: .08em;
 }
@@ -247,7 +247,7 @@
 .today-action-copy p {
   margin: 0 0 5px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -255,7 +255,7 @@
 .today-action-card button {
   min-height: 25px;
   padding: 3px 7px;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
 }
 
@@ -294,7 +294,7 @@
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 .today-capture label {
@@ -302,7 +302,7 @@
   align-items: center;
   gap: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .today-capture input[type="checkbox"] {
@@ -317,7 +317,7 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--live) 10%, var(--card));
   color: var(--live-text);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
 }
 
@@ -354,7 +354,7 @@
 
 .today-goals-toggle small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .today-goals-toggle > svg {
@@ -427,7 +427,7 @@
   gap: 4px;
   min-height: 28px;
   padding: 4px 8px;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
 }
 
@@ -470,7 +470,7 @@
   .today-focus-toggle {
     min-height: 25px;
     padding: 2px 6px;
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
   .today-brief {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -482,23 +482,23 @@
     gap: 5px;
   }
   .today-brief small {
-    font-size: 8px;
+    font-size: var(--fs-2xs);
   }
   .today-brief strong {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
   .today-progress {
     gap: 6px;
     padding: 4px 7px;
   }
   .today-stat-pill {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
   .today-stat-pill span {
-    font-size: 8.5px;
+    font-size: var(--fs-2xs);
   }
   .today-stat-pill strong {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
   }
   .today-action-card {
     grid-template-columns: 24px minmax(0, 1fr);

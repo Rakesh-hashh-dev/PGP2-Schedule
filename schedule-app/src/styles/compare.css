@@ -391,7 +391,7 @@
 }
 
 .cv-range-label {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   color: var(--muted);
   text-transform: uppercase;
@@ -573,7 +573,7 @@
 }
 
 .cv-sbs-freeday-badge {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   color: var(--live-text);
   background: rgba(31, 169, 113, .16);
@@ -663,7 +663,7 @@
 }
 
 .cv-sbs-freepill-tag {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   background: rgba(31, 169, 113, .2);
   padding: 2px 7px;
@@ -774,7 +774,7 @@
   gap: 3px;
   background: rgba(31, 169, 113, .18);
   color: var(--live-text);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .03em;
@@ -1144,7 +1144,7 @@
 }
 
 .cv-more-modal .cv-sbs-name-pill {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   padding: 4px 8px;
 }
 
@@ -1159,7 +1159,7 @@
 }
 
 .cv-more-modal .cva-time-sm {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .cv-more-modal .cv-sbs-emptycell {
@@ -1167,7 +1167,7 @@
 }
 
 .cv-more-modal .cv-sbs-emptycell span {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .cv-more-modal .cv-sbs-freepill {
@@ -1176,7 +1176,7 @@
 }
 
 .cv-more-modal .cv-sbs-freepill-tag {
-  font-size: 9px;
+  font-size: var(--fs-2xs);
 }
 
 .cv-more-modal .cv-sbs-freeday {
@@ -1184,7 +1184,7 @@
 }
 
 .cv-more-modal .cv-sbs-freeday-badge {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
 }
 
 .cv-more-modal .cv-sbs-freeday-text {
@@ -1558,7 +1558,7 @@
 .cv-control-label {
   display: block;
   color: var(--violet);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: .11em;
@@ -1667,7 +1667,7 @@
 .cv-stat small {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 650;
 }
 
@@ -1850,7 +1850,7 @@
   }
 
   .cv-private-note {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
   }
 
   .cv-identity-wrap {
@@ -1901,7 +1901,7 @@
   }
 
   .cv-stat small {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
   }
 
   .cv-filters {
@@ -2021,7 +2021,7 @@
 .cv-sbs-person-copy small {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   font-weight: 650;
 }
 
@@ -2048,7 +2048,7 @@
 
 .cv-sbs-day-count {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
@@ -2107,14 +2107,14 @@
 .cv-sbs-freepill-copy small {
   margin-top: 3px;
   color: var(--live-text);
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
 }
 
 .cv-sbs-freepill-tag {
   margin-left: auto;
   padding: 4px 8px;
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   letter-spacing: .035em;
   text-transform: uppercase;
 }
@@ -2160,7 +2160,7 @@
   border-radius: 999px;
   color: #9a6400;
   background: rgba(234,179,8,.13);
-  font-size: 8px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -2190,7 +2190,7 @@
   border-radius: 5px;
   color: var(--muted);
   background: var(--surface);
-  font-size: 8.5px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
 }
 
@@ -2204,7 +2204,7 @@
 
 .cv-sbs-emptycell span {
   color: var(--live-text);
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
 }
 
 @media (max-width: 480px) {
@@ -2220,15 +2220,15 @@
   .cv-sbs-person .cv-avatar {
     width: 24px !important;
     height: 24px !important;
-    font-size: 10px !important;
+    font-size: var(--fs-2xs) !important;
   }
 
   .cv-sbs-person-copy strong {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
   }
 
   .cv-sbs-person-copy small {
-    font-size: 8px;
+    font-size: var(--fs-2xs);
   }
 
   .cv-sbs-row {

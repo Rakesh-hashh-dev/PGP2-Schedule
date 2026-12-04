@@ -1,4 +1,4 @@
-﻿-- Run this in: Supabase Dashboard → SQL Editor
+-- Run this in: Supabase Dashboard → SQL Editor
 -- Requires: pg_cron and pg_net extensions (both enabled by default on Supabase Pro/paid plans)
 -- Replace the placeholders below with your actual values (Supabase Project Settings → API)
 
@@ -13,7 +13,7 @@ select cron.schedule(
         'Authorization', 'Bearer YOUR_SERVICE_ROLE_KEY',
         'x-admin-key',   'YOUR_PUSH_ADMIN_SECRET'
       ),
-      body    := '{}''::jsonb
+      body    := '{}'::jsonb
     )
   $$
 );
@@ -22,4 +22,4 @@ select cron.schedule(
 -- select * from cron.job;
 
 -- To remove the job later:
--- select cron.unschedule(''dispatch-scheduled-pushes'');
+-- select cron.unschedule('dispatch-scheduled-pushes');

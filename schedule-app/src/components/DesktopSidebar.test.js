@@ -94,7 +94,7 @@ describe("DesktopSidebar nav", () => {
   it("renders every row in order", () => {
     expect(labels(render())).toEqual([
       "Today", "Tomorrow", "Full timetable", "Courses", "Planner",
-      "Attendance", "Exams", "Assignments",
+      "Attendance", "Exams", "Assignments", "Placements",
       "Announcements", "Social", "Campus Board", "Mess menu",
       "Split", "Companion", "Term Wrapped",
     ]);
@@ -110,7 +110,7 @@ describe("DesktopSidebar nav", () => {
   it("drops rows whose feature flag is off", () => {
     const html = render({ enableAttendance: false, enableExams: false, enableFriends: false, companionEnabled: false, wrappedActive: false });
     expect(labels(html)).toEqual([
-      "Today", "Tomorrow", "Full timetable", "Courses", "Planner", "Assignments",
+      "Today", "Tomorrow", "Full timetable", "Courses", "Planner", "Assignments", "Placements",
       "Announcements", "Campus Board", "Mess menu",
       "Split",
     ]);
@@ -156,8 +156,8 @@ describe("aurora entrance cascade", () => {
       if (depth === 0) depth0.push({ tag, attrs });
       if (!attrs.endsWith("/") && !["img", "br", "input"].includes(tag)) depth++;
     }
-    // Search pill, 4 group headings, 15 rows — and nothing else.
-    expect(depth0).toHaveLength(20);
+    // Search pill, 4 group headings, 16 rows — and nothing else.
+    expect(depth0).toHaveLength(21);
     for (const el of depth0) {
       expect(["button", "div"]).toContain(el.tag);
     }

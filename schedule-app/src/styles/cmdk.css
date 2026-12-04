@@ -38,7 +38,7 @@
 .cmd-heading p {
   margin: 0 0 6px;
   color: var(--violet);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 850;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -117,7 +117,7 @@
   gap: 12px;
   padding: 8px 12px 6px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   letter-spacing: .09em;
   text-transform: uppercase;
@@ -175,7 +175,7 @@
   border-top: 1px solid var(--border);
   background: color-mix(in srgb, var(--violet) 3%, var(--surface));
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 650;
 }
 .cmd-footer > span { display: inline-flex; align-items: center; gap: 4px; }

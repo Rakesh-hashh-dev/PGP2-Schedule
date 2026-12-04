@@ -1,0 +1,13 @@
+begin;
+delete from admins; insert into admins(user_id,role) values ('su','superadmin'),('mon','monitor');
+insert into storage.buckets(id,name,public) values ('board-images','board-images',true) on conflict do nothing;
+insert into storage.objects(bucket_id,name) values ('board-images','t/a.jpg');
+create temp table r(k text, v text); grant all on r to public;
+set local role anon; insert into r select 'anon list', count(*)::text from storage.objects where bucket_id='board-images';
+reset role; set local role authenticated; select set_config('request.jwt.claims','{"sub":"stu"}',true);
+insert into r select 'student list', count(*)::text from storage.objects where bucket_id='board-images';
+select set_config('request.jwt.claims','{"sub":"mon"}',true);
+insert into r select 'monitor list', count(*)::text from storage.objects where bucket_id='board-images';
+select set_config('request.jwt.claims','{"sub":"su"}',true);
+insert into r select 'superadmin list', count(*)::text from storage.objects where bucket_id='board-images';
+reset role; select * from r; rollback;

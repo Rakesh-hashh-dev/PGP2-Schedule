@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import {
   normalizeArea,
   normalizeGoogleSheetUrl,
@@ -91,20 +91,44 @@ SLTDM,"Strategy, Leadership & Top Decision Making",Strategy,3.0,"Prof. Roy, Ph.D
   });
 });
 
+async function buildXlsx(sheets) {
+  const wb = new ExcelJS.Workbook();
+  for (const [name, rows] of sheets) {
+    const ws = wb.addWorksheet(name);
+    rows.forEach(row => ws.addRow(row));
+  }
+  return wb.xlsx.writeBuffer();
+}
+
 it('imports term worksheets behind a cover sheet and finds course headers below title rows', async () => {
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([['Import instructions']]), 'Read me');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
-    ['Electives for Term V'], [], ['Subject Code', 'Course Title', 'Course Credits'],
-    ['DM', 'Digital Marketing', 1.5],
-  ]), 'Term V');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
-    ['Course Code', 'Course Name', 'Credits'], ['DM', 'Marketing Strategies', 3],
-  ]), 'Term 6');
-  const buffer = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+  const buffer = await buildXlsx([
+    ['Read me', [['Import instructions']]],
+    ['Term V', [
+      ['Electives for Term V'], [], ['Subject Code', 'Course Title', 'Course Credits'],
+      ['DM', 'Digital Marketing', 1.5],
+    ]],
+    ['Term 6', [['Course Code', 'Course Name', 'Credits'], ['DM', 'Marketing Strategies', 3]]],
+  ]);
   await expect(parseExcelBuffer(buffer)).resolves.toMatchObject([
     { code: 'DM', name: 'Digital Marketing', credits: 1.5, term: 'Term V' },
     { code: 'DM', name: 'Marketing Strategies', credits: 3, term: 'Term 6' },
+  ]);
+});
+
+it('normalises rich text, hyperlink and formula cells', async () => {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Term IV');
+  ws.addRow(['Course Code', 'Course Name', 'Credits']);
+  ws.addRow([
+    'RT',
+    { richText: [{ text: 'Rich ' }, { text: 'Name', font: { bold: true } }] },
+    { formula: '1+2', result: 3 },
+  ]);
+  ws.addRow(['HL', { text: 'Linked Course', hyperlink: 'https://example.com' }, 1.5]);
+  const courses = await parseExcelBuffer(await wb.xlsx.writeBuffer());
+  expect(courses).toMatchObject([
+    { code: 'RT', name: 'Rich Name', credits: 3, term: 'Term IV' },
+    { code: 'HL', name: 'Linked Course', credits: 1.5 },
   ]);
 });
 
@@ -118,16 +142,14 @@ it('imports Excel catalogs with course names and credits but no official codes',
   const headers = ['Sl no.', 'Course Name', 'Faculty', 'Credit', 'Term', 'Visiting/ Internal', 'Area'];
   const first = [1, 'E-Commerce', 'Professor Roy', 3, 'TERM IV', 'Internal & Visiting', 'Marketing'];
   const second = [2, 'Digital Retail', 'Professor Sen', 1.5, 'TERM V', 'Visiting', 'Marketing'];
-  function makeWorkbook(rows) {
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...rows]), 'Course Details');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Faculty', 'Marketing', 'Total']]), 'Faculty Summary');
-    return XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-  }
-  const courses = await parseExcelBuffer(makeWorkbook([first, second]));
+  const makeWorkbook = rows => buildXlsx([
+    ['Course Details', [headers, ...rows]],
+    ['Faculty Summary', [['Faculty', 'Marketing', 'Total']]],
+  ]);
+  const courses = await parseExcelBuffer(await makeWorkbook([first, second]));
   expect(courses).toMatchObject([
     { code: expect.stringMatching(/^BF-CAT-/), name: 'E-Commerce', term: 'TERM IV', credits: 3, facultyType: 'Internal & Visiting' },
     { code: expect.stringMatching(/^BF-CAT-/), name: 'Digital Retail', term: 'TERM V', credits: 1.5, facultyType: 'Visiting' },
   ]);
-  expect((await parseExcelBuffer(makeWorkbook([second, first]))).reverse()).toEqual(courses);
+  expect((await parseExcelBuffer(await makeWorkbook([second, first]))).reverse()).toEqual(courses);
 });

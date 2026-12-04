@@ -22,7 +22,7 @@
 .ff-item-info p { margin: 4px 0; color: var(--text); font-size: 13px; }
 .ff-item-meta { color: var(--muted); font-size: 11px; }
 .ff-item-meta span + span::before { content: '·'; margin-right: 8px; }
-.ff-status { border-radius: 99px; padding: 3px 8px; background: var(--surface); color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.ff-status { border-radius: 99px; padding: 3px 8px; background: var(--surface); color: var(--muted); font-size: var(--fs-2xs); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
 .ff-status--active { background: var(--live-dim, rgba(16,185,129,.12)); color: var(--live-text); }
 .ff-status--expired { background: rgba(239,68,68,.12); color: var(--danger); }
 .ff-item-actions { justify-content: flex-end; }
@@ -53,7 +53,7 @@
 .ff-stage--upcoming .ff-stage-dot { background: var(--violet); }
 .ff-stage strong, .ff-stage small { display: block; }
 .ff-stage strong { font-size: 11px; }
-.ff-stage small { margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+.ff-stage small { margin-top: 3px; color: var(--muted); font-size: var(--fs-2xs); line-height: 1.4; }
 .ff-item-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
 .ff-item-footer > span { color: var(--muted); font-size: 11px; }
 .ff-empty { display: grid; justify-items: center; gap: 8px; padding: 32px 15px; text-align: center; border: 1px dashed var(--border); border-radius: 11px; color: var(--muted); }

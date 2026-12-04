@@ -1,9 +1,10 @@
+import { hasAdminCapability } from "../_shared/auth.ts";
 // Supabase Edge Function: get-metrics
 // Fetches Prometheus metrics from the Supabase privileged metrics endpoint
 // and parses them into a generic JSON array for the Admin Dashboard.
 //
-// Auth: requests must carry header x-admin-key: <ADMIN_SECRET>
-// Secrets required: PUSH_ADMIN_SECRET or ADMIN_SECRET
+// Auth: the caller's Clerk session JWT; admin_has_capability('diagnostics.read')
+// decides. (The shared ADMIN_SECRET / x-admin-key path was removed 2026-12-04.)
 // 
 
 const CORS = {
@@ -51,10 +52,8 @@ function parsePrometheus(text: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
-  const adminSecret = Deno.env.get("ADMIN_SECRET") || Deno.env.get("PUSH_ADMIN_SECRET");
-  const requestKey = req.headers.get("x-admin-key");
-  
-  if (!adminSecret || requestKey !== adminSecret) {
+  // Signed-in admin with diagnostics.read (server-side role + expiry check).
+  if (!(await hasAdminCapability(req, "diagnostics.read"))) {
     return json(401, { error: "Unauthorized" });
   }
 

@@ -24,7 +24,7 @@
 .sp-head { justify-content: space-between; align-items: flex-end; padding: 4px 0 8px; }
 .sp-head-title { display: grid; gap: 5px; }
 .sp-head-title svg, .sp-ledger-title svg { color: var(--violet); }
-.sp-kicker { color: var(--violet); font-size: 10px; font-weight: 800; letter-spacing: .14em; line-height: 1.2; text-transform: uppercase; }
+.sp-kicker { color: var(--violet); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .14em; line-height: 1.2; text-transform: uppercase; }
 .sp-head-title p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .sp-head-title h2, .sp-ledger-title h2 {
   margin: 0;
@@ -130,7 +130,7 @@
   font-size: 13px;
   flex-shrink: 0;
 }
-.sp-ava-more { background: var(--surface); color: var(--muted); font-size: 10px; }
+.sp-ava-more { background: var(--surface); color: var(--muted); font-size: var(--fs-2xs); }
 
 /* ── Ledger ── */
 .sp-back, .sp-icon-btn {
@@ -186,7 +186,7 @@
 }
 .sp-simplify-tag {
   text-transform: none; letter-spacing: 0;
-  font-size: 10px; font-weight: 600;
+  font-size: var(--fs-2xs); font-weight: 600;
   color: var(--violet); background: var(--violet-dim);
   padding: 2px 7px; border-radius: 99px;
 }

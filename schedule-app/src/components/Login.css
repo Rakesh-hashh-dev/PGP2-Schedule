@@ -222,7 +222,7 @@
 .tf-login-sample summary::-webkit-details-marker { display: none; }
 .tf-login-sample summary > span:first-child { display: inline-flex; align-items: center; gap: 9px; flex: 1; }
 .tf-login-sample summary > span:first-child svg { color: var(--login-accent-strong); }
-.tf-login-sample-pill { padding: 5px 7px; border: 1px solid var(--login-line); border-radius: 999px; color: var(--login-muted); font-size: .62rem; letter-spacing: .08em; }
+.tf-login-sample-pill { padding: 5px 7px; border: 1px solid var(--login-line); border-radius: 999px; color: var(--login-muted); font-size: var(--fs-2xs); letter-spacing: .08em; }
 .tf-login-sample-chevron { color: var(--login-muted); transition: transform .18s ease; }
 .tf-login-sample[open] .tf-login-sample-chevron { transform: rotate(180deg); }
 .tf-login-sample-body { padding: 4px 16px 16px; border-top: 1px solid var(--login-line); }
@@ -233,7 +233,7 @@
 .tf-login-class > div { min-width: 0; flex: 1; }
 .tf-login-class strong { display: block; overflow: hidden; font-size: .84rem; text-overflow: ellipsis; white-space: nowrap; }
 .tf-login-class div > span { display: block; overflow: hidden; margin-top: 3px; color: var(--login-muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
-.tf-login-class-tag { color: var(--login-accent-strong); font-size: .65rem; font-weight: 800; letter-spacing: .08em; }
+.tf-login-class-tag { color: var(--login-accent-strong); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .08em; }
 .tf-login-class--second { border: 1px solid var(--login-line); border-left: 3px solid var(--login-line); background: transparent; }
 .tf-login-sample-body .tf-login-sample-note { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; color: var(--login-muted); font-size: .75rem; }
 .tf-login-sample-note svg { flex: 0 0 auto; color: var(--login-accent-strong); }

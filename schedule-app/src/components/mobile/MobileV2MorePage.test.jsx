@@ -4,7 +4,7 @@ import MobileV2MorePage from "./MobileV2MorePage.jsx";
 
 const requiredProps = {
   user: { firstName: "Student" },
-  unreadCount: 2,
+  navCounts: { unreadChangeCount: 2, unreadFriendCount: 0 },
   onNavigate: () => {},
   onOpenMess: () => {},
   onOpenCalendar: () => {},
@@ -21,11 +21,10 @@ describe("MobileV2MorePage", () => {
     const html = renderToStaticMarkup(<MobileV2MorePage {...requiredProps} />);
     for (const label of [
       "Announcements", "Campus Board", "Mess menu", "Full timetable",
-      "Split expenses", "Add to calendar", "Filter subjects",
+      "Split", "Add to calendar", "Filter subjects",
       "Edit setup", "Submit feedback", "Sign out",
     ]) expect(html).toContain(label);
     expect(html).not.toContain("Leave planner");
-    expect(html.indexOf("Social")).toBeLessThan(html.indexOf("Planner"));
     expect(html.indexOf("Planner")).toBeLessThan(html.indexOf("Campus Board"));
   });
 
@@ -33,11 +32,11 @@ describe("MobileV2MorePage", () => {
     const hidden = renderToStaticMarkup(
       <MobileV2MorePage {...requiredProps} enableFriends={false} enableCompanion={false} wrappedActive={false} showAdmin={false} />
     );
-    for (const label of ["Social", "Companion", "Term Wrapped", "Admin tools", "Personal"]) expect(hidden).not.toContain(label);
+    for (const label of ["Social", "Companion", "Term Wrapped", "Admin tools"]) expect(hidden).not.toContain(label);
 
     const visible = renderToStaticMarkup(
       <MobileV2MorePage {...requiredProps} enableFriends enableCompanion wrappedActive showAdmin />
     );
-    for (const label of ["Social", "Companion", "Term Wrapped", "Admin tools", "Personal"]) expect(visible).toContain(label);
+    for (const label of ["Social", "Companion", "Term Wrapped", "Admin tools"]) expect(visible).toContain(label);
   });
 });

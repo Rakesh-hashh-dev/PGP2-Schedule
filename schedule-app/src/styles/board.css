@@ -22,7 +22,7 @@
 .board-eyebrow {
   display: block;
   color: var(--violet);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 850;
   letter-spacing: 1.3px;
   line-height: 1.2;
@@ -127,7 +127,7 @@ html[data-theme="dark"] .board-hero {
 .board-hero-meta > :first-child { padding-left: 0; }
 .board-hero-meta > :last-child { border-right: 0; }
 .board-hero-meta strong { color: var(--text); font-size: 17px; font-variant-numeric: tabular-nums; }
-.board-hero-meta span { color: var(--muted); font-size: 10px; font-weight: 650; }
+.board-hero-meta span { color: var(--muted); font-size: var(--fs-2xs); font-weight: 650; }
 .board-hero-meta > button { cursor: pointer; }
 .board-hero-meta > button:hover span,
 .board-hero-meta > button.on span { color: var(--violet); }
@@ -240,7 +240,7 @@ html[data-theme="dark"] .board-hero {
   border-radius: 99px;
   background: var(--surface);
   color: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   text-align: center;
 }
@@ -406,7 +406,7 @@ html[data-theme="dark"] .board-hero {
   border-radius: 8px;
   background: color-mix(in srgb, var(--board-accent) 11%, transparent);
   color: var(--board-accent-text);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: .02em;
 }
@@ -461,7 +461,7 @@ html[data-theme="dark"] .board-kind-badge-float { background: rgba(20, 22, 28, .
   align-items: center;
   gap: 4px;
   color: var(--live-text);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
 }
 
@@ -954,7 +954,7 @@ html[data-theme="dark"] .board-kind-badge-float { background: rgba(20, 22, 28, .
 
 .board-field-label {
   color: var(--text);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-style: normal;
   font-weight: 800;
   letter-spacing: .72px;
@@ -963,7 +963,7 @@ html[data-theme="dark"] .board-kind-badge-float { background: rgba(20, 22, 28, .
 
 .board-field-label em {
   color: var(--muted);
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   font-style: normal;
   font-weight: 650;
   letter-spacing: .25px;
@@ -1007,7 +1007,7 @@ html[data-theme="dark"] .board-kind-badge-float { background: rgba(20, 22, 28, .
 
 .board-input:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 14%, transparent); }
 .board-textarea { min-height: 92px; padding-bottom: 24px; resize: vertical; }
-.board-char-count { position: absolute; right: 10px; bottom: 8px; color: var(--muted); font-size: 9px; }
+.board-char-count { position: absolute; right: 10px; bottom: 8px; color: var(--muted); font-size: var(--fs-2xs); }
 
 .board-composer-row { display: flex; align-items: flex-end; gap: 10px; }
 .board-price-field { flex: 0 0 125px; }
@@ -1210,7 +1210,7 @@ html[data-theme="dark"] .board-kind-badge-float { background: rgba(20, 22, 28, .
 .board-comment-head { display: flex; align-items: baseline; gap: 7px; }
 .board-comment-head strong { color: var(--text); font-size: 12.5px; }
 .board-comment-head time { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
-.board-poster-tag { padding: 1px 7px; border-radius: 99px; background: var(--violet-dim); color: var(--violet); font-size: 9.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.board-poster-tag { padding: 1px 7px; border-radius: 99px; background: var(--violet-dim); color: var(--violet); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
 .board-comment p { margin: 4px 0 0; color: var(--text); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board-comment-flag { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--danger); font-size: 11px; font-weight: 600; }
 .board-comment-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }

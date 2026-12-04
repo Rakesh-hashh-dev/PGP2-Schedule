@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   Calendar, Megaphone, SlidersHorizontal, CheckCircle2, AlertTriangle, ArrowRight,
   Check, X, ShieldCheck, History, RotateCcw, BellRing, Eye, Code2, Clock3, Lock,
@@ -212,7 +212,7 @@ export default function AdminPublishWorkspace({
   role,
   flags,
   originalFlags,
-  stagedDiff,
+  stagedDiff: _stagedDiff,
   announcement,
   originalAnnouncement,
   onPublished,
@@ -247,6 +247,8 @@ export default function AdminPublishWorkspace({
   // Load publication state & versions on domain switch
   useEffect(() => {
     let active = true;
+    // Reset-then-fetch on domain change: the fetch below is the external sync.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSnapshot(null);
     setReview(null);
     setRestore(null);
@@ -281,16 +283,6 @@ export default function AdminPublishWorkspace({
     return () => { active = false; };
   }, [domain, base, local]);
 
-  // If restore is chosen from history, re-run review with restore payload
-  useEffect(() => {
-    if (!restore || !snapshot) return;
-    setReview({
-      value: restore,
-      conflicts: [],
-      before: snapshot.payload,
-      revision: snapshot.revision,
-    });
-  }, [restore, snapshot]);
 
   const run = async (action) => {
     setBusy(true);
@@ -1031,7 +1023,8 @@ export default function AdminPublishWorkspace({
                         disabled={!allowed || busy || isCurrent}
                         onClick={() => {
                           setRestore(version.payload);
-                          setReview(null);
+                          // Review the restore payload against the live revision.
+                          setReview(snapshot ? { value: version.payload, conflicts: [], before: snapshot.payload, revision: snapshot.revision } : null);
                           setMessage(`Revision v${version.revision} staged. Review the diff above and confirm to publish as a new revision.`);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}

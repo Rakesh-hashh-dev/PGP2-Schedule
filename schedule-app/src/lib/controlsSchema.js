@@ -2,7 +2,7 @@ import { termKey } from './bidflowPlan.js';
 
 export const MEALS = ['breakfast', 'lunch', 'snacks', 'dinner'];
 export const MENU_KEYS = ['breakfast', 'lunch', 'snacksW13', 'snacksW24', 'dinner'];
-export const NAV_IDS = ['today', 'tomorrow', 'fullSchedule', 'courseHub', 'planner', 'attendance', 'exams', 'assignments', 'notifications', 'friends', 'board', 'messMenu', 'split', 'pet', 'wrapped'];
+export const NAV_IDS = ['today', 'tomorrow', 'fullSchedule', 'courseHub', 'planner', 'attendance', 'exams', 'assignments', 'placements', 'notifications', 'friends', 'board', 'messMenu', 'split', 'pet', 'wrapped'];
 export const CARD_IDS = ['upcoming', 'summary', 'timeline', 'mess', 'todayCommand', 'deadlines'];
 export const DEFAULT_TIMES = [
   { id: 'breakfast', label: 'Breakfast', start: '08:30', end: '10:30' },

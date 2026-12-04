@@ -7,12 +7,12 @@
 .config-history-change + .config-history-change { border-top: 1px solid var(--border); }
 .config-history-change strong { font-size: 12px; }
 .config-history-change span { display: grid; gap: 3px; }
-.config-history-change small { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+.config-history-change small { color: var(--muted); font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .04em; }
 .config-history-change em { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-style: normal; }
 .config-history-exact { grid-column: 1 / -1; min-width: 0; }
 .config-history-exact summary { cursor: pointer; color: var(--blue-text); font-weight: 700; }
 .config-history-exact > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
-.config-history-exact pre { max-height: 180px; margin: 0; overflow: auto; padding: 8px; border-radius: 7px; background: var(--bg); color: var(--text); font-size: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.config-history-exact pre { max-height: 180px; margin: 0; overflow: auto; padding: 8px; border-radius: 7px; background: var(--bg); color: var(--text); font-size: var(--fs-2xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 .config-history-confirm { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--amber); border-radius: 10px; background: var(--bg); }
 .config-history-confirm p { margin: 0; font-size: 12px; color: var(--muted); }
 .config-history-confirm label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; }

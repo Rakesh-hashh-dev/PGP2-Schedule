@@ -416,7 +416,7 @@ html[data-theme="dark"] .assign-aura i { opacity: 0.34; }
 
 .assign-task-course-tag {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   letter-spacing: 0.4px;
   padding: 2px 7px;
@@ -488,7 +488,7 @@ html[data-theme="dark"] .assign-aura i { opacity: 0.34; }
 .seg-count {
   background: var(--violet, #7c3aed);
   color: #fff;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   padding: 1px 7px;
   border-radius: 99px;
@@ -718,7 +718,7 @@ html[data-theme="dark"] .assign-aura i { opacity: 0.34; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   color: var(--muted);
 }
@@ -804,7 +804,8 @@ html[data-theme="dark"] .assign-aura i { opacity: 0.34; }
 .assign-check:hover { transform: scale(1.15); }
 .assign-check.checked { color: var(--green, #10b981); animation: spring-check 0.35s cubic-bezier(0.34,1.56,0.64,1) both; }
 
-.assign-task-content { flex: 1; min-width: 0; }
+.assign-task-content { flex: 1; min-width: 0; border-radius: 6px; }
+.assign-task-content:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
 
 .assign-task-title {
   font-size: 14px;
@@ -1219,13 +1220,13 @@ body:has(.bnav) .assign-fab {
   }
 
   .stat-tile-label {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0.2px;
     white-space: nowrap;
   }
 
   .assign-stats-hint {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
     margin: -14px 0 18px;
   }
 
@@ -1254,7 +1255,7 @@ body:has(.bnav) .assign-fab {
   }
 
   .assign-course-chip {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     padding: 2px 7px;
   }
 
@@ -1283,7 +1284,7 @@ body:has(.bnav) .assign-fab {
   }
 
   .stat-tile-label {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0;
   }
 }
@@ -1320,7 +1321,7 @@ body:has(.bnav) .assign-fab {
 .assign-kicker {
   display: block;
   color: var(--violet);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 850;
   letter-spacing: 1.35px;
   line-height: 1.2;
@@ -1401,7 +1402,7 @@ body:has(.bnav) .assign-fab {
 .stat-tile-pulse { animation: none; }
 .stat-tile-icon { width: 30px; height: 30px; border-radius: 9px; }
 .stat-tile-val { font-size: 18px; }
-.stat-tile-label { font-size: 10px; letter-spacing: .45px; }
+.stat-tile-label { font-size: var(--fs-2xs); letter-spacing: .45px; }
 
 .assign-controls {
   padding: 7px;

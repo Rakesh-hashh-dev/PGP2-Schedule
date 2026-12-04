@@ -468,7 +468,7 @@ html[data-theme="dark"] .lp-copy.lp-wa-share:hover {
   display: block;
   margin-bottom: 4px;
   color: #6366f1;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -504,7 +504,7 @@ html[data-theme="dark"] .lp-copy.lp-wa-share:hover {
   border-radius: 999px;
   color: #6366f1;
   background: #eef2ff;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
 }
 
@@ -594,7 +594,7 @@ html[data-theme="dark"] .lp-copy.lp-wa-share:hover {
 }
 
 .lp-skip-more {
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted, #64748b);
   margin-left: 1px;

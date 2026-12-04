@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { ArrowRight, BarChart3, BookOpen, CalendarCheck2, Check, ChevronDown, CircleGauge, Clock, History, ListFilter, RefreshCw, ShieldAlert, X } from "lucide-react";
 import { sessionKey, courseSkipStats, isExamSession } from "../lib/attendance.js";
+import { usePendingAttendance } from "../hooks/usePendingAttendance.js";
 import { attendanceCourseState, attendanceCoverage, attendanceRequirement, groupPendingSessions, sortAttendanceCourses } from "../lib/attendanceWorkspace.js";
 import { subjectClass, cleanSessionLabel } from "../lib/subjectColors.js";
 import { fmtTime12, timeAgo } from "../lib/datetime.js";
@@ -191,6 +192,7 @@ export default function AttendancePanel({
   onDismissFeedbackCourse,
   onDismissAllFeedback,
 }) {
+  const pendingSyncCount = usePendingAttendance();
   const [expandedCode, setExpandedCode] = useState(null);
   const [pendingFilter, setPendingFilter] = useState("all");
   const [courseFilter, setCourseFilter] = useState("all");
@@ -278,6 +280,11 @@ export default function AttendancePanel({
       <div className="atx-heading">
         <div><span className="atx-eyebrow">Attendance centre</span><h1>Attendance</h1><p>{termNumber ? `Term ${["", "I", "II", "III", "IV", "V", "VI"][termNumber] || termNumber}` : "Term so far"} · Know what needs action</p></div>
         <div className="atx-head-actions">
+          {pendingSyncCount > 0 && (
+            <span className="atx-count" role="status" title="Saved on this device; will sync to the cloud when you're back online">
+              {pendingSyncCount} pending sync
+            </span>
+          )}
           {enableRegistroSync && onApplyRegistroSync && (
             <button
               type="button"

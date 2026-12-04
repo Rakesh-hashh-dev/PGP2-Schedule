@@ -4,7 +4,7 @@ import "../styles/fullschedule.css";
 import { ArrowLeft, Clock, MapPin, User, SlidersHorizontal, X, ArrowUp, Calendar, ChevronLeft, ChevronRight, List, CalendarDays, GraduationCap, CalendarClock, BookOpen, ArrowRight, Sparkles } from "lucide-react";
 import { subjectClass, cleanSessionLabel, extraClassInfo } from "../lib/subjectColors.js";
 import { isExamSession } from "../lib/attendance.js";
-import { fmtTime12 } from "../lib/datetime.js";
+import { fmtTime12, fmtTimeRangeCompact } from "../lib/datetime.js";
 import { CalendarEventBadgeSVG } from "./CalendarSVGs.jsx";
 import { PlacementIcon, CelebrationIcon } from "./PremiumIcons.jsx";
 import { useBackClose } from "../lib/backClose.js";
@@ -883,7 +883,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                                 )}
                                 {showSection && (
                                   <span style={{
-                                    fontSize: "10px", fontWeight: "700", padding: "2px 6px",
+                                    fontSize: "11px", fontWeight: "700", padding: "2px 6px",
                                     background: "var(--surface)", borderRadius: "6px",
                                     color: "var(--muted)", letterSpacing: "0.5px", textTransform: "uppercase"
                                   }}>
@@ -930,7 +930,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                                 )}
                                 {showSection && (
                                   <span style={{
-                                    fontSize: "10px", fontWeight: "700", padding: "2px 6px",
+                                    fontSize: "11px", fontWeight: "700", padding: "2px 6px",
                                     background: "var(--surface)", borderRadius: "6px",
                                     color: "var(--muted)", letterSpacing: "0.5px", textTransform: "uppercase"
                                   }}>
@@ -1161,7 +1161,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                         return <div key={i} className="cal-h-event cal-h-event-cancelled" style={{ left, width, top, height, borderColor: "var(--danger)", background: "color-mix(in srgb, var(--danger) 8%, var(--card))" }} onMouseEnter={e => showTooltip(e, cls)} onMouseLeave={() => setTooltip(null)}>
                           <span className="cal-ev-code" style={{ textDecoration: "line-through" }}>{cls.code || cls.name}</span>
                           <CancellationStripe compact />
-                          {width > 54 && <span className="cal-ev-time">{fmtTime12(cls.start)}–{fmtTime12(cls.end)}</span>}
+                          {width > 54 && <span className="cal-ev-time">{fmtTimeRangeCompact(cls.start, cls.end)}</span>}
                         </div>;
                       }
                       if (cls.isExam) {
@@ -1178,10 +1178,10 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                             <span className="cal-ev-top">
                               <GraduationCap size={10} style={{ flexShrink: 0 }} />
                               <span className="cal-ev-code">{cls.code || "EXAM"}</span>
-                              {width > 128 && <span className="cal-ev-time">{fmtTime12(cls.start)}–{fmtTime12(cls.end)}</span>}
+                              {width > 128 && <span className="cal-ev-time">{fmtTimeRangeCompact(cls.start, cls.end)}</span>}
                             </span>
                             {width > 88 && <span className="cal-ev-name">{examCategory(cls.name, cls.session, cls)}</span>}
-                            {width <= 128 && width > 54 && <span className="cal-ev-time">{fmtTime12(cls.start)}–{fmtTime12(cls.end)}</span>}
+                            {width <= 128 && width > 54 && <span className="cal-ev-time">{fmtTimeRangeCompact(cls.start, cls.end)}</span>}
                           </div>
                         );
                       }
@@ -1198,10 +1198,10 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                           <span className="cal-ev-top">
                             <span className="cal-ev-dot" />
                             <span className="cal-ev-code">{cls.code}</span>
-                            {width > 128 && <span className="cal-ev-time">{fmtTime12(cls.start)}–{fmtTime12(cls.end)}</span>}
+                            {width > 128 && <span className="cal-ev-time">{fmtTimeRangeCompact(cls.start, cls.end)}</span>}
                           </span>
                           {width > 88 && <span className="cal-ev-name">{cls.name}</span>}
-                          {width <= 128 && width > 54 && <span className="cal-ev-time">{fmtTime12(cls.start)}–{fmtTime12(cls.end)}</span>}
+                          {width <= 128 && width > 54 && <span className="cal-ev-time">{fmtTimeRangeCompact(cls.start, cls.end)}</span>}
                         </div>
                       );
                     })}

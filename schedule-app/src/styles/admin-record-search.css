@@ -34,7 +34,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
   letter-spacing: .09em;
   text-transform: uppercase;
@@ -62,7 +62,7 @@
   background: color-mix(in srgb, var(--muted) 10%, var(--bg));
   border: 1px solid var(--border);
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 
@@ -121,7 +121,7 @@
   display: grid;
   gap: 6px;
   min-width: 0;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 650;
   color: var(--muted);
 }
@@ -210,7 +210,7 @@
 }
 .ars-presets > span {
   display: block;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 650;
   color: var(--muted);
   margin-bottom: 6px;
@@ -256,11 +256,11 @@
   margin: 0;
   max-width: 600px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
 }
 .ars-changed-alert {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   color: var(--amber-text);
   background: color-mix(in srgb, var(--amber) 12%, transparent);
@@ -417,7 +417,7 @@
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 .ars-mini-badge.is-away {
@@ -439,7 +439,7 @@
   gap: 4px;
   max-width: 38%;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 .ars-badge {
   display: inline-block;
@@ -448,7 +448,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--text);
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 .ars-chevron {
@@ -539,7 +539,7 @@
   background: var(--card) !important;
   border: 1px solid var(--border) !important;
   color: var(--muted) !important;
-  font-size: 10px !important;
+  font-size: var(--fs-2xs) !important;
   cursor: pointer;
 }
 .ars-copy-pill:hover {
@@ -619,7 +619,7 @@
   align-items: center;
   padding: 3px 8px;
   border-radius: 99px;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
   background: var(--card);
   border: 1px solid var(--border);
@@ -652,7 +652,7 @@
   border-radius: 99px;
   background: var(--violet-dim);
   color: var(--violet);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
 }
 .ars-course-grid {
@@ -679,7 +679,7 @@
   letter-spacing: -.01em;
 }
 .ars-course-sec {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--muted);
   margin-top: 2px;
 }
@@ -705,7 +705,7 @@
   border: 1px solid var(--border);
 }
 .ars-meta-card-label {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
@@ -749,7 +749,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 0;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   color: var(--muted);
   font-weight: 600;
 }
@@ -796,7 +796,7 @@
   display: inline-block;
   padding: 2px 7px;
   border-radius: 5px;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
 }
 .ars-bool-pill.is-yes {
@@ -820,7 +820,7 @@
   border-radius: 5px;
   background: var(--bg);
   border: 1px solid var(--border);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 .ars-course-pill b {
   color: var(--violet);
@@ -838,7 +838,7 @@
   margin-bottom: 6px;
 }
 .ars-object-badge {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
@@ -915,7 +915,7 @@
   padding-top: 14px;
   margin-top: 18px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.5;
 }
 .ars-footer > span:first-child {

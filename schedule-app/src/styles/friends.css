@@ -145,7 +145,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--text) 7%, transparent);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
 }
 
 .fr-view-tabs button.is-active {
@@ -855,7 +855,7 @@ html[data-theme="dark"] .fr-btn-primary:hover {
 
 .fr-group-avatar-more {
   background: rgba(255, 255, 255, 0.14) !important;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
 }
 
@@ -1409,7 +1409,7 @@ html[data-theme="dark"] .fr-privacy-opt-global.on {
 }
 
 .fr-az-letter {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted);
   cursor: pointer;
@@ -2241,7 +2241,7 @@ html[data-theme="dark"] .fr-pings-title { color: #FCD34D; }
 }
 
 .fr-mg-chip-count {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   background: rgba(0, 0, 0, 0.08);
   border-radius: 8px;
@@ -2994,7 +2994,7 @@ html[data-theme="dark"] .fr-friend-card.favourite-glow:hover {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: .05em;
   text-transform: uppercase;
@@ -3127,7 +3127,7 @@ html[data-theme="dark"] .fr-friend-card.favourite-glow:hover {
 }
 
 .fr-chat-msg-name {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   opacity: 0.6;
   margin-bottom: 4px;
   font-weight: 700;
@@ -3184,7 +3184,7 @@ html[data-theme="dark"] .fr-friend-card.favourite-glow:hover {
 /* Friend's companion — the only pet state that crosses between students, and
    only ever key/name/level (see get_friend_pets). Sits inline in the meta row
    so it costs no extra vertical space on a long friends list. */
-.fr-friend-pet { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; color: var(--muted); font-size: 10.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.fr-friend-pet { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; color: var(--muted); font-size: var(--fs-2xs); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 /* 17px against the 40px the hat and collar offsets were tuned for, so the
    overlays scale down with the pet instead of sliding off it. */
 .fr-friend-pet-art { width: 17px; height: 17px; flex: none; --pet-overlay-k: .425; }
@@ -3367,12 +3367,12 @@ html[data-theme="dark"] .fr-friend-card.favourite-glow:hover {
   border-radius: 999px;
   background: color-mix(in srgb, #C9882B 14%, var(--card));
   color: color-mix(in srgb, #C9882B 80%, var(--text));
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
   white-space: nowrap;
 }
 .fr-page .fr-group-shared-badge,
-.fr-page .fr-privacy-badge { font-size: 10px; }
+.fr-page .fr-privacy-badge { font-size: var(--fs-2xs); }
 .fr-page .fr-group-actions {
   display: flex;
   align-items: center;
@@ -3502,7 +3502,7 @@ html[data-theme="dark"] .fr-share-cloud {
   background: var(--card);
   color: var(--violet);
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: .04em;
 }

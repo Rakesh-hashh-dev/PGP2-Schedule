@@ -1,7 +1,7 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { hasAdminCapability } from '../lib/adminCapabilities.js';
-import { Image, Trash2, RefreshCw, Search, X, ExternalLink, AlertTriangle, HardDrive, ChevronRight, Download, Check, Copy } from 'lucide-react';
+import { Image, Trash2, RefreshCw, Search, X, ExternalLink, AlertTriangle, HardDrive, Check, Copy } from 'lucide-react';
 
 // ── Admin Media Manager ──────────────────────────────────────────────────────
 // Browse, inspect, and delete files in the `board-images` Supabase storage
@@ -51,7 +51,6 @@ export default function AdminMediaManager({ role }) {
   const [confirmDelete, setConfirmDelete] = useState(null); // path awaiting confirm
   const [toast, setToast] = useState('');
   const [postMap, setPostMap] = useState({});           // path → post title
-  const [stats, setStats] = useState(null);             // { totalFiles, totalBytes }
   const [copyStatus, setCopyStatus] = useState('');
   const toastTimer = useRef(null);
 
@@ -145,17 +144,16 @@ export default function AdminMediaManager({ role }) {
     } catch { /* non-critical */ }
   }
 
-  // Calculate bucket stats
-  useEffect(() => {
-    if (!files) return;
-    const totalFiles = files.length;
-    const totalBytes = files.reduce((sum, f) => sum + (f.metadata?.size || 0), 0);
-    setStats({ totalFiles, totalBytes });
-  }, [files]);
+  // Bucket stats derive from the loaded files.
+  const stats = useMemo(() => files
+    ? { totalFiles: files.length, totalBytes: files.reduce((sum, f) => sum + (f.metadata?.size || 0), 0) }
+    : null, [files]);
 
   // Initial load
   useEffect(() => {
     if (!canRead) return;
+    // Fetch on mount — loaders set their own loading state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadFolders();
     loadPostMap();
     return () => clearTimeout(toastTimer.current);
@@ -164,6 +162,7 @@ export default function AdminMediaManager({ role }) {
   // Load files when folder changes
   useEffect(() => {
     if (!canRead || !folders) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadFiles(selectedFolder);
   }, [selectedFolder, folders, canRead]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -293,7 +292,6 @@ export default function AdminMediaManager({ role }) {
         {filteredFiles.map(f => {
           const url = getPublicUrl(f.path);
           const linkedPost = postMap[f.path];
-          const isOrphan = !linkedPost;
           const isSelected = selected?.path === f.path;
           return (
             <button

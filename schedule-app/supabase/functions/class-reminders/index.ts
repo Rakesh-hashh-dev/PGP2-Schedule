@@ -7,15 +7,19 @@
 // events into `notifications` (dedup via the unique(user_id, dedup_key) constraint,
 // which replaces reminder_log). The `dispatch` function owns push delivery.
 //
-// Auth: requests must carry header  x-push-key: <PUSH_ADMIN_SECRET>
+// Auth: service-role bearer (cron), or legacy header x-push-key: <PUSH_ADMIN_SECRET>
+// (see _shared/auth.ts)
 // Secrets: PUSH_ADMIN_SECRET, FEED_URL (Apps Script schedule feed)
 // Tables: notifications, push_subscriptions, push_prefs, schedule_cache,
 //         profiles (courses jsonb), system_config (flags.classOverrides)
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isServiceRole, hasLegacySecret } from '../_shared/auth.ts';
 import { scheduleNoticeCovered } from '../_shared/scheduleNoticeCoverage.js';
 import { classReminderCopy, dailySummaryCopy, scheduleNoticeCopy, meetupReminderCopy, freeNudgeCopy } from '../_shared/notificationCopy.js';
 import { diwaliGreetingRows } from '../_shared/diwali.js';
+import { normalizeClasses, END_TERM_WINDOW } from '../_shared/scheduleNormalize.js';
+import { applyClassOverrides, parseOverrideKey } from '../_shared/overrides.js';
 
 const LEADS = [15, 30, 60];
 // How far back a trigger moment may be and still fire. Wider than the 5-min cron
@@ -79,8 +83,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "POST only" });
 
-  const adminSecret = Deno.env.get("PUSH_ADMIN_SECRET");
-  if (!adminSecret || req.headers.get("x-push-key") !== adminSecret) {
+  if (!isServiceRole(req) && !hasLegacySecret(req, "x-push-key")) {
     return json(401, { error: "Unauthorized" });
   }
 
@@ -108,7 +111,8 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     .toISOString().slice(0, 10);
 
   // ── 1. Today's schedule: live feed, fall back to cached copy ──────────────
-  let classes: Cls[] | null = null;
+  // LEGEND/STUDENTS ride along so the normalisation below matches the app.
+  let feed: { CLASSES: Cls[]; LEGEND?: Record<string, unknown>; STUDENTS?: Record<string, Record<string, string>> } | null = null;
   const feedUrl = Deno.env.get("FEED_URL");
   if (feedUrl) {
     try {
@@ -117,40 +121,56 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.CLASSES) && data.CLASSES.length > 0) {
-          classes = data.CLASSES;
+          feed = { CLASSES: data.CLASSES, LEGEND: data.LEGEND || {}, STUDENTS: data.STUDENTS };
           await supabase.from("schedule_cache").upsert({
             id: "latest",
-            payload: { CLASSES: data.CLASSES },
+            payload: { CLASSES: data.CLASSES, LEGEND: data.LEGEND || {} },
             fetched_at: new Date().toISOString(),
           });
         }
       }
     } catch { /* fall through to cache */ }
   }
-  if (!classes) {
+  if (!feed) {
     const { data: cached } = await supabase.from("schedule_cache").select("payload").eq("id", "latest").maybeSingle();
-    classes = cached?.payload?.CLASSES ?? null;
+    if (cached?.payload?.CLASSES) feed = { CLASSES: cached.payload.CLASSES, LEGEND: cached.payload.LEGEND || {} };
   }
-  if (!classes) return { skipped: "no schedule available (feed down, cache empty)" };
+  if (!feed) return { skipped: "no schedule available (feed down, cache empty)" };
 
-  // ── 2. Apply admin class overrides (cancel / room / time) ─────────────────
+  // ── 4. Load users, prefs, subscriptions ───────────────────────────────────
+  // (loaded even when no class is due — the morning summary check needs prefs;
+  //  subs are used to skip producing events for users who can't receive push.
+  //  Loaded before matching because profile enrolments stand in for the feed
+  //  roster when deciding which courses are one combined section.)
+  const [{ data: profiles, error: profilesError }, { data: prefs, error: prefsError }, { data: subs, error: subsError }] = await Promise.all([
+    supabase.from("profiles").select("user_id, courses"),
+    supabase.from("push_prefs").select("user_id, class_reminders, lead_minutes, daily_summary, summary_time, cancellation_alerts, prefs"),
+    supabase.from("push_subscriptions").select("user_id"),
+  ]);
+  if (profilesError || prefsError || subsError) {
+    throw new Error(`Could not load reminder recipients: ${profilesError?.message || prefsError?.message || subsError?.message}`);
+  }
+
+  // ── 2. Normalise exactly like the app (src/lib/sheet.js): breaks, festival
+  // banners, guest-session repair, single-section courses, end-term exams.
+  const allocations = feed.STUDENTS
+    ? Object.values(feed.STUDENTS)
+    : (profiles || []).map((p) => p.courses || {});
+  const classes = normalizeClasses(feed.CLASSES, { legend: feed.LEGEND || {}, allocations }) as Cls[];
+
+  // ── 3. Apply admin class overrides (cancel / room / time / admin-added) ───
+  // Same code path as the app: session + legacy keys, admin-added classes, and
+  // hidden cancellations dropped. Shown cancellations keep type "cancelled".
   const { data: sysConfig } = await supabase.from("system_config").select("flags").eq("id", "global").maybeSingle();
-  const overrides = sysConfig?.flags?.classOverrides?.[dateISO] || {};
-  // Mirrors src/lib/overrides.js lookupOverride: a legacy whole-day key
-  // (`CODE_A` / `CODE`) is the base, a session key (`CODE_A@HH:MM`, keyed by the
-  // feed start) layers on top — a course can meet twice a day.
-  const applyOverride = (c: Cls): Cls => {
-    const legacy = overrides[`${c.code}_${c.section}`] || overrides[c.code];
-    const slot = c.start ? overrides[`${c.code}_${c.section}@${c.start}`] || overrides[`${c.code}@${c.start}`] : undefined;
-    return legacy || slot ? { ...c, ...legacy, ...slot } : c;
-  };
+  const allOverrides = sysConfig?.flags?.classOverrides || {};
+  // Only today's overrides are passed, so admin-added rows are today's too.
+  const effectiveToday = (applyClassOverrides(classes.filter((c) => c.date === dateISO), { [dateISO]: allOverrides[dateISO] || {} }) as Cls[])
+    .filter((c) => c.type !== "cancelled");
 
-  // ── 3. Classes whose start hits a lead window this run ────────────────────
+  // ── 3b. Classes whose start hits a lead window this run ───────────────────
   const dueByLead: Record<number, Cls[]> = {};
-  for (const raw of classes) {
-    if (raw.date !== dateISO || (raw.type && raw.type !== "class")) continue;
-    const c = applyOverride(raw);
-    if ((c as { type?: string }).type === "cancelled") continue;
+  for (const c of effectiveToday) {
+    if (c.type && c.type !== "class") continue;
     const startMin = toMin(c.start);
     if (startMin === null) continue;
     for (const lead of LEADS) {
@@ -161,17 +181,6 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     }
   }
 
-  // ── 4. Load users, prefs, subscriptions ───────────────────────────────────
-  // (loaded even when no class is due — the morning summary check needs prefs;
-  //  subs are used to skip producing events for users who can't receive push)
-  const [{ data: profiles, error: profilesError }, { data: prefs, error: prefsError }, { data: subs, error: subsError }] = await Promise.all([
-    supabase.from("profiles").select("user_id, courses"),
-    supabase.from("push_prefs").select("user_id, class_reminders, lead_minutes, daily_summary, summary_time, cancellation_alerts, prefs"),
-    supabase.from("push_subscriptions").select("user_id"),
-  ]);
-  if (profilesError || prefsError || subsError) {
-    throw new Error(`Could not load reminder recipients: ${profilesError?.message || prefsError?.message || subsError?.message}`);
-  }
   if (!subs || subs.length === 0) return { created: 0, note: "no push subscribers" };
 
   const prefByUser = new Map((prefs || []).map((p) => [p.user_id, p]));
@@ -208,10 +217,8 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     const trigger = toMin(pref.summary_time || "07:20");
     if (trigger === null || !(trigger <= nowMin && nowMin < trigger + LOOKBACK_MIN)) continue;
 
-    const mine = classes
-      .filter((raw) => raw.date === dateISO && (!raw.type || raw.type === "class"))
-      .map(applyOverride)
-      .filter((c) => (c as { type?: string }).type !== "cancelled")
+    const mine = effectiveToday
+      .filter((c) => !c.type || c.type === "class")
       .filter((c) => {
         const enrolledSection = profile.courses?.[c.code];
         if (!enrolledSection) return false;
@@ -221,10 +228,9 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
 
     // One-line day extras: exams today (from the feed) + assignments due today
     // (synced to profiles.courses._assignments by the app's assignments panel).
-    const examsToday = classes
-      .filter((c) => c.date === dateISO && c.type === "exam" && c.code && profile.courses?.[c.code])
-      .map(applyOverride)
-      .filter(c => c.type !== 'cancelled' && (c.section === 'Single' || c.section === 'All' || !c.section || c.section === profile.courses?.[c.code]))
+    const examsToday = effectiveToday
+      .filter((c) => c.type === "exam" && c.code && profile.courses?.[c.code])
+      .filter(c => c.section === 'Single' || c.section === 'All' || !c.section || c.section === profile.courses?.[c.code])
       .sort((a, b) => (a.start || '').localeCompare(b.start || ''));
     const dueToday: { code: string; title?: string }[] = [];
     const assignStore = (profile.courses?._assignments ?? {}) as Record<string, unknown>;
@@ -241,25 +247,25 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
   // ── 5c. Cancellation alerts (today's still-upcoming + all of tomorrow's) ───
   type CancelJob = { userId: string; code: string; section: string; classDate: string; slot?: string | null; start?: string; room?: string; name?: string };
   const cancelJobs: CancelJob[] = [];
-  const allOverrides = sysConfig?.flags?.classOverrides || {};
+  // Without coverage we can't tell whether an admin already notified a student
+  // directly, so skip only the cancellation alerts this run (they retry next
+  // run via dedup) — reminders, summaries, meetups and nudges still go out.
   const { data: noticeCoverage, error: coverageError } = await supabase.rpc('admin_list_schedule_notice_coverage', { p_dates: [dateISO, tomorrowISO] });
-  if (coverageError) throw new Error(`Cannot verify schedule notice coverage: ${coverageError.message}`);
-  for (const cancelDate of [dateISO, tomorrowISO]) {
+  if (coverageError) console.error(`class-reminders: skipping cancellation alerts — coverage check failed: ${coverageError.message}`);
+  for (const cancelDate of coverageError ? [] : [dateISO, tomorrowISO]) {
     const dayOverrides = allOverrides[cancelDate] || {};
     for (const [key, ovr] of Object.entries(dayOverrides)) {
       if ((ovr as { type?: string })?.type !== "cancelled") continue;
-      // Key grammar mirrors src/lib/overrides.js parseOverrideKey.
-      const slotM = /^(.*)@(\d{1,2}:\d{2})$/.exec(key);
-      const base = slotM ? slotM[1] : key;
-      const slotStart = slotM ? slotM[2] : null;
-      const secM = /^(.*)_(A|B)$/.exec(base);
-      const code = secM ? secM[1] : base;
-      const section = secM ? secM[2] : "All";
+      const { ident: code, section, start } = parseOverrideKey(key);
+      const slotStart = start || null;
+      // Admin-added classes only exist in overrides; fall back to the override
+      // itself (it carries name/start/room) so their cancellation still alerts.
+      const added = ovr as Cls & { name?: string };
       const orig = classes.find(
-        (c) => c.date === cancelDate && c.code === code &&
+        (c) => c.date === cancelDate && (c.code || c.name) === code &&
           (section === "All" || c.section === section || c.section === "Single") &&
           (!slotStart || c.start === slotStart),
-      );
+      ) || (added?.name ? { ...added, date: cancelDate, code, section } as Cls : undefined);
       const startMin = toMin(orig?.start);
       // Today: skip classes that already started — a "cancelled" alert then is moot
       if (cancelDate === dateISO && startMin !== null && startMin <= nowMin) continue;
@@ -271,7 +277,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
         if (!enrolledSection) continue;
         const matches = section === "All" || enrolledSection === section;
         if (!matches) continue;
-        const profileOriginal = classes.find(c => c.date === cancelDate && c.code === code && (c.section === enrolledSection || c.section === 'Single') && (!slotStart || c.start === slotStart));
+        const profileOriginal = classes.find(c => c.date === cancelDate && c.code === code && (c.section === enrolledSection || c.section === 'Single') && (!slotStart || c.start === slotStart)) || orig;
         if (scheduleNoticeCovered(noticeCoverage || [], profile.user_id, profileOriginal, dayOverrides)) continue;
         cancelJobs.push({
           userId: profile.user_id, code, section, classDate: cancelDate, slot: slotStart,

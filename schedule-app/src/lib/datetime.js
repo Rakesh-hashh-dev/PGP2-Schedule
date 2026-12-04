@@ -15,6 +15,14 @@ export function fmtTime12(t) {
   return `${String(hour % 12 || 12).padStart(2, "0")}:${String(minute).padStart(2, "0")}${suffix}`;
 }
 
+/** Short range for tight chips: "8:00–9:30AM", or "11:30AM–1:00PM" across noon. */
+export function fmtTimeRangeCompact(start, end) {
+  const a = fmtTime12(start).replace(/^0/, ""), b = fmtTime12(end).replace(/^0/, "");
+  const sa = a.slice(-2), sb = b.slice(-2);
+  if (!/[AP]M$/.test(a) || !/[AP]M$/.test(b)) return `${a}–${b}`;
+  return sa === sb ? `${a.slice(0, -2)}–${b}` : `${a}–${b}`;
+}
+
 /** A future gap in ms → a short "in 5m" / "in 2h 10m" / "in 3d" label. */
 export function fmtWait(ms) {
   const m = Math.max(0, Math.round(ms / 60000));

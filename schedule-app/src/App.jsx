@@ -3,7 +3,7 @@ import { isMaintenanceActive } from './lib/maintenanceGate.js';
 import { navVisible, navLabel } from './lib/navigationControls.js';
 import './styles/tablet-notifications.css';
 import { rememberSplitInvite, pendingSplitInvite, clearSplitInvite } from "./lib/splitInvite.js";
-import { MORE_VIEWS, viewTitle } from "./lib/navItems.js";
+import { MORE_VIEWS, viewTitle, NAV_ITEMS, MOBILE_V1_TAB_IDS, mobileV1ToolItems, badgeLabel } from "./lib/navItems.js";
 import { myAdminRole } from "./lib/adminRoles.js";
 import { watchAdminRole } from "./lib/adminRoleWatcher.js";
 import {mayLeaveAdmin} from './lib/adminNavigationGuard.js';
@@ -17,7 +17,7 @@ import { announce } from "./lib/announce.js";
 import BnavLens from "./components/BnavLens.jsx";
 import SbFloatTip from "./components/SbFloatTip.jsx";
 import { startPetMotionWatcher } from "./lib/petMotion.js";
-import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, ClipboardList, GraduationCap, MoreHorizontal, Users, Megaphone, Shield, ShieldAlert, User, CloudOff, MessageSquare, X, SlidersHorizontal, BookOpenCheck, Sparkles, Wand2, BellRing, CalendarDays, ExternalLink, Download, Share, WifiOff, Zap, PanelBottom, PanelTop, PanelsTopLeft, Check, ChevronDown, Sun, Moon, Monitor, CalendarOff, CalendarRange, UtensilsCrossed, Package, Camera, Loader2, Wallet, Radio, History, PawPrint, LayoutDashboard } from "lucide-react";
+import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, ClipboardList, GraduationCap, MoreHorizontal, Users, Megaphone, Shield, ShieldAlert, User, CloudOff, MessageSquare, X, SlidersHorizontal, BookOpenCheck, Sparkles, Wand2, BellRing, CalendarDays, ExternalLink, Download, Share, WifiOff, Zap, PanelBottom, PanelTop, PanelsTopLeft, Check, ChevronDown, Sun, Moon, Monitor, CalendarOff, Camera, Loader2, Radio, History } from "lucide-react";
 import { useUser, useClerk } from "@clerk/clerk-react";
 import Hero from "./components/Hero.jsx";
 import DayGreeting from "./components/DayGreeting.jsx";
@@ -73,6 +73,7 @@ import DesktopSidebar from "./components/DesktopSidebar.jsx";
 import NavIcon from "./components/mobile/NavIcon.jsx";
 import { ARCHIVED_TERMS } from "./data/archive/index.js";
 
+import ViewErrorBoundary from "./components/ViewErrorBoundary.jsx";
 const AttendancePanel = lazy(() => import("./components/AttendancePanel.jsx"));
 const LeavePlanner = lazy(() => import("./components/LeavePlanner.jsx"));
 const FriendsPanel = lazy(() => import("./components/FriendsPanel.jsx"));
@@ -88,6 +89,7 @@ const AdminDashboard = lazy(() => import("./components/AdminDashboard.jsx"));
 const CommandPalette = lazy(() => import("./components/CommandPalette.jsx"));
 const AssignmentsPanel = lazy(() => import("./components/AssignmentsPanel.jsx"));
 const WrappedView = lazy(() => import("./components/WrappedView.jsx"));
+const PlacementsPage = lazy(() => import("./components/PlacementsPage.jsx"));
 const BoardPage = lazy(() => import("./components/BoardPage.jsx"));
 const SplitPage = lazy(() => import("./components/SplitPage.jsx"));
 const PetPage = lazy(() => import("./components/PetPage.jsx"));
@@ -110,6 +112,7 @@ const viewPreloaders = {
   split: () => import("./components/SplitPage.jsx"),
   leave: () => import("./components/StudentPlanner.jsx"),
   wrapped: () => import("./components/WrappedView.jsx"),
+  placements: () => import("./components/PlacementsPage.jsx"),
   admin: () => import("./components/AdminDashboard.jsx"),
   pet: () => import("./components/PetPage.jsx"),
 };
@@ -119,7 +122,8 @@ import CancellationAlert from "./components/CancellationAlert.jsx";
 import FeedbackAlert from "./components/FeedbackAlert.jsx";
 import ProvisionalSectionNotice from "./components/ProvisionalSectionNotice.jsx";
 import { loadMyAway, isAwayNow, fmtAwayEnd } from "./lib/status.js";
-import { loadAttendance, saveAttendance, sessionKey, syncAttendanceFromCloud, pushMark, pushMarksBatch, courseSkipStats } from "./lib/attendance.js";
+import { loadAttendance, saveAttendance, sessionKey, syncAttendanceFromCloud, pushMark, pushMarksBatch, courseSkipStats, startAttendanceQueueSync } from "./lib/attendance.js";
+import { withPushCleanup } from "./lib/signOutCleanup.js";
 import {
   loadRegistroSync, pushRegistroSync, mergeRegistroSyncData, getPendingFeedbackCourses,
   capturePendingRegistroSyncFromUrl, parseRegistroBookmarkletPayload,
@@ -131,7 +135,6 @@ import { usePet } from "./hooks/usePet.js";
 import { EXAM_HORIZON_DAYS, isAdopted } from "./lib/pet.js";
 import { assignmentDueToday } from "./lib/insights.js";
 import { syncProfileFromCloud, pushProfile, stampProfileEmail } from "./lib/profile.js";
-import { syncMigrationMap } from "./lib/migrationMap.js";
 import { useMigration } from "./lib/useMigration.js";
 import MigrationBanner from "./components/MigrationBanner.jsx";
 import { CalendarEventBadgeSVG } from "./components/CalendarSVGs.jsx";
@@ -159,19 +162,9 @@ const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(na
 
 // Views that live behind the sidebar's collapsed Tools accordion / the
 // mobile overflow menu's Tools section — candidates for the "Recent" row.
-// Mobile overflow-sheet Tools section (and its "Recent" shortcut). The desktop
-// sidebar moved to lib/navItems.js and regrouped — Full timetable is a Schedule
-// view there — so these two deliberately keep the older mobile grouping until
-// the sheet is migrated onto the same config.
-const TOOLS_VIEWS = ["fullSchedule", "courseHub", "planner", "split", "wrapped", "pet"];
-const TOOLS_VIEW_META = {
-  courseHub:    { icon: BookOpenCheck, label: "Courses" },
-  planner:      { icon: LayoutDashboard, label: "Personal planner" },
-  fullSchedule: { icon: CalendarRange, label: "Full timetable" },
-  split:        { icon: Wallet,        label: "Split" },
-  wrapped:      { icon: Sparkles,      label: "Term Wrapped" },
-  pet:          { icon: PawPrint,      label: "Companion" },
-};
+// Mobile overflow-sheet Tools section (and its "Recent" shortcut), derived from
+// NAV_ITEMS: every nav item that has no v1 tab-strip button.
+const TOOLS_VIEWS = NAV_ITEMS.filter(i => i.view && !MOBILE_V1_TAB_IDS.includes(i.id)).map(i => i.view);
 
 // Alert type → rc-dot colour, mirroring the Recent-changes kind palette
 const ALERT_DOT = {
@@ -236,18 +229,9 @@ function NavButton({ nav, className, children, onClick, ...rest }) {
 }
 
 function getLegacyToolItems(config, companion, wrapped) {
-  const items = [
-    { id: "fullSchedule", label: "Full timetable", Icon: CalendarRange },
-    { id: "courseHub", label: "Courses", Icon: BookOpenCheck },
-    { id: "planner", label: "Personal planner", Icon: LayoutDashboard },
-    { id: "messMenu", label: "Mess menu", Icon: UtensilsCrossed },
-    { id: "split", label: "Split", Icon: Wallet },
-    ...(companion ? [{ id: "pet", label: "Companion", Icon: PawPrint }] : []),
-    { id: "board", label: "Campus Board", Icon: Package },
-    ...(wrapped ? [{ id: "wrapped", label: "Term Wrapped", Icon: Sparkles }] : []),
-  ];
-  const rank = id => config.order.includes(id) ? config.order.indexOf(id) : 999;
-  return items.filter(i => navVisible(i.id, config)).map(i => ({ ...i, label: navLabel(i.id, i.label, config) })).sort((a,b) => rank(a.id) - rank(b.id));
+  // Derived from NAV_ITEMS so labels, icons, order and badges never drift.
+  return mobileV1ToolItems({ companionEnabled: companion, wrappedActive: wrapped }, config)
+    .map(i => ({ id: i.id, label: i.label, Icon: i.icon, item: i }));
 }
 
 function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
@@ -332,12 +316,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }, [userId, setDashboardPrefs]);
   // ──────────────────────────────────────────────────────────────
 
-  // ── Migration bridge (dev instance only, background) ───────────
-  // Record { email → dev_user_id } so no user is orphaned at cutover.
-  // Fire-and-forget: never blocks or surfaces to the user. No-op on prod.
+  // Stamp the signed-in email onto the profile (the dev→prod migration-map
+  // sync that used to run here was retired with the sync-map function).
   useEffect(() => {
     if (isSignedIn && userId && userEmail) {
-      syncMigrationMap(userId, userEmail);
       stampProfileEmail(userId, userEmail);
     }
   }, [isSignedIn, userId, userEmail]);
@@ -2434,6 +2416,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     };
   }, [userId]);
 
+  // Replay attendance marks queued offline: on start and whenever we come back online.
+  useEffect(() => startAttendanceQueueSync(userId), [userId]);
+
   const markAttendance = async (c, status) => {
     haptic([10]);
     const key = sessionKey(c);
@@ -2775,6 +2760,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     : view === "today" || view === "tomorrow" ? "TermFlow"
       : view === "week" || view === "fullSchedule" ? "Schedule"
         : view === "assignments" || view === "exams" ? "Tasks"
+        : view === "placements" ? "Placements"
         : view === "attendance" ? "Attendance"
           : view === "planner" ? "Personal planner"
             : view === "courseHub" ? "Courses"
@@ -2808,7 +2794,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       markGroupsSeen();
       markBadgeSeen("social");
     }
-    if (nextView === "board" || nextView === "split" || nextView === "pet") markBadgeSeen(nextView);
+    const navBadge = NAV_ITEMS.find(i => i.view === nextView)?.badge;
+    if (navBadge) markBadgeSeen(navBadge.key);
   };
 
   // What's New feature announcements (admin flags.whatsNew, newest first)
@@ -3501,7 +3488,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                         <div className="over-sep" />
                         <div className="over-section-label">Recent</div>
                         {recentToolViews.filter(v => v !== view && TOOLS_VIEWS.includes(v) && navVisible(v, appControls.payload.navigation) && (v !== "pet" || enableCompanion) && (v !== "wrapped" || wrappedActive)).map(v => {
-                          const { icon: Icon, label } = TOOLS_VIEW_META[v];
+                          const { icon: Icon, label } = NAV_ITEMS.find(i => i.view === v);
                           return (
                             <button key={v} onClick={() => { setView(v); setCompareTarget(null); setOverflowOpen(false); }}>
                               <Icon size={14} /> {navLabel(v, label, appControls.payload.navigation)}
@@ -3519,7 +3506,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                     </button>
                     {toolsSecOpen && (
                       <div className="over-section-body">
-                        {getLegacyToolItems(appControls.payload.navigation, enableCompanion, wrappedActive).map(({ id, label, Icon }) => <button key={id} onClick={() => { if (id === "messMenu") setMessMenuOpen(true); else { setView(id); setCompareTarget(null); } setOverflowOpen(false); }}><Icon size={14} /> {label}</button>)}
+                        {getLegacyToolItems(appControls.payload.navigation, enableCompanion, wrappedActive).map(({ id, label, Icon, item }) => { const tag = badgeLabel(item, showBadge); return <button key={id} onClick={() => { if (item.badge) markBadgeSeen(item.badge.key); if (item.action === "openMessMenu") setMessMenuOpen(true); else { setView(item.view); setCompareTarget(null); } setOverflowOpen(false); }}><Icon size={14} /> {label}{tag && <span className="beta-badge">{tag}</span>}</button>; })}
                       </div>
                     )}
 
@@ -3689,7 +3676,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
 
 
 
-            {view !== "split" && view !== "attendance" && view !== "notifications" && view !== "exams" && view !== "friends" && view !== "fullSchedule" && view !== "assignments" && view !== "courseHub" && view !== "leave" && view !== "glance" && view !== "wrapped" && view !== "board" && !compareTarget && (
+            {view !== "split" && view !== "attendance" && view !== "notifications" && view !== "exams" && view !== "friends" && view !== "fullSchedule" && view !== "assignments" && view !== "courseHub" && view !== "leave" && view !== "glance" && view !== "wrapped" && view !== "placements" && view !== "board" && !compareTarget && (
               <>
                 {unseenWhatsNew.length > 0 && (
                   <WhatsNewPill item={unseenWhatsNew[0]} count={unseenWhatsNew.length} onOpen={() => setWhatsNewOpen(true)} />
@@ -3772,7 +3759,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                 />}
               </>
             )}
-            {view !== "split" && view !== "attendance" && view !== "notifications" && view !== "exams" && view !== "friends" && view !== "fullSchedule" && view !== "assignments" && view !== "courseHub" && view !== "leave" && view !== "glance" && view !== "wrapped" && view !== "board" && view !== "admin" && view !== "planner" && view !== "pet" && !compareTarget && view !== "tomorrow" && view !== "today" && (
+            {view !== "split" && view !== "attendance" && view !== "notifications" && view !== "exams" && view !== "friends" && view !== "fullSchedule" && view !== "assignments" && view !== "courseHub" && view !== "leave" && view !== "glance" && view !== "wrapped" && view !== "board" && view !== "placements" && view !== "admin" && view !== "planner" && view !== "pet" && !compareTarget && view !== "tomorrow" && view !== "today" && (
               view === "week"
                 ? <div className="hide-mobile"><Hero current={current} next={next} now={now} todayISO={todayISO} tomorrowISO={tomorrowISO} premiumMode={premiumMode} onMarkAttendance={markAttendance} attendance={attendance} sysConfig={sysConfig} onTap={() => setView("fullSchedule")} todayList={todayList} /></div>
                 : <Hero current={current} next={next} now={now} todayISO={todayISO} tomorrowISO={tomorrowISO} premiumMode={premiumMode} onMarkAttendance={markAttendance} attendance={attendance} sysConfig={sysConfig} onTap={() => setView("fullSchedule")} todayList={todayList} />
@@ -3897,6 +3884,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
               role="region"
               aria-label={compareTarget ? "Compare schedules" : viewTitle(view).replace(/ · TermFlow$/, "")}
             >
+              <ViewErrorBoundary resetKey={compareTarget ? "compare" : view}>
               <Suspense fallback={<div className="loading-screen" style={{ minHeight: "300px" }} role="status" aria-live="polite"><TermFlowLoader size={48} /><span className="tf-section-loading">Opening your page…</span></div>}>
                 {compareTarget
                   ? <CompareView
@@ -4137,6 +4125,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                                     initialJoinId={splitJoinLink}
                                     onConsumeDeepLink={() => { setSplitDeepLink(null); setSplitJoinLink(null); clearSplitInvite(); }}
                                   />
+                              : view === "placements"
+                                ? <PlacementsPage />
                               : view === "wrapped"
                                 ? <WrappedView
                                     visible={activeVisible}
@@ -4178,6 +4168,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                                 ? <TodayDashboard prefs={dashboardPrefs} cards={todayCards} onExitFocus={() => setTodayFocusMode(false)} />
                                 : todayTimeline}
               </Suspense>
+              </ViewErrorBoundary>
               {view === "tomorrow" && !compareTarget && (
                 <DeadlineStrip
                   visible={visible}
@@ -4221,11 +4212,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
         {v2Active && mobileV2MoreOpen && (
           <MobileV2MorePage
             user={user}
-            unreadCount={unreadTotal}
+            navCounts={{ unreadChangeCount, unreadFriendCount }}
             enableFriends={enableFriends}
             enableCompanion={enableCompanion}
             wrappedActive={wrappedActive}
             showAdmin={showAdminUI}
+            showBadge={showBadge}
             onNavigate={navigateMobileV2}
             onOpenMess={() => { setMobileV2MoreOpen(false); setMessMenuOpen(navVisible("messMenu", getControls().payload.navigation)); }}
             onOpenCalendar={() => { setMobileV2MoreOpen(false); openCalendarExport(); }}
@@ -4435,7 +4427,9 @@ const DOMAIN_BLOCKED_KEY = "pgp2.domain-blocked";
 
 export default function App() {
   const { isSignedIn, isLoaded, user } = useUser();
-  const { signOut } = useClerk();
+  const { signOut: clerkSignOut } = useClerk();
+  // Unsubscribe this device from push (and delete its row) before the session ends.
+  const signOut = useMemo(() => withPushCleanup(clerkSignOut), [clerkSignOut]);
 
   // Offline-First LCP Optimization: If we have a cached schedule, optimistically
   // assume the user is signed in to render the UI instantly. If Clerk finishes

@@ -19,6 +19,7 @@
 //
 // Secrets required: PUSH_ADMIN_SECRET
 
+import { isServiceRole, hasLegacySecret } from "../_shared/auth.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { pushImage } from "../_shared/pushPresentation.ts";
 import { splitDueScheduledBroadcasts, matchBroadcastRecipients } from "../../../src/lib/scheduledBroadcasts.js";
@@ -40,14 +41,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "POST only" });
 
-  const adminSecret = Deno.env.get("PUSH_ADMIN_SECRET");
-  const requestKey  = req.headers.get("x-admin-key");
-  const authHeader  = req.headers.get("authorization") || "";
   const serviceKey  = Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const isCronCall  = serviceKey && authHeader.includes(serviceKey);
-  const isAdminKey  = adminSecret && requestKey === adminSecret;
-
-  if (!isCronCall && !isAdminKey) return json(401, { error: "Unauthorized" });
+  // Auth: service-role bearer (pg_cron) or the legacy x-admin-key secret —
+  // exact, constant-time comparisons (see _shared/auth.ts).
+  if (!isServiceRole(req) && !hasLegacySecret(req, "x-admin-key")) return json(401, { error: "Unauthorized" });
 
   const supabase = createClient(
     Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!,
@@ -128,17 +125,14 @@ Deno.serve(async (req) => {
     }
   }
 
-  // 4. Remove fired items from both queues.
-  if (due.length > 0) {
-    await supabase.rpc("dequeue_scheduled_pushes", { remaining });
-  }
-  if (dueBroadcasts.length > 0) {
-    const { data: latestCfg } = await supabase.from("system_config").select("flags").eq("id", "global").single();
-    const latestFlags = latestCfg?.flags ?? flags;
-    await supabase
-      .from("system_config")
-      .update({ flags: { ...latestFlags, scheduledBroadcasts: remainingBroadcasts } })
-      .eq("id", "global");
+  // 4. Remove fired items from both queues — by id, atomically in SQL
+  // (dequeue_scheduled_items). Never read-modify-write the whole flags object:
+  // a concurrent classOverrides publish would be overwritten.
+  for (const [queue, fired] of [["scheduledPushes", due], ["scheduledBroadcasts", dueBroadcasts]] as const) {
+    if (fired.length === 0) continue;
+    const { error: deqErr } = await supabase.rpc("dequeue_scheduled_items", { p_queue: queue, p_ids: fired.map((p) => String(p.id)) });
+    // Rows already inserted are dedup-keyed, so a retry next minute is harmless.
+    if (deqErr) console.error(`dispatch-scheduled-pushes: dequeue ${queue} failed: ${deqErr.message}`);
   }
 
   return json(200, {

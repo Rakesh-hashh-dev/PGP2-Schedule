@@ -45,7 +45,7 @@ body .sem-summary { margin: 10px 0 13px; border-color: var(--border); box-shadow
 .sem-stat.good .sem-val,
 .sem-stat.warn .sem-val,
 .sem-stat.bad .sem-val { text-shadow: none; }
-.sem-summary .sem-label { font-size: 10.5px; }
+.sem-summary .sem-label { font-size: var(--fs-2xs); }
 .sem-summary .sem-stat-cta:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
 
 /* Shared keyboard treatment and reduced motion across these surfaces. */

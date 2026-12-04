@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertCircle, ArrowLeft, ArrowRight, BellRing, BookOpen, Calendar,
+  AlertCircle, ArrowLeft, ArrowRight, BellRing, BookOpen,
   Check, ChevronDown, Code, Copy, Database, Download, FileSearch,
   Filter, Loader2, Mail, MessageSquare, Plane, Search, ShieldCheck,
   User, X
@@ -12,23 +12,6 @@ import { ADMIN_SEARCH_DATASETS as DATASETS, adminSearchRange, buildAdminSearchFi
 import '../styles/admin-record-search.css';
 
 const labelFor = key => key.replaceAll('_', ' ').replace(/^./, text => text.toUpperCase());
-
-function CopyableText({ text, label = 'Copy' }) {
-  const [copied, setCopied] = useState(false);
-  const handleCopy = (e) => {
-    e.stopPropagation();
-    if (!text) return;
-    navigator.clipboard?.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-  return (
-    <button type="button" className="ars-copy-inline" onClick={handleCopy} title={`${label}: ${text}`}>
-      <span>{text}</span>
-      {copied ? <Check size={11} className="is-success" /> : <Copy size={11} />}
-    </button>
-  );
-}
 
 function StudentRecordView({ data, row, onInspect }) {
   const [copiedKey, setCopiedKey] = useState('');

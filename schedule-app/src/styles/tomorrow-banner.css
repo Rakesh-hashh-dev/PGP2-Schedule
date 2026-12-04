@@ -18,12 +18,12 @@
 .tmrw-summary > .tmrw-free-card .tmrw-free-next-wrap { grid-column: 1 / -1; box-sizing: border-box; max-width: none; width: 100%; margin: 18px 0 0; padding: 12px; background: color-mix(in srgb, var(--card) 78%, transparent); border: 1px solid var(--border); border-radius: 13px; }
 .tmrw-summary > .tmrw-free-card .tmrw-free-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start !important; margin-top: 12px !important; gap: 8px; }
 .tmrw-summary > .tmrw-free-card .tmrw-free-btn { min-height: 36px; padding: 7px 12px !important; border-radius: 10px !important; }
-.tmrw-free-status { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; color: var(--ink); padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--card) 70%, transparent); }
-.tmrw-free-eyebrow { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .12em; }
+.tmrw-free-status { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-2xs); font-weight: 700; color: var(--ink); padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--card) 70%, transparent); }
+.tmrw-free-eyebrow { color: var(--muted); font-size: var(--fs-2xs); font-weight: 750; letter-spacing: .12em; }
 .tmrw-free-forecast { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .tmrw-free-temperature { color: var(--ink); font-size: 18px; font-weight: 750; letter-spacing: -.03em; }
 .tmrw-free-temperature > span { color: var(--muted); font-weight: 400; }
-.tmrw-free-condition { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 10px; }
+.tmrw-free-condition { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--fs-2xs); }
 .tmrw-summary > .tmrw-free-card.theme-unknown { grid-template-columns: minmax(0, 1fr); background: linear-gradient(135deg, var(--card-hi), var(--card)) !important; border-color: var(--border) !important; }
 
 /* The forecast paints the whole free-day card. Keep the left side quieter so
@@ -155,8 +155,8 @@ html[data-theme="dark"] .tmrw-weather-layer.is-storm::before { background: linea
 }
 
 @media (max-width: 380px) {
-  .tmrw-summary > .tmrw-free-card .tmrw-free-kicker-pill { font-size: 9px; }
-  .tmrw-summary > .tmrw-free-card .tmrw-free-wx-pill { font-size: 10px; }
+  .tmrw-summary > .tmrw-free-card .tmrw-free-kicker-pill { font-size: var(--fs-2xs); }
+  .tmrw-summary > .tmrw-free-card .tmrw-free-wx-pill { font-size: var(--fs-2xs); }
   .tmrw-summary > .tmrw-free-card .tmrw-free-btn { flex: 1 1 auto; justify-content: center !important; }
 }
 

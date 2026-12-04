@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Check, EyeOff } from "lucide-react";
-import { Clock } from "lucide-react"; // Only imported if extraAction needs it
+import { Check, Clock, EyeOff } from "lucide-react";
 
 const SWIPE_THRESHOLD = 68;
 
@@ -62,7 +61,7 @@ export function SwipeRow({ onSwipeRight, onSwipeLeft, extraAction, className = "
   };
 
   return (
-    <div className={`notif-swipe-wrap${extraAction ? " has-snooze" : ""}${dragging || dx !== 0 ? " swiping" : ""}`}>
+    <div className={`notif-swipe-wrap${extraAction ? " has-snooze" : ""}${onSwipeLeft ? " has-dismiss" : ""}${dragging || dx !== 0 ? " swiping" : ""}`}>
       {(onSwipeRight || onSwipeLeft) && (
         <div className={`notif-swipe-bg ${dx > 0 ? 'show-read' : dx < 0 ? 'show-hide' : ''}`}>
           <span className="notif-swipe-ico read"><Check size={16} strokeWidth={3} /></span>
@@ -80,11 +79,18 @@ export function SwipeRow({ onSwipeRight, onSwipeLeft, extraAction, className = "
       >
         {typeof children === "function" ? children(capture) : children}
       </div>
-      {extraAction && (
+      {(extraAction || onSwipeLeft) && (
         <div className="notif-extra-actions">
-          <button type="button" className="notif-snooze-btn" data-tip={extraAction.title} onClick={(e) => { e.stopPropagation(); extraAction.onClick(); }}>
-            <Clock size={12} />
-          </button>
+          {onSwipeLeft && (
+            <button type="button" className="notif-snooze-btn notif-dismiss-btn" data-tip="Hide" aria-label="Hide this notification" onClick={(e) => { e.stopPropagation(); onSwipeLeft(); }}>
+              <EyeOff size={12} aria-hidden="true" />
+            </button>
+          )}
+          {extraAction && (
+            <button type="button" className="notif-snooze-btn" data-tip={extraAction.title} aria-label={extraAction.title} onClick={(e) => { e.stopPropagation(); extraAction.onClick(); }}>
+              <Clock size={12} aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
     </div>

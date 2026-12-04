@@ -7,12 +7,14 @@ import * as copy from '../../supabase/functions/_shared/notificationCopy.js';
 import * as presentation from '../../supabase/functions/_shared/pushPresentation.ts';
 import * as coverage from '../../supabase/functions/_shared/scheduleNoticeCoverage.js';
 import * as diwali from '../../supabase/functions/_shared/diwali.js';
+import * as scheduleNormalize from '../../supabase/functions/_shared/scheduleNormalize.js';
+import * as overrides from '../../supabase/functions/_shared/overrides.js';
 
 // Run the real Edge Function entrypoints with isolated storage/provider doubles.
-function database(tables, { failInsert = false } = {}) {
+function database(tables, { failInsert = false, rpcErrors = {} } = {}) {
   return {
     tables,
-    rpc: async () => ({ data: [], error: null }),
+    rpc: async name => (rpcErrors[name] ? { data: null, error: { message: rpcErrors[name] } } : { data: [], error: null }),
     from(table) {
       let op = 'select', values, single = false;
       const filters = [];
@@ -49,33 +51,54 @@ function database(tables, { failInsert = false } = {}) {
   };
 }
 
-async function invoke(name, db, body = {}, { env = {} } = {}) {
+// Evaluate a real TypeScript module (strip types, rewrite exports) inside a vm.
+function loadTsModule(path, sandbox) {
+  const source = readFileSync(new URL(`../../supabase/functions/${path}`, import.meta.url), 'utf8');
+  const names = [];
+  const code = stripTypeScriptTypes(source)
+    .replace(/export (async )?function (\w+)/g, (_m, a, name) => { names.push(name); return `${a || ''}function ${name}`; })
+    .replace(/import (.+?) from ["'](.+?)["'];/g, (_m, bindings, id) => `const ${bindings} = require(${JSON.stringify(id)});`)
+    + `\nObject.assign(exports, { ${names.join(', ')} });`;
+  const exports = {};
+  vm.runInNewContext(code, { ...sandbox, exports });
+  return exports;
+}
+
+async function invoke(name, db, body = {}, { env = {}, headers = { 'x-push-key': 'test-secret' }, allowErrors = false } = {}) {
   let handler;
   const errors = [];
   const push = { setVapidDetails() {}, sendNotification: vi.fn().mockResolvedValue(undefined) };
   const source = readFileSync(new URL(`../../supabase/functions/${name}/index.ts`, import.meta.url), 'utf8');
   const code = stripTypeScriptTypes(source).replace(/import (.+?) from ["'](.+?)["'];/g, (_match, bindings, id) => `const ${bindings} = require(${JSON.stringify(id)});`);
+  const denoEnv = { get: key => ({ PUSH_ADMIN_SECRET: 'test-secret', VAPID_PUBLIC_KEY: 'test-public', VAPID_PRIVATE_KEY: 'test-private', ...env })[key] };
+  const base = { Deno: { env: denoEnv }, TextEncoder, Request, Response, console: { log() {}, error() {} } };
+  let auth;
+  const requireMock = id => {
+    if (id.includes('supabase-js')) return { createClient: () => db };
+    if (id.includes('web-push')) return push;
+    if (id.includes('notificationCopy')) return copy;
+    if (id.includes('pushPresentation')) return presentation;
+    if (id.includes('scheduleNoticeCoverage')) return coverage;
+    if (id.includes('diwali.js')) return diwali;
+    if (id.includes('scheduleNormalize')) return scheduleNormalize;
+    if (id.includes('overrides.js')) return overrides;
+    if (id.includes('_shared/auth')) return auth ||= loadTsModule('_shared/auth.ts', { ...base, require: requireMock });
+    throw new Error(`Unexpected import ${id}`);
+  };
   vm.runInNewContext(code, {
     exports: {}, module: { exports: {} },
-    require(id) {
-      if (id.includes('supabase-js')) return { createClient: () => db };
-      if (id.includes('web-push')) return push;
-      if (id.includes('notificationCopy')) return copy;
-      if (id.includes('pushPresentation')) return presentation;
-      if (id.includes('scheduleNoticeCoverage')) return coverage;
-      if (id.includes('diwali.js')) return diwali;
-      throw new Error(`Unexpected import ${id}`);
-    },
-    Deno: { env: { get: key => ({ PUSH_ADMIN_SECRET: 'test-secret', VAPID_PUBLIC_KEY: 'test-public', VAPID_PRIVATE_KEY: 'test-private', ...env })[key] }, serve: fn => { handler = fn; } },
-    Date, Response, Request, URL, URLSearchParams, AbortSignal, crypto: webcrypto,
+    require: requireMock,
+    Deno: { env: denoEnv, serve: fn => { handler = fn; } },
+    Date, Response, Request, URL, URLSearchParams, AbortSignal, crypto: webcrypto, TextEncoder,
     fetch: async () => ({ ok: true, json: async () => db.feed }),
     console: { log() {}, error: (...args) => errors.push(args) },
   });
-  const response = await handler(new Request('https://local.invalid', { method: 'POST', headers: { 'x-push-key': 'test-secret', 'content-type': 'application/json' }, body: JSON.stringify(body) }));
-  expect(errors).toEqual([]);
-  return { response, push };
+  const response = await handler(new Request('https://local.invalid', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+  if (!allowErrors) expect(errors).toEqual([]);
+  return { response, push, errors };
 }
 
+const SERVICE = { env: { SB_SERVICE_ROLE_KEY: 'svc-key' }, headers: { authorization: 'Bearer svc-key' } };
 afterEach(() => vi.useRealTimers());
 describe('notification producers and delivery', () => {
   it('rechecks campaign kill switches before dispatching a queued festive greeting', async () => {
@@ -132,14 +155,14 @@ describe('notification producers and delivery', () => {
 
   it('makes legacy digest calls a no-op instead of sending a second morning summary', async () => {
     const db = database({ profiles: [{ user_id: 'student' }] });
-    const { response } = await invoke('send-push', db, { mode: 'digest' });
+    const { response } = await invoke('send-push', db, { mode: 'digest' }, SERVICE);
     expect(await response.json()).toMatchObject({ queued: 0 });
     expect(db.tables.notifications).toBeUndefined();
   });
 
   it('preserves targeted admin broadcasts', async () => {
     const db = database({ profiles: [{ user_id: 'student' }, { user_id: 'other' }] });
-    await invoke('send-push', db, { title: 'Placement briefing tomorrow', body: '5:00 PM · Auditorium', target_user_id: 'student' });
+    await invoke('send-push', db, { title: 'Placement briefing tomorrow', body: '5:00 PM · Auditorium', target_user_id: 'student' }, SERVICE);
     expect(db.tables.notifications.map(row => row.user_id)).toEqual(['student']);
   });
 
@@ -187,5 +210,64 @@ describe('notification producers and delivery', () => {
     const { push } = await invoke('dispatch', db);
     expect(push.sendNotification).not.toHaveBeenCalled();
     expect(db.tables.notifications[0].push_delivery_state).toBe('quiet_hours');
+  });
+
+  describe('class-reminders auth and schedule rules', () => {
+    const at = iso => { vi.useFakeTimers(); vi.setSystemTime(new Date(iso)); };
+    const baseTables = (classes, extra = {}) => ({
+      schedule_cache: [{ id: 'latest', payload: { CLASSES: classes } }], system_config: [{ id: 'global', flags: {} }],
+      profiles: [{ user_id: 'student', courses: { SCA: 'A' } }], push_subscriptions: [{ user_id: 'student' }],
+      push_prefs: [{ user_id: 'student', lead_minutes: 30 }], ...extra,
+    });
+
+    it('send-push rejects the legacy secret (service role or admin capability only)', async () => {
+      const { response } = await invoke('send-push', database({ profiles: [] }), { title: 'x' });
+      expect(response.status).toBe(401);
+    });
+
+    it('rejects requests with no credentials', async () => {
+      const db = database(baseTables([]));
+      const { response } = await invoke('class-reminders', db, {}, { headers: {} });
+      expect(response.status).toBe(401);
+    });
+
+    it('accepts the service-role bearer and rejects wrong, partial or substring keys', async () => {
+      const key = 'service-role-key-abcdef123456';
+      const env = { SB_SERVICE_ROLE_KEY: key, PUSH_ADMIN_SECRET: '' };
+      const ok = await invoke('class-reminders', database(baseTables([])), {}, { env, headers: { authorization: `Bearer ${key}` } });
+      expect(ok.response.status).toBe(200);
+      for (const bad of [key.slice(0, 10), key.slice(5), `${key}x`, 'other']) {
+        const res = await invoke('class-reminders', database(baseTables([])), {}, { env, headers: { authorization: `Bearer ${bad}` } });
+        expect(res.response.status).toBe(401);
+      }
+    });
+
+    it('still produces reminders when the coverage RPC fails (only cancellation alerts are skipped)', async () => {
+      at('2026-11-09T08:10:00Z'); // 13:40 IST
+      const cls = { date: '2026-11-09', code: 'SCA', start: '14:10', end: '15:00', section: 'A', room: 'C-104', type: 'class' };
+      const db = database(baseTables([cls]), { rpcErrors: { admin_list_schedule_notice_coverage: 'boom' } });
+      const { errors } = await invoke('class-reminders', db, {}, { allowErrors: true });
+      expect(db.tables.notifications.some(row => row.type === 'class_reminder')).toBe(true);
+      expect(errors.some(args => String(args[0]).includes('skipping cancellation alerts'))).toBe(true);
+    });
+
+    it('does not send end-term exam rows as class reminders', async () => {
+      at('2026-12-12T03:30:00Z'); // 09:00 IST
+      const exam = { date: '2026-12-12', code: 'SCA', start: '09:30', end: '13:30', section: 'A', type: 'class' };
+      const db = database(baseTables([exam]));
+      await invoke('class-reminders', db);
+      expect((db.tables.notifications || []).filter(row => row.type === 'class_reminder')).toEqual([]);
+    });
+
+    it('sends reminders for admin-added classes that have no feed row', async () => {
+      at('2026-11-09T08:10:00Z'); // 13:40 IST
+      const flags = { classOverrides: { '2026-11-09': { 'SCA_A@14:10': { name: 'Extra SCA', code: 'SCA', section: 'A', start: '14:10', end: '15:00', room: 'R-1', type: 'class' } } } };
+      const db = database(baseTables([], { system_config: [{ id: 'global', flags }] }));
+      db.tables.schedule_cache[0].payload.CLASSES = [{ date: '2026-11-09', code: 'XXX', start: '08:00', end: '09:00', section: 'B', type: 'class' }];
+      await invoke('class-reminders', db, {}, { allowErrors: true });
+      const reminder = (db.tables.notifications || []).find(row => row.type === 'class_reminder');
+      expect(reminder).toBeTruthy();
+      expect(reminder.title).toContain('2:10 PM');
+    });
   });
 });

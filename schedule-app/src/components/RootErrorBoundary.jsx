@@ -1,4 +1,6 @@
 import { Component } from "react";
+import { isChunkLoadError, isOffline } from "../lib/chunkErrors.js";
+
 
 export class RootErrorBoundary extends Component {
   constructor(props) {
@@ -12,29 +14,23 @@ export class RootErrorBoundary extends Component {
   }
 
   static getDerivedStateFromError(error) {
-    const msg = error?.message || String(error || "");
-    const isChunk =
-      msg.includes("Failed to fetch dynamically imported module") ||
-      msg.includes("Importing a module script failed") ||
-      msg.includes("error loading dynamically imported module") ||
-      msg.includes("Loading chunk") ||
-      error?.name === "ChunkLoadError";
-
-    return { hasError: true, error, isChunkError: isChunk };
+    return { hasError: true, error, isChunkError: isChunkLoadError(error), offline: isOffline() };
   }
 
   componentDidCatch(error, errorInfo) {
     console.error("[RootErrorBoundary] Caught unhandled error:", error, errorInfo);
 
-    const msg = error?.message || String(error || "");
-    const isChunk =
-      msg.includes("Failed to fetch dynamically imported module") ||
-      msg.includes("Importing a module script failed") ||
-      msg.includes("error loading dynamically imported module") ||
-      msg.includes("Loading chunk") ||
-      error?.name === "ChunkLoadError";
+    // Offline, a missing chunk is a connectivity problem, not a stale build.
+    // Purging caches + unregistering the service worker then would delete the
+    // precached app shell and brick TermFlow until the phone reconnects. Wait
+    // for the connection instead and just reload (no purge) when it returns.
+    if (isChunkLoadError(error) && isOffline()) {
+      this.onOnline = () => window.location.reload();
+      window.addEventListener("online", this.onOnline, { once: true });
+      return;
+    }
 
-    if (isChunk) {
+    if (isChunkLoadError(error)) {
       const KEY = "pgp2.chunk-reload-ts";
       const last = parseInt(sessionStorage.getItem(KEY) || "0", 10);
       const now = Date.now();
@@ -47,7 +43,16 @@ export class RootErrorBoundary extends Component {
     }
   }
 
+  componentWillUnmount() {
+    if (this.onOnline) window.removeEventListener("online", this.onOnline);
+  }
+
   handleHardPurgeAndReload = async () => {
+    if (isOffline()) {
+      // Never purge offline — see componentDidCatch.
+      this.setState({ offline: true });
+      return;
+    }
     try {
       if (typeof window !== "undefined" && window.caches) {
         const names = await caches.keys();
@@ -102,9 +107,12 @@ export class RootErrorBoundary extends Component {
       );
     }
 
-    const { error, isChunkError } = this.state;
-    const title = isChunkError ? "App Update Needed" : "Something Went Wrong";
-    const sub = isChunkError
+    const { error, isChunkError, offline } = this.state;
+    const offlineChunk = isChunkError && offline;
+    const title = offlineChunk ? "You're Offline" : isChunkError ? "App Update Needed" : "Something Went Wrong";
+    const sub = offlineChunk
+      ? "This part of TermFlow needs a connection to load. It will reload by itself once you're back online."
+      : isChunkError
       ? "A newer version of TermFlow is available. Your browser needs to refresh its cached files."
       : "TermFlow encountered an unexpected error while loading.";
 
@@ -126,7 +134,7 @@ export class RootErrorBoundary extends Component {
           <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", marginTop: 8 }}>
             <button
               type="button"
-              onClick={this.handleHardPurgeAndReload}
+              onClick={offlineChunk ? () => window.location.reload() : this.handleHardPurgeAndReload}
               style={{
                 width: "100%",
                 padding: "12px 18px",
@@ -141,10 +149,10 @@ export class RootErrorBoundary extends Component {
                 boxShadow: "0 2px 10px rgba(139, 61, 245, 0.35)",
               }}
             >
-              Update &amp; Reload App
+              {offlineChunk ? "Retry" : <>Update &amp; Reload App</>}
             </button>
 
-            <button
+            {!offlineChunk && <button
               type="button"
               onClick={this.handleFullResetAndReload}
               style={{
@@ -161,7 +169,7 @@ export class RootErrorBoundary extends Component {
               }}
             >
               Clear Cache &amp; Reset
-            </button>
+            </button>}
           </div>
 
           {error && (

@@ -1,11 +1,6 @@
-// Meals are timetable context, never teaching sessions or scheduled activities.
-export function isScheduleBreak(item) {
-  return item?.type === "break" || /^lunch(?:\s+break)?$/i.test(String(item?.name || item?.code || "").replace(/\s+/g, " ").trim());
-}
-
-export function normalizeScheduleBreak(item) {
-  return isScheduleBreak(item) ? { ...item, type: "break", code: "", session: "", faculty: "", room: "" } : item;
-}
+// Break detection is shared with the class-reminders edge function.
+import { isScheduleBreak } from "../../supabase/functions/_shared/scheduleNormalize.js";
+export { isScheduleBreak, normalizeScheduleBreak } from "../../supabase/functions/_shared/scheduleNormalize.js";
 
 export function timelineActivitySummary(list, nowMinutes) {
   const activities = list.filter(item => !isScheduleBreak(item) && item.type !== "cancelled");

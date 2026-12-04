@@ -206,13 +206,40 @@ export function parseCSVText(csvText) {
   throw new Error('No catalog header found. Include Course Name and Credits columns.');
 }
 
+// Flatten an ExcelJS cell value to the plain string/number the importer expects
+// (formulas -> cached result, rich text/hyperlinks -> text, dates -> serial-free ISO string).
+function plainCellValue(value) {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value !== 'object') return value;
+  if (Array.isArray(value.richText)) return value.richText.map(part => part.text).join('');
+  if ('result' in value || 'formula' in value || 'sharedFormula' in value) return plainCellValue(value.result);
+  if ('text' in value) return plainCellValue(value.text);
+  if ('error' in value) return '';
+  return String(value);
+}
+
+function worksheetRecords(sheet) {
+  const records = [];
+  let width = 0;
+  sheet.eachRow({ includeEmpty: false }, row => {
+    const cells = [];
+    row.eachCell({ includeEmpty: true }, (cell, col) => { cells[col - 1] = plainCellValue(cell.value); });
+    width = Math.max(width, cells.length);
+    records.push(cells);
+  });
+  return records
+    .map(cells => Array.from({ length: width }, (_, i) => cells[i] ?? ''))
+    .filter(cells => cells.some(value => value !== ''));
+}
+
 export async function parseExcelBuffer(buffer) {
-  const XLSX = await import('xlsx');
-  const workbook = XLSX.read(buffer, { type: 'array' });
+  const { default: ExcelJS } = await import('exceljs');
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
   const courses = [];
-  for (const sheetName of workbook.SheetNames) {
-    const sheet = workbook.Sheets[sheetName];
-    const records = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', blankrows: false });
+  for (const { name: sheetName } of workbook.worksheets) {
+    const records = worksheetRecords(workbook.getWorksheet(sheetName));
     const headerIndex = findCourseHeader(records);
     if (headerIndex < 0) continue;
     const termLabel = sheetName.trim().match(/^(?:term\s*)?([1-6]|I{1,3}|IV|V|VI)$/i)?.[1];

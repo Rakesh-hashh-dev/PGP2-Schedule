@@ -701,7 +701,7 @@ body.premium-mode .bidflow-overlay { backdrop-filter: blur(5px); }
 }
 
 .bf-status-pill {
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 99px;
@@ -783,7 +783,7 @@ body.premium-mode .bidflow-overlay { backdrop-filter: blur(5px); }
 
 .bf-chip-label {
   color: var(--bf-muted);
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
 }
 
 .bf-summary-head .bf-review {

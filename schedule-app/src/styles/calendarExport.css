@@ -232,7 +232,7 @@ html[data-theme="dark"] .cal-platform-tab.on {
 }
 
 .cal-tab-sub {
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   color: var(--muted, #5A5E6E);
   white-space: nowrap;
   overflow: hidden;
@@ -407,7 +407,7 @@ html[data-theme="dark"] .cal-seg-btn.on {
 }
 
 .cal-chip-sec-tag {
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted, #5A5E6E);
   background: rgba(0, 0, 0, 0.05);
@@ -457,7 +457,7 @@ html[data-theme="dark"] .cal-chip-sec-tag {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   color: var(--muted, #5A5E6E);
   margin-top: 2px;
   line-height: 1.2;
@@ -759,7 +759,7 @@ html[data-theme="dark"] .cal-switch {
   border-radius: 50%;
   background: var(--violet, #6D5BD0);
   color: #ffffff;
-  font-size: 0.68rem;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -828,8 +828,11 @@ html[data-theme="dark"] .cal-switch {
 
 .cal-footer-secondary {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
+
+.cal-btn-sec:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .cal-btn-sec {
   flex: 1;

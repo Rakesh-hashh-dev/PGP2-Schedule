@@ -329,7 +329,8 @@ function minToTime(m) {
  */
 function busyIntervals(classes, date) {
   return classes
-    .filter(c => c.date === date && (c.type === "class" || c.type === "exam"))
+    // Admin-added or malformed rows can lack times; skip them rather than throw.
+    .filter(c => c.date === date && (c.type === "class" || c.type === "exam") && c.start && c.end)
     .map(c => ({ start: toMin(c.start), end: toMin(c.end) }))
     .sort((a, b) => a.start - b.start);
 }

@@ -121,7 +121,7 @@
 }
 
 .fs-stat-label {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
@@ -137,7 +137,7 @@
   .fs-title { font-size: 18px; }
   .fs-subtitle { font-size: 11.5px; }
   .fs-stat-value { font-size: 16px; }
-  .fs-stat-label { font-size: 9px; }
+  .fs-stat-label { font-size: var(--fs-2xs); }
   .fs-stat-item { padding-right: 12px; }
   .fs-stat-item:not(:last-child) { margin-right: 12px; }
 }
@@ -271,10 +271,10 @@
     /* Narrower fade on mobile so items aren't clipped */
     -webkit-mask-image:
       linear-gradient(to right, transparent 0px, black 10px, black calc(100% - 10px), transparent 100%),
-      linear-gradient(to bottom, black 70%, transparent 100%);
+      linear-gradient(to bottom, black calc(100% - 12px), transparent 100%);
     mask-image:
       linear-gradient(to right, transparent 0px, black 10px, black calc(100% - 10px), transparent 100%),
-      linear-gradient(to bottom, black 70%, transparent 100%);
+      linear-gradient(to bottom, black calc(100% - 12px), transparent 100%);
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }
@@ -287,18 +287,22 @@
     border-radius: 12px;
   }
   .cal-toggle-btn { flex: 1; justify-content: center; padding: 0 10px; font-size: 11.5px; }
-  /* Controls-right wraps to row 2 */
+  /* Controls-right wraps to row 2 — up to four buttons, so a 2×2 grid
+     rather than one squeezed row that overflowed narrow phones. */
   .cal-controls-right {
     order: 1;
     margin-left: 0;
     width: 100%;
+    flex-wrap: wrap;
   }
   .cal-ctrl-btn {
-    flex: 1;
+    flex: 1 1 calc(50% - 4px); /* 8px gap in .cal-controls-right */
+    min-width: 0;
     justify-content: center;
     height: 34px;
     padding: 0 10px;
     font-size: 12px;
+    white-space: nowrap;
   }
 }
 
@@ -482,7 +486,13 @@
   border: 1px solid var(--border);
   padding: 4px 14px;
   border-radius: 20px;
-  white-space: nowrap;
+  /* Long on phones ("… free days · Enjoy your break → Next: …"): wrap
+     instead of pushing the whole page sideways. */
+  flex-wrap: wrap;
+  justify-content: center;
+  text-align: center;
+  max-width: 100%;
+  min-width: 0;
   cursor: pointer;
   transition: background .15s, color .15s;
   list-style: none;
@@ -518,7 +528,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   background: var(--surface);
   color: var(--muted);
@@ -532,7 +542,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted);
 }
@@ -584,7 +594,7 @@
 .fs-day-today-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .07em;
@@ -665,7 +675,7 @@
 .fs-upcoming-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   color: var(--violet);
   background: color-mix(in srgb, var(--violet) 12%, transparent);
@@ -728,7 +738,7 @@
 }
 
 .fs-sec-badge {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   padding: 2px 6px;
   background: var(--surface);
@@ -920,7 +930,7 @@
   .fs-card-meta { gap: 8px; }
   .fs-meta-left { gap: 6px 10px; }
   .fs-meta-item { font-size: 11px; }
-  .fs-course-btn { height: 24px; padding: 0 8px; font-size: 10.5px; }
+  .fs-course-btn { height: 24px; padding: 0 8px; font-size: var(--fs-2xs); }
   .fs-day-label { font-size: 12px; }
   .fs-day-count { font-size: 11px; }
   .fs-day-header { top: 56px; }
@@ -985,7 +995,7 @@
 .fs-exam-icon { color: #d97706; flex-shrink: 0; }
 
 .fs-exam-cat-badge {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: .06em;
@@ -1191,7 +1201,7 @@
 }
 
 .cal-h-dow {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted);
   text-transform: uppercase;
@@ -1271,7 +1281,7 @@
 }
 
 .cal-h-break-label {
-  font-size: 9px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -1323,7 +1333,7 @@
 }
 
 .cal-ev-code {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -1346,10 +1356,14 @@
 }
 
 .cal-ev-time {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: color-mix(in srgb, var(--subj-deep, #1E3A8A) 62%, transparent);
 }
 
@@ -1393,7 +1407,7 @@
 .cal-month-dow {
   text-align: center;
   padding: 13px 4px;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: rgba(255,255,255,.5);
   text-transform: uppercase;
@@ -1500,7 +1514,7 @@
 }
 
 .cal-month-dot-more {
-  font-size: 9.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   color: var(--muted);
   letter-spacing: .01em;
@@ -1571,8 +1585,8 @@
   .cal-month-dnum { width: 22px; height: 22px; font-size: 11px; align-self: center; }
   .cal-month-dot { width: 6px; height: 6px; }
   .cal-month-dots { justify-content: center; gap: 3px; }
-  .cal-month-dot-more { font-size: 8.5px; }
-  .cal-month-dow { font-size: 9.5px; padding: 9px 2px; }
+  .cal-month-dot-more { font-size: var(--fs-2xs); }
+  .cal-month-dow { font-size: var(--fs-2xs); padding: 9px 2px; }
   .cal-month-grid { border-radius: 0 0 16px 16px; }
 }
 
@@ -1599,7 +1613,7 @@
 .ev-tip-below { transform: translateY(8px); }
 
 .ev-tip-code {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .1em;
@@ -1683,7 +1697,7 @@
   padding: 0 5px;
   border-radius: 99px;
   background: rgba(0,0,0,.07);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 800;
   line-height: 1;
   color: inherit;
@@ -1736,7 +1750,7 @@ html[data-theme="dark"] .fs-horizon-banner strong {
   background: color-mix(in srgb, var(--violet, #7c3aed) 12%, var(--surface, #ffffff));
   border: 1px solid color-mix(in srgb, var(--violet, #7c3aed) 28%, transparent);
   color: var(--violet, #7c3aed);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 750;
   letter-spacing: 0.03em;
   text-transform: uppercase;

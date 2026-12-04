@@ -2,13 +2,12 @@ import { Children } from 'react';
 import { useAppControls } from '../../lib/appControls.js';
 import { navVisible, navLabel } from '../../lib/navigationControls.js';
 import {
-  Bell, BookOpen, CalendarDays, CheckSquare2, ChevronRight,
-  CircleHelp, Download, LogOut, MessageSquare, Package,
-  PawPrint, Settings2, Shield, SlidersHorizontal, Sparkles, Users, UtensilsCrossed,
-  Wallet, LayoutDashboard,
+  BookOpen, ChevronRight, CircleHelp, Download, LogOut, MessageSquare,
+  Settings2, Shield, SlidersHorizontal,
 } from "lucide-react";
+import { mobileV2Groups, badgeLabel } from '../../lib/navItems.js';
 
-function MoreRow({ navId, Icon, label, detail, badge, danger = false, onClick }) {
+function MoreRow({ navId, Icon, label, detail, badge, tag, danger = false, onClick }) {
   const { payload } = useAppControls();
   if (navId && !navVisible(navId, payload.navigation)) return null;
   label = navLabel(navId, label, payload.navigation);
@@ -19,6 +18,7 @@ function MoreRow({ navId, Icon, label, detail, badge, danger = false, onClick })
         <strong>{label}</strong>
         {detail && <small>{detail}</small>}
       </span>
+      {tag && <span className="beta-badge">{tag}</span>}
       {badge > 0 && <span className="mobile-v2-more-badge">{badge > 99 ? "99+" : badge}<span className="sr-only"> unread</span></span>}
       {!danger && <ChevronRight size={15} className="mobile-v2-more-chevron" aria-hidden="true" />}
     </button>
@@ -37,11 +37,12 @@ function MoreSection({ title, children }) {
 
 export default function MobileV2MorePage({
   user,
-  unreadCount,
+  navCounts = {},
   enableFriends,
   enableCompanion,
   wrappedActive,
   showAdmin,
+  showBadge,
   onNavigate,
   onOpenMess,
   onOpenCalendar,
@@ -52,6 +53,8 @@ export default function MobileV2MorePage({
   onOpenGuide,
   onSignOut,
 }) {
+  const { payload } = useAppControls();
+  const groups = mobileV2Groups({ enableFriends, companionEnabled: enableCompanion, wrappedActive }, payload.navigation);
   const initials = `${user?.firstName?.[0] ?? ""}${user?.lastName?.[0] ?? ""}` || "S";
 
   return (
@@ -67,28 +70,26 @@ export default function MobileV2MorePage({
         </div>
       </section>
 
-      <MoreSection title="Campus">
-        <MoreRow navId="notifications" Icon={Bell} label="Announcements" detail="Updates and alerts" badge={unreadCount} onClick={() => onNavigate("notifications")}  />
-        {enableFriends && <MoreRow navId="friends" Icon={Users} label="Social" detail="Friends, groups and free slots" onClick={() => onNavigate("friends")}  />}
-        <MoreRow navId="planner" Icon={LayoutDashboard} label="Planner" detail="Schedule, workload and leave plans" onClick={() => onNavigate("planner")}  />
-        <MoreRow navId="board" Icon={Package} label="Campus Board" detail="Community posts" onClick={() => onNavigate("board")}  />
-        <MoreRow navId="messMenu" Icon={UtensilsCrossed} label="Mess menu" detail="Today's meals" onClick={onOpenMess} />
-      </MoreSection>
+      {groups.map(group => (
+        <MoreSection key={group.id} title={group.label}>
+          {group.items.map(item => (
+            <MoreRow
+              key={item.id}
+              navId={item.id}
+              Icon={item.icon}
+              label={item.label}
+              detail={item.detail}
+              badge={item.count ? navCounts[item.count] || 0 : 0}
+              tag={badgeLabel(item, showBadge)}
+              onClick={() => item.action === "openMessMenu" ? onOpenMess() : onNavigate(item.view)}
+            />
+          ))}
+        </MoreSection>
+      ))}
 
-      <MoreSection title="Tools">
-        <MoreRow navId="assignments" Icon={CheckSquare2} label="Assignments" detail="Tasks and deadlines" onClick={() => onNavigate("assignments")}  />
-        <MoreRow navId="courseHub" Icon={BookOpen} label="Courses" detail="Classes, work and materials by subject" onClick={() => onNavigate("courseHub")}  />
-        <MoreRow navId="fullSchedule" Icon={CalendarDays} label="Full timetable" detail="Browse the complete term" onClick={() => onNavigate("fullSchedule")}  />
-        <MoreRow navId="split" Icon={Wallet} label="Split expenses" detail="Settle group spending" onClick={() => onNavigate("split")}  />
+      <MoreSection title="Export">
         <MoreRow Icon={Download} label="Add to calendar" detail="Export classes and exams" onClick={onOpenCalendar} />
       </MoreSection>
-
-      {(enableCompanion || wrappedActive) && (
-        <MoreSection title="Personal">
-          {enableCompanion && <MoreRow navId="pet" Icon={PawPrint} label="Companion" detail="Care, progress and rewards" onClick={() => onNavigate("pet")}  />}
-          {wrappedActive && <MoreRow navId="wrapped" Icon={Sparkles} label="Term Wrapped" detail="Your term in review" onClick={() => onNavigate("wrapped")}  />}
-        </MoreSection>
-      )}
 
       <MoreSection title="Settings">
         <MoreRow Icon={SlidersHorizontal} label="Filter subjects" detail="Choose what appears" onClick={onFilter} />

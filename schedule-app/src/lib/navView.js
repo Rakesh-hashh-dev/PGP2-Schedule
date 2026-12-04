@@ -28,10 +28,12 @@ export function useNavView() {
 }
 
 // Views a `?view=` URL may open. The address bar mirrors the current view, so
-// a refresh, a shared link or a new tab lands on the same page.
+// a refresh, a shared link or a new tab lands on the same page. "admin" is
+// safe to accept: App sends non-admins back to Today once their role is known,
+// and the database enforces every admin action regardless.
 export const URL_VIEWS = new Set([
-  "today", "tomorrow", "week", "attendance", "exams", "assignments", "pet",
-  "notifications", "friends", "leave", "glance", "board", "split", "planner", "courseHub", "fullSchedule", "bidflow",
+  "today", "admin", "tomorrow", "week", "attendance", "exams", "assignments", "pet",
+  "placements", "notifications", "friends", "leave", "glance", "board", "split", "planner", "courseHub", "fullSchedule", "bidflow",
 ]);
 
 // Params that belong to one view's page (Course Hub's open course), dropped

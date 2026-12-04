@@ -1,0 +1,20 @@
+.trw-steps { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.trw-step { border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.trw-step.is-done { border-color: var(--green, #2f9e44); }
+.trw-step-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.trw-num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border); font-size: 0.75rem; }
+.trw-step.is-done .trw-num { background: var(--green, #2f9e44); border-color: var(--green, #2f9e44); color: #fff; }
+.trw-title { flex: 1; font-weight: 600; }
+.trw-count { color: var(--muted); font-size: 0.78rem; }
+.trw-body { padding: 0 12px 12px; display: grid; gap: 10px; }
+.trw-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.85rem; color: var(--text); }
+.trw-checks label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.trw-code { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.trw-code-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg); color: var(--muted); font-size: 0.75rem; }
+.trw-code pre { margin: 0; padding: 10px; overflow-x: auto; font-size: 0.75rem; color: var(--text); background: var(--card); white-space: pre; }
+.trw-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.trw-finding { display: flex; gap: 8px; align-items: flex-start; font-size: 0.83rem; color: var(--text); margin: 0; }
+.trw-finding svg { flex-shrink: 0; margin-top: 2px; }
+.trw-finding.is-error svg { color: var(--danger, #c0392b); }
+.trw-finding.is-warn svg { color: var(--amber, #b7791f); }
+.trw-finding.is-ok svg { color: var(--green, #2f9e44); }

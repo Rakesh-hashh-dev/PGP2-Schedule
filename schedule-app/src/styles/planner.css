@@ -20,7 +20,7 @@
 .planner-card { min-width: 0; padding: 23px; border: 1px solid var(--border); border-radius: 21px; background: var(--card); box-shadow: 0 16px 40px rgba(25, 20, 60, .055); }
 .planner-card h2 { margin: 7px 0 4px; font: 730 1.16rem/1.22 var(--display); letter-spacing: -.025em; }
 .planner-card > p { margin: 0; color: var(--muted); line-height: 1.55; }
-.planner-card-label { color: var(--violet); font-size: .66rem; font-weight: 850; letter-spacing: .14em; }
+.planner-card-label { color: var(--violet); font-size: var(--fs-2xs); font-weight: 850; letter-spacing: .14em; }
 .planner-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .planner-card-head h2 { margin-bottom: 0; }
 .planner-text-btn { flex: none; padding: 7px 0; border: 0; background: transparent; color: var(--violet); font: 750 .76rem/1 var(--body); cursor: pointer; }
@@ -41,7 +41,7 @@
 .planner-score { display: grid; min-width: 46px; height: 38px; place-items: center; border-radius: 10px; background: var(--surface); font-size: .78rem; font-weight: 850; }
 .planner-score.is-risk { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .planner-score.is-watch { background: var(--amber-dim); color: var(--amber-text); }
-.planner-change-kind { min-width: 58px; padding: 5px 7px; border-radius: 7px; background: var(--violet-dim); color: var(--violet); font-size: .62rem; font-style: normal; font-weight: 850; text-align: center; text-transform: uppercase; }
+.planner-change-kind { min-width: 58px; padding: 5px 7px; border-radius: 7px; background: var(--violet-dim); color: var(--violet); font-size: var(--fs-2xs); font-style: normal; font-weight: 850; text-align: center; text-transform: uppercase; }
 .planner-change-kind.is-removed { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .planner-change-kind.is-moved { background: var(--amber-dim); color: var(--amber-text); }
 .planner-empty { display: flex; min-height: 116px; flex-direction: column; align-items: center; justify-content: center; padding: 22px; color: var(--muted); text-align: center; }
@@ -119,14 +119,14 @@
 .planner-course-copy p { margin-top: 5px; font-size: .74rem; }
 .planner-forecast-values { display: flex; align-items: center; gap: 13px; }
 .planner-forecast-values > div { text-align: center; }
-.planner-forecast-values span { display: block; color: var(--muted); font-size: .62rem; font-weight: 750; text-transform: uppercase; }
+.planner-forecast-values span { display: block; color: var(--muted); font-size: var(--fs-2xs); font-weight: 750; text-transform: uppercase; }
 .planner-forecast-values strong { display: block; margin-top: 4px; font-size: 1.25rem; }
 .planner-stepper { display: grid; grid-template-columns: 34px 72px 34px; align-items: center; overflow: hidden; border: 1px solid var(--border); border-radius: 11px; }
 .planner-stepper button { height: 42px; border: 0; background: var(--surface); color: var(--text); font-size: 1.15rem; cursor: pointer; }
 .planner-stepper button:disabled { cursor: not-allowed; opacity: .35; }
 .planner-stepper > span { text-align: center; }
 .planner-stepper strong { display: block; font-size: .9rem; }
-.planner-stepper small { display: block; color: var(--muted); font-size: .55rem; }
+.planner-stepper small { display: block; color: var(--muted); font-size: var(--fs-2xs); }
 .planner-forecast-note { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: .76rem; }
 .planner-task-estimate { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border-radius: 12px; background: var(--card-hi); }
 .planner-task-estimate select { max-width: 128px; padding: 8px 9px; border: 1px solid var(--border-input); border-radius: 9px; background: var(--card); color: var(--text); font: 650 .72rem var(--body); }
@@ -140,9 +140,9 @@
 .planner-change-icon.is-moved { background: var(--amber-dim); color: var(--amber-text); }
 .planner-change-copy { min-width: 0; }
 .planner-change-copy > span { display: flex; align-items: center; gap: 8px; }
-.planner-change-copy i { padding: 3px 6px; border-radius: 999px; background: var(--violet); color: white; font-size: .55rem; font-style: normal; font-weight: 850; text-transform: uppercase; }
+.planner-change-copy i { padding: 3px 6px; border-radius: 999px; background: var(--violet); color: white; font-size: var(--fs-2xs); font-style: normal; font-weight: 850; text-transform: uppercase; }
 .planner-change-copy small { display: block; margin-top: 5px; overflow: hidden; color: var(--muted); font-size: .77rem; text-overflow: ellipsis; white-space: nowrap; }
-.planner-change-copy em { display: block; margin-top: 6px; color: var(--muted); font-size: .65rem; font-style: normal; }
+.planner-change-copy em { display: block; margin-top: 6px; color: var(--muted); font-size: var(--fs-2xs); font-style: normal; }
 .planner-sync-hero { display: flex; align-items: center; gap: 15px; padding: 22px; border: 1px solid color-mix(in srgb, var(--live) 28%, var(--border)); border-radius: 20px; background: var(--live-dim); color: var(--live-text); }
 .planner-sync-hero.is-offline { border-color: var(--border); background: var(--surface); color: var(--muted); }
 .planner-sync-hero > div { min-width: 0; flex: 1; }
@@ -158,7 +158,7 @@
 .planner-sync-list strong, .planner-sync-list small { display: block; }
 .planner-sync-list strong { font-size: .83rem; }
 .planner-sync-list small { margin-top: 3px; color: var(--muted); font-size: .7rem; }
-.planner-sync-list em { color: var(--muted); font-size: .68rem; font-style: normal; }
+.planner-sync-list em { color: var(--muted); font-size: var(--fs-2xs); font-style: normal; }
 .planner-metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
 .planner-metric { padding: 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); }
 .planner-metric > span { color: var(--muted); font-size: .7rem; font-weight: 750; }
@@ -201,9 +201,9 @@
 .planner-week-card > p { margin: 5px 0 18px; }
 .planner-week-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; animation: planner-chart-settle 200ms ease-out both; }
 .planner-week-day { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 6px; font-size: .7rem; }
-.planner-week-day > strong { color: var(--muted); font-size: .68rem; }
+.planner-week-day > strong { color: var(--muted); font-size: var(--fs-2xs); }
 .planner-week-day > span { font-weight: 750; font-variant-numeric: tabular-nums; }
-.planner-week-day > small { min-height: 20px; padding: 3px 6px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: .63rem; white-space: nowrap; }
+.planner-week-day > small { min-height: 20px; padding: 3px 6px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: var(--fs-2xs); white-space: nowrap; }
 .planner-week-track { display: flex; align-items: end; width: min(100%, 56px); height: 112px; padding: 0 9px; border-bottom: 1px solid var(--border); background: linear-gradient(to top, color-mix(in srgb, var(--violet) 4%, transparent), transparent); }
 .planner-week-track span { display: block; width: 100%; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--violet) 75%, var(--card)); transition: height 220ms ease; }
 @keyframes planner-chart-settle { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
@@ -221,11 +221,11 @@
   .planner-capacity-summary { gap: 5px; }
   .planner-capacity-summary > div { padding: 10px 8px; }
   .planner-capacity-summary strong { font-size: 1.1rem; }
-  .planner-capacity-summary span { font-size: .65rem; }
-  .planner-scenario-row { grid-template-columns: 91px minmax(0, 1fr) 36px; gap: 6px; font-size: .68rem; }
+  .planner-capacity-summary span { font-size: var(--fs-2xs); }
+  .planner-scenario-row { grid-template-columns: 91px minmax(0, 1fr) 36px; gap: 6px; font-size: var(--fs-2xs); }
   .planner-week-chart { gap: 4px; }
   .planner-week-track { height: 86px; padding: 0 5px; }
-  .planner-week-day > small { padding: 3px; font-size: .58rem; }
+  .planner-week-day > small { padding: 3px; font-size: var(--fs-2xs); }
   .planner-page { padding-bottom: 86px; }
   .planner-head { padding: 8px 2px 20px; }
   .planner-head h1 { font-size: 2.2rem; }
@@ -306,7 +306,7 @@
   border-radius: 999px;
   background: var(--violet);
   color: #fff;
-  font-size: .65rem;
+  font-size: var(--fs-2xs);
   font-weight: 800;
 }
 .tv-count { font-size: .84rem; font-weight: 650; color: var(--muted); }
@@ -430,7 +430,7 @@
   max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tv-you {
-  font-size: .65rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
+  font-size: var(--fs-2xs); font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
   padding: 1px 5px; border-radius: 4px; background: var(--violet); color: #fff; flex: none;
 }
 .tv-seats {

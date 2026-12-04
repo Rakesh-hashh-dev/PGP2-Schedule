@@ -46,7 +46,7 @@
   }
 
   .mobile-ui-v2 .timeline-today .timeline-eyebrow {
-    font-size: 8px;
+    font-size: var(--fs-2xs);
     margin-bottom: 2px;
   }
 
@@ -119,7 +119,7 @@
   }
 
   .mobile-ui-v2 .timeline-today .timeline-status-copy strong {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     letter-spacing: .03em;
     white-space: nowrap;
   }
@@ -137,7 +137,7 @@
 
   .mobile-ui-v2 .timeline-progress-mob-label {
     display: inline !important;
-    font-size: 8.5px !important;
+    font-size: var(--fs-2xs) !important;
     font-weight: 700 !important;
     text-transform: uppercase !important;
     letter-spacing: .04em !important;
@@ -176,14 +176,14 @@
   }
 
   .mobile-ui-v2 .timeline-today .row-time .rt-start {
-    font-size: 10px !important;
+    font-size: var(--fs-2xs) !important;
     font-weight: 800 !important;
     line-height: 1.15 !important;
     letter-spacing: -.03em !important;
   }
 
   .mobile-ui-v2 .timeline-today .row-time .rt-end {
-    font-size: 8.5px !important;
+    font-size: var(--fs-2xs) !important;
     font-weight: 600 !important;
     line-height: 1.15 !important;
     margin-top: 2px !important;
@@ -252,7 +252,7 @@
 
   .mobile-ui-v2 .timeline-today .nowtime {
     grid-column: 1 !important;
-    font-size: 8.5px !important;
+    font-size: var(--fs-2xs) !important;
     height: 18px !important;
     padding: 0 5px !important;
     letter-spacing: -.02em !important;
@@ -357,7 +357,7 @@
   .mobile-ui-v2 .timeline-today .row-faculty {
     flex-basis: 100% !important;
     margin-top: 1px !important;
-    font-size: 10.5px !important;
+    font-size: var(--fs-2xs) !important;
     color: var(--muted) !important;
     line-height: 1.25 !important;
   }
@@ -368,7 +368,7 @@
 
   .mobile-ui-v2 .timeline-today .ses,
   .mobile-ui-v2 .timeline-today .tb {
-    font-size: 9px !important;
+    font-size: var(--fs-2xs) !important;
   }
 
   .mobile-ui-v2 .timeline-today .row.soft .row-body {
@@ -427,7 +427,7 @@
 .mobile-ui-version-options small {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   line-height: 1.25;
 }
 
@@ -471,7 +471,7 @@
   flex-direction: column;
   gap: 3px;
   padding: 7px 4px;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 
 /* Shared V2 visual system for phones and tablets. Orientation-specific tablet
@@ -539,7 +539,7 @@
     overflow: hidden;
     max-width: 48vw;
     margin-top: 2px;
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -895,7 +895,7 @@
   .mobile-v2-more-row-copy small {
     margin-top: 1px;
     color: var(--muted);
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
     line-height: 1.2;
   }
 
@@ -911,7 +911,7 @@
     border-radius: 99px;
     background: var(--danger);
     color: #fff;
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     font-weight: 800;
     text-align: center;
   }
@@ -1021,7 +1021,7 @@
 
   /* Tomorrow Summary Card */
   .mobile-ui-v2 .tmrw-summary-kicker {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0.04em;
   }
 
@@ -1039,7 +1039,7 @@
   }
 
   .mobile-ui-v2 .tmrw-rail-labels {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .tmrw-rail-detail-code,
@@ -1076,7 +1076,7 @@
   }
 
   .mobile-ui-v2 .row-time .rt-end {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .row-body {
@@ -1116,12 +1116,12 @@
     white-space: nowrap;
     vertical-align: middle;
     box-sizing: border-box;
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
     margin-left: 4px;
   }
 
   .mobile-ui-v2 .tb {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .att-tog {
@@ -1154,7 +1154,7 @@
   }
 
   .mobile-ui-v2 .ar-code {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .ar-pct {
@@ -1388,7 +1388,7 @@
   }
 
   .mobile-ui-v2 .fs-stat-label {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
   }
 
@@ -1712,7 +1712,7 @@
   }
 
   .mobile-ui-v2 .seg-count {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     padding: 1px 6px;
     min-width: 16px;
   }
@@ -1744,7 +1744,7 @@
 
   .mobile-ui-v2 .assign-filter-chip {
     padding: 3px 9px;
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
   }
 
   /* Priority Spotlight (Up Next) */
@@ -1756,7 +1756,7 @@
 
   .mobile-ui-v2 .spotlight-label {
     padding: 9px 12px 0;
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     letter-spacing: 0.8px;
   }
 
@@ -1771,7 +1771,7 @@
   }
 
   .mobile-ui-v2 .spotlight-course {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .spotlight-title {
@@ -1805,7 +1805,7 @@
   }
 
   .mobile-ui-v2 .assign-course-chip {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     font-weight: 750;
     padding: 2px 6px;
     border-radius: 6px;
@@ -1827,7 +1827,7 @@
   }
 
   .mobile-ui-v2 .assign-badge {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     padding: 2px 6px;
   }
 
@@ -1842,7 +1842,7 @@
   }
 
   .mobile-ui-v2 .progress-pct {
-    font-size: 7.5px;
+    font-size: var(--fs-2xs);
     font-weight: 800;
   }
 
@@ -1878,7 +1878,7 @@
   }
 
   .mobile-ui-v2 .assign-task-due {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     padding: 2px 7px;
   }
 
@@ -1897,12 +1897,12 @@
   }
 
   .mobile-ui-v2 .assign-date-group-count {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     padding: 1px 6px;
   }
 
   .mobile-ui-v2 .assign-task-course-tag {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     padding: 1px 5px;
   }
 
@@ -2001,7 +2001,7 @@
   }
 
   .mobile-ui-v2 .eh-pl-text {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     margin-bottom: 5px;
   }
 
@@ -2031,7 +2031,7 @@
   }
 
   .mobile-ui-v2 .eh-tile-label {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 600;
   }
 
@@ -2043,7 +2043,7 @@
   }
 
   .mobile-ui-v2 .eh-ne-label {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .eh-ne-title {
@@ -2052,7 +2052,7 @@
   }
 
   .mobile-ui-v2 .eh-ne-meta {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .eh-ne-badge {
@@ -2066,7 +2066,7 @@
   }
 
   .mobile-ui-v2 .eh-ne-badge-u {
-    font-size: 8.5px;
+    font-size: var(--fs-2xs);
   }
 
   /* Exam Countdown Tickets */
@@ -2136,7 +2136,7 @@
   }
 
   .mobile-ui-v2 .exam-cd-days-unit {
-    font-size: 7.5px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
   }
 
@@ -2145,7 +2145,7 @@
   }
 
   .mobile-ui-v2 .exam-cd-cat {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     font-weight: 750;
   }
 
@@ -2155,18 +2155,18 @@
   }
 
   .mobile-ui-v2 .exam-cd-meta {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
     gap: 6px;
   }
 
   .mobile-ui-v2 .exam-cd-code {
-    font-size: 9.5px !important;
+    font-size: var(--fs-2xs) !important;
     padding: 2px 6px !important;
     border-radius: 6px !important;
   }
 
   .mobile-ui-v2 .exam-cd-sep {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
     font-weight: 750;
     margin: 4px 0 2px;
   }
@@ -2182,7 +2182,7 @@
   }
 
   .mobile-ui-v2 .exam-cd-footer-sub {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
   }
 
   /* Course Progress Cards */
@@ -2207,7 +2207,7 @@
   }
 
   .mobile-ui-v2 .ecc-ring-pct {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     font-weight: 800;
   }
 
@@ -2221,7 +2221,7 @@
   }
 
   .mobile-ui-v2 .ecc-cr {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     padding: 1px 5px;
     border-radius: 4px;
   }
@@ -2232,7 +2232,7 @@
   }
 
   .mobile-ui-v2 .ecc-pill {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     padding: 2px 6px;
     border-radius: 6px;
   }
@@ -2266,7 +2266,7 @@
   }
 
   .mobile-ui-v2 .ecc-up-dow {
-    font-size: 8px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .ecc-up-dnum {
@@ -2278,7 +2278,7 @@
   }
 
   .mobile-ui-v2 .ecc-up-meta {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
   }
 
   /* Credits by Course Grid */
@@ -2294,7 +2294,7 @@
   }
 
   .mobile-ui-v2 .ecr-area {
-    font-size: 8.5px;
+    font-size: var(--fs-2xs);
     font-weight: 750;
   }
 
@@ -2305,7 +2305,7 @@
   }
 
   .mobile-ui-v2 .ecr-code {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     padding: 2px 5px;
   }
 
@@ -2329,7 +2329,7 @@
   }
 
   .mobile-ui-v2 .ecal-hd {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     padding: 3px 0;
   }
 
@@ -2340,7 +2340,7 @@
   }
 
   .mobile-ui-v2 .ecal-d {
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .ecal-legend {
@@ -2350,7 +2350,7 @@
   }
 
   .mobile-ui-v2 .ecal-leg-item {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
 
   /* ── Mobile V2 Attendance Page Redesign ── */
@@ -2465,7 +2465,7 @@
   }
 
   .mobile-ui-v2 .att-bar-chip {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
     padding: 3px 8px;
     border-radius: 8px;
@@ -2500,11 +2500,11 @@
   }
 
   .mobile-ui-v2 .att-chart-val {
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .att-chart-code {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     font-weight: 700;
   }
 
@@ -2582,7 +2582,7 @@
   }
 
   .mobile-ui-v2 .ar-code {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     font-weight: 750;
   }
 
@@ -2597,12 +2597,12 @@
   }
 
   .mobile-ui-v2 .att-unmarked-badge {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     padding: 1px 5px;
   }
 
   .mobile-ui-v2 .att-skip-chip {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
     padding: 2px 7px;
     border-radius: 6px;
   }
@@ -2650,7 +2650,7 @@
   }
 
   .mobile-ui-v2 .att-missed-label {
-    font-size: 9px;
+    font-size: var(--fs-2xs);
     padding: 1px 5px;
   }
 
@@ -2733,7 +2733,7 @@
   .mess-today-btn {
     min-height: 32px;
     padding: 0 8px;
-    font-size: 10px;
+    font-size: var(--fs-2xs);
   }
 
   .fs-modal-close {
@@ -2765,7 +2765,7 @@
   }
 
   .mess-day-dow {
-    font-size: 9px !important;
+    font-size: var(--fs-2xs) !important;
     font-weight: 750 !important;
   }
 
@@ -2803,7 +2803,7 @@
   }
 
   .mess-fav-hint {
-    font-size: 10.5px !important;
+    font-size: var(--fs-2xs) !important;
     margin: 2px 0 2px 2px !important;
   }
 
@@ -2863,7 +2863,7 @@
   }
 
   .mess-status-pill {
-    font-size: 9.5px !important;
+    font-size: var(--fs-2xs) !important;
     font-weight: 750 !important;
     padding: 2px 7px !important;
     border-radius: 99px !important;
@@ -2905,7 +2905,7 @@
   }
 
   .mess-rate-stat {
-    font-size: 10.5px !important;
+    font-size: var(--fs-2xs) !important;
   }
 }
 
@@ -3196,7 +3196,7 @@
     min-height: 58px;
     border-radius: 12px;
     color: color-mix(in srgb, var(--muted) 92%, var(--text));
-    font-size: 10.5px;
+    font-size: var(--fs-2xs);
     font-weight: 640;
     transition: color 160ms ease, background-color 160ms ease;
   }
@@ -3314,14 +3314,14 @@
     .mess-day-dow,
     .mess-status-pill
   ) {
-    font-size: 10.5px !important;
+    font-size: var(--fs-2xs) !important;
     line-height: 1.25;
   }
 
   .mobile-ui-v2 .timeline-today .timeline-status-copy strong,
   .mobile-ui-v2 .timeline-today .row-time .rt-end,
   .mobile-ui-v2 .timeline-today .nowtime {
-    font-size: 10px !important;
+    font-size: var(--fs-2xs) !important;
   }
 
   .mobile-ui-v2 .timeline-today {
@@ -3527,7 +3527,7 @@
   }
 
   .mobile-ui-v2 .mobile-v2-tabbar button {
-    font-size: 9.5px;
+    font-size: var(--fs-2xs);
   }
 
   .mobile-ui-v2 .bar .logo {
