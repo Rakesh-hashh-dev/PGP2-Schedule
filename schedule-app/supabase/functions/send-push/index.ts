@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
   // Broadcast-to-everyone is admin-only: a signed-in admin with
   // communications.send (checked in Postgres), or a service-role server call.
   // The old shared x-push-key secret no longer unlocks this endpoint.
-  if (!isServiceRole(req) && !(await hasAdminCapability(req, "communications.send"))) {
+  if (!(await isServiceRole(req)) && !(await hasAdminCapability(req, "communications.send"))) {
     return json(401, { error: "Unauthorized" });
   }
 

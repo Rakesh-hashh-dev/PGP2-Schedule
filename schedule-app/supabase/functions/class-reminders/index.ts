@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "POST only" });
 
-  if (!isServiceRole(req) && !hasLegacySecret(req, "x-push-key")) {
+  if (!(await isServiceRole(req)) && !hasLegacySecret(req, "x-push-key")) {
     return json(401, { error: "Unauthorized" });
   }
 

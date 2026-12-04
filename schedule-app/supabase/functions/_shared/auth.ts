@@ -28,11 +28,43 @@ export function bearerToken(req: Request): string {
   return (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
 }
 
-// Exact match against the runtime's service-role key(s).
-export function isServiceRole(req: Request): boolean {
+// Keys the runtime knows about. NOTE (2026-12-05): hosted projects now inject
+// an internal key into SUPABASE_SERVICE_ROLE_KEY that matches NEITHER the
+// legacy service_role JWT nor the dashboard `sb_secret_` key, so an exact
+// match alone rejects every real cron caller. It stays as a fast path only.
+function runtimeSecretKeys(): string[] {
+  const keys = [Deno.env.get("SB_SERVICE_ROLE_KEY"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")];
+  try {
+    const parsed = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+    if (parsed && typeof parsed === "object") keys.push(...Object.values(parsed).map(String));
+  } catch { /* not JSON — ignore */ }
+  return keys.filter(Boolean) as string[];
+}
+
+// Positive results only, per isolate (tokens are long-lived cron keys).
+const verifiedServiceTokens = new Set<string>();
+
+// True when the bearer token is a service-role / secret key. Fast path: exact
+// match with a runtime key. Otherwise Supabase Auth validates it — the admin
+// users endpoint answers 200 only for service-role JWTs and `sb_secret_` keys.
+export async function isServiceRole(req: Request): Promise<boolean> {
   const token = bearerToken(req);
-  const keys = [Deno.env.get("SB_SERVICE_ROLE_KEY"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")].filter(Boolean) as string[];
-  return keys.some((k) => safeEqual(token, k));
+  if (!token) return false;
+  if (runtimeSecretKeys().some((k) => safeEqual(token, k))) return true;
+  if (verifiedServiceTokens.has(token)) return true;
+  const url = Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL") ?? "";
+  if (!url) return false;
+  try {
+    const res = await fetch(`${url}/auth/v1/admin/users?page=1&per_page=1`, {
+      headers: { apikey: token, Authorization: `Bearer ${token}` },
+    });
+    await res.body?.cancel();
+    if (res.ok) {
+      verifiedServiceTokens.add(token);
+      return true;
+    }
+  } catch { /* network error → treat as unauthenticated */ }
+  return false;
 }
 
 // Legacy shared secret (see header). `header` is x-push-key or x-admin-key.

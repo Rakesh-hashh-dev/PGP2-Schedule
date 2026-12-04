@@ -33,7 +33,7 @@ function isFrequent(schedule: string): boolean {
 }
 
 Deno.serve(async (req) => {
-  if (!isServiceRole(req) && !hasLegacySecret(req, "x-push-key")) {
+  if (!(await isServiceRole(req)) && !hasLegacySecret(req, "x-push-key")) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
   }
   const supabase = createClient(

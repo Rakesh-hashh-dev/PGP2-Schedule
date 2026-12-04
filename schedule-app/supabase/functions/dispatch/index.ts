@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
 
   // Auth: service-role bearer (pg_cron) or the legacy x-push-key secret —
   // exact, constant-time comparisons (see _shared/auth.ts).
-  if (!isServiceRole(req) && !hasLegacySecret(req, "x-push-key")) return json(401, { error: "Unauthorized" });
+  if (!(await isServiceRole(req)) && !hasLegacySecret(req, "x-push-key")) return json(401, { error: "Unauthorized" });
 
   const vapidPublic = Deno.env.get("VAPID_PUBLIC_KEY");
   const vapidPrivate = Deno.env.get("VAPID_PRIVATE_KEY");

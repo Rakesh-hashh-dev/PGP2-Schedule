@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
   const serviceKey  = Deno.env.get("SB_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   // Auth: service-role bearer (pg_cron) or the legacy x-admin-key secret —
   // exact, constant-time comparisons (see _shared/auth.ts).
-  if (!isServiceRole(req) && !hasLegacySecret(req, "x-admin-key")) return json(401, { error: "Unauthorized" });
+  if (!(await isServiceRole(req)) && !hasLegacySecret(req, "x-admin-key")) return json(401, { error: "Unauthorized" });
 
   const supabase = createClient(
     Deno.env.get("SB_URL") ?? Deno.env.get("SUPABASE_URL")!,
