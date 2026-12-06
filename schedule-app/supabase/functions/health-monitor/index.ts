@@ -89,16 +89,26 @@ Deno.serve(async (req) => {
     add("cron-threw", `cron health check threw: ${(e as Error).message}`);
   }
 
-  // 3. Google Sheets live feed.
-  try {
+  // 3. Google Sheets live feed. Apps Script web apps cold-start (and the /exec
+  //    → googleusercontent redirect adds a hop), so a single 8 s probe raised
+  //    false "unreachable (timeout)" alerts while the feed was fine. Probe up
+  //    to twice with a 15 s budget each; only alert if both attempts fail.
+  const probeFeed = async (): Promise<string | null> => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-    const resp = await fetch(`${SHEETS_FEED}?action=ping`, { signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!resp.ok) add("feed", `Sheets feed returned HTTP ${resp.status}`);
-  } catch (e) {
-    add("feed", `Sheets feed unreachable (${(e as Error).name === "AbortError" ? "timeout" : (e as Error).message})`);
-  }
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const resp = await fetch(`${SHEETS_FEED}?action=ping`, { signal: ctrl.signal });
+      await resp.body?.cancel();
+      return resp.ok ? null : `Sheets feed returned HTTP ${resp.status}`;
+    } catch (e) {
+      return `Sheets feed unreachable (${(e as Error).name === "AbortError" ? "timeout" : (e as Error).message})`;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  let feedErr = await probeFeed();
+  if (feedErr) feedErr = await probeFeed(); // first hit usually warms the script
+  if (feedErr) add("feed", `${feedErr} after 2 attempts`);
 
   // 4. Service Worker staleness check (from sw_activated check-ins in last 7 days).
   try {
