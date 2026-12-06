@@ -1,25 +1,18 @@
--- Run this in: Supabase Dashboard → SQL Editor
--- Requires: pg_cron and pg_net extensions (both enabled by default on Supabase Pro/paid plans)
--- Replace the placeholders below with your actual values (Supabase Project Settings → API)
+-- Cron for dispatch-scheduled-pushes (fires admin-queued scheduledPushes /
+-- scheduledBroadcasts from system_config.flags). LIVE on prod as jobid 15
+-- since 2026-12-07.
+--
+-- Auth: service-role bearer, same as every other termflow cron job (the legacy
+-- x-admin-key / PUSH_ADMIN_SECRET was unset 2026-12-05). Rather than pasting
+-- the key, clone termflow-dispatch's command and swap the URL so the secret
+-- never leaves the database:
 
 select cron.schedule(
-  'dispatch-scheduled-pushes',   -- job name (unique)
-  '* * * * *',                   -- every minute
-  $$
-    select net.http_post(
-      url     := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/dispatch-scheduled-pushes',
-      headers := jsonb_build_object(
-        'Content-Type',  'application/json',
-        'Authorization', 'Bearer YOUR_SERVICE_ROLE_KEY',
-        'x-admin-key',   'YOUR_PUSH_ADMIN_SECRET'
-      ),
-      body    := '{}'::jsonb
-    )
-  $$
+  'dispatch-scheduled-pushes',
+  '* * * * *',
+  (select replace(command, '/functions/v1/dispatch''', '/functions/v1/dispatch-scheduled-pushes''')
+     from cron.job where jobname = 'termflow-dispatch')
 );
 
--- To view scheduled jobs:
--- select * from cron.job;
-
--- To remove the job later:
--- select cron.unschedule('dispatch-scheduled-pushes');
+-- Verify:   select jobid, active, command from cron.job where jobname = 'dispatch-scheduled-pushes';
+-- Remove:   select cron.unschedule('dispatch-scheduled-pushes');
