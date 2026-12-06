@@ -32,6 +32,38 @@ function isFrequent(schedule: string): boolean {
   return s.includes("* * * * *") || /^\*\/\d+ /.test(s) || /^[\d,]+ \* /.test(s);
 }
 
+// Hours (UTC — pg_cron's clock) a schedule's hour field allows, or null for
+// every hour. Handles *, n, a-b, a,b and /step forms.
+function activeHours(schedule: string): Set<number> | null {
+  const field = (schedule || "").trim().split(/\s+/)[1];
+  if (!field || field === "*") return null;
+  const hours = new Set<number>();
+  for (const part of field.split(",")) {
+    const [range, stepStr] = part.split("/");
+    const step = stepStr ? Number(stepStr) : 1;
+    let [lo, hi] = range === "*" ? [0, 23] : range.split("-").map(Number);
+    if (hi === undefined) hi = stepStr ? 23 : lo;
+    if (!Number.isFinite(lo) || !Number.isFinite(hi) || !(step > 0)) return null; // unparseable → treat as all-day
+    for (let h = lo; h <= hi; h += step) hours.add(h);
+  }
+  return hours.size ? hours : null;
+}
+
+// How long a frequent job has gone without a run *while it was supposed to be
+// running*, or null when it's outside its active hours right now. A job
+// limited to e.g. 01–17 UTC is not stale at 18:15, and at 01:10 it is measured
+// from 01:00 (the window opening), not from yesterday's last run.
+function staleAgeMs(schedule: string, lastRun: string | null, now: number): number | null {
+  const hours = activeHours(schedule);
+  const lastMs = lastRun ? new Date(lastRun).getTime() : -Infinity;
+  if (!hours) return now - lastMs;
+  const HOUR = 3600_000;
+  let windowStart = Math.floor(now / HOUR) * HOUR;
+  if (!hours.has(new Date(windowStart).getUTCHours())) return null;
+  for (let i = 0; i < 24 && hours.has(new Date(windowStart - HOUR).getUTCHours()); i++) windowStart -= HOUR;
+  return now - Math.max(lastMs, windowStart);
+}
+
 Deno.serve(async (req) => {
   if (!(await isServiceRole(req)) && !hasLegacySecret(req, "x-push-key")) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
@@ -80,8 +112,8 @@ Deno.serve(async (req) => {
         const status = String(j.status ?? "").toLowerCase();
         if (status === "failed") { add(`cron-failed:${j.jobname}`, `${j.jobname}: last run FAILED`); continue; }
         if (isFrequent(j.schedule)) {
-          const age = j.last_run ? now - new Date(j.last_run).getTime() : Infinity;
-          if (age > staleMs) add(`cron-stale:${j.jobname}`, `${j.jobname}: no successful run in ${j.last_run ? Math.round(age / 60000) + " min" : "recorded history"}`);
+          const age = staleAgeMs(j.schedule, j.last_run, now);
+          if (age !== null && age > staleMs) add(`cron-stale:${j.jobname}`, `${j.jobname}: no successful run in ${j.last_run ? Math.round(age / 60000) + " min" : "recorded history"}`);
         }
       }
     }
