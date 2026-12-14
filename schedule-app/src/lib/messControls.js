@@ -10,7 +10,7 @@ export function resolveMealTimes(date, config = DEFAULT_CONTROLS.mess) {
   return DEFAULT_TIMES.map(m => ({ ...m, ...config.timings?.[m.id], ...dated[m.id] }));
 }
 export function activeNotices(now, config = DEFAULT_CONTROLS.mess) { return (config.notices || []).filter(n => Date.parse(n.start) <= +now && +now < Date.parse(n.end)); }
-export function resolveMenu(base, feed, date, config = DEFAULT_CONTROLS.mess, extras = []) {
+export function resolveMenu(base, feed, date, config = DEFAULT_CONTROLS.mess, extras = [], datedMenu = {}) {
   const key = istDate(date), day = istDay(date);
   const d = { ...base[day], ...feed?.[day], ...config.weekly?.[day] };
   if (!base[day]) return null;
@@ -18,5 +18,5 @@ export function resolveMenu(base, feed, date, config = DEFAULT_CONTROLS.mess, ex
   const snacksKey = ((weeks % 2) + 2) % 2 ? 'snacksW24' : 'snacksW13';
   // An explicit empty meal means unavailable; do not silently re-add extras.
   const breakfast = d.breakfast?.length ? [...new Set([...d.breakfast, ...extras])] : [];
-  return { breakfast, lunch: d.lunch || [], snacks: d[snacksKey] || [], dinner: d.dinner || [], ...config.dates?.[key] };
+  return { breakfast, lunch: d.lunch || [], snacks: d[snacksKey] || [], dinner: d.dinner || [], ...datedMenu[key], ...config.dates?.[key] };
 }

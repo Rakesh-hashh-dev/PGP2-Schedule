@@ -1,6 +1,7 @@
 import { getControls } from '../lib/appControls.js';
 import { resolveMenu, resolveMealTimes, activeNotices } from '../lib/messControls.js';
 import { DEFAULT_TIMES } from '../lib/controlsSchema.js';
+import { DATED_MESS_MENU, DATED_MESS_NOTICES } from './datedMessMenu.js';
 // Mess menu — updated 2026-10-26 from the institute's live mess sheet
 // (Google Sheet id 1ZqJCFYScuZwK15SFVelng8VVlABeffhbHi69jQ4MOo4), the same
 // sheet the live feed (lib/messFeed.js) reads. This is the OFFLINE FALLBACK:
@@ -116,7 +117,10 @@ export function favouritesInMenu(menu, favourites) {
 // Resolves the menu for a given weekday + calendar date (date picks the
 // Week 1&3 vs Week 2&4 snack rotation using the published Monday anchor).
 export function getMenuForDay(dayOfWeek, date) {
-  return resolveMenu(BASE_MENU, MENU_OVERRIDES, date, getControls().payload.mess, [...DAILY_BREAKFAST, "Milk + Tea + Coffee"]);
+  return resolveMenu(BASE_MENU, MENU_OVERRIDES, date, getControls().payload.mess, [...DAILY_BREAKFAST, "Milk + Tea + Coffee"], DATED_MESS_MENU);
 }
 export function getMealTimes(date) { return resolveMealTimes(date, getControls().payload.mess); }
-export function getMessNotices(date) { return activeNotices(date, getControls().payload.mess); }
+export function getMessNotices(date) {
+  const { notices } = getControls().payload.mess;
+  return activeNotices(date, { notices: [...DATED_MESS_NOTICES, ...notices] });
+}
