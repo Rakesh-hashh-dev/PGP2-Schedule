@@ -916,6 +916,8 @@
   align-items: center;
   gap: 12px;
   width: 100%;
+  /* Breathing room so it reads as its own card, not a cap glued onto the hero below */
+  margin: 14px 0 16px;
   padding: 12px 16px;
   border: 1px solid rgba(139, 122, 232, .4);
   border-radius: 14px;
