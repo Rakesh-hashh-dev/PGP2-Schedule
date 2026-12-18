@@ -6,6 +6,7 @@ import '../styles/admin-notification-diagnostics.css';
 
 const PAGE_SIZE = 5;
 const LABELS = { delivered: 'Provider accepted', no_subscription: 'No push subscription', preference_off: 'Push preference off', quiet_hours: 'Waiting for quiet hours', expired: 'Expired', provider_error: 'Provider error', endpoint_rejected: 'Endpoint rejected', pending_or_unknown: 'Awaiting evidence', unknown: 'No recorded state' };
+const TRACE_SOURCES = { admin_publication: 'Admin publication', timetable_feed: 'Timetable feed', restoration_sweep: 'Restoration check', reminder_worker: 'Reminder service' };
 const humanize = value => LABELS[value] || String(value || 'unknown').replaceAll('_',' ').replace(/^./, char => char.toUpperCase());
 const tone = row => row.provider_accepted ? 'accepted' : ['provider_error','endpoint_rejected'].includes(row.state) ? 'error' : 'neutral';
 
@@ -68,6 +69,7 @@ export default function AdminNotificationDiagnostics({ userId = null, onInspect,
         <summary><span className="nd-record-icon"><BellRing size={16} aria-hidden="true" /></span><span className="nd-record-title"><strong>{row.title || humanize(row.type)}</strong><small>{humanize(row.type)} · {adminRecordTime(row.created_at)}</small></span><span className={`nd-status nd-status-${tone(row)}`}>{row.provider_accepted && <CheckCircle2 size={12} aria-hidden="true" />}{row.provider_accepted ? 'Provider accepted' : humanize(row.state)}</span><ChevronDown size={15} className="nd-chevron" aria-hidden="true" /></summary>
         <div className="nd-record-body"><div className="nd-recipient"><div><span>Student</span><strong>{row.user_id}</strong></div>{onInspect && <button type="button" onClick={() => onInspect(row.user_id)}>Inspect student<ArrowRight size={13} aria-hidden="true" /></button>}</div>
           <div className="nd-device-counts"><div><span>Devices attempted</span><strong>{row.push_attempted_devices ?? 'Not recorded'}</strong></div><div><span>Devices accepted</span><strong>{row.push_accepted_devices ?? 'Not recorded'}</strong></div></div><p className="nd-check-note">Last recorded device check{row.push_checked_at ? ` · ${adminRecordTime(row.push_checked_at)}` : ''}. Device counts differ from student counts.</p>
+          {row.schedule_trace && <ScheduleTrace trace={row.schedule_trace} />}
           <details className="nd-history"><summary><Clock3 size={13} aria-hidden="true" />Recorded checks <span>{row.history?.length || 0}</span><ChevronDown size={13} aria-hidden="true" /></summary>{row.history?.length ? <ol>{row.history.map(event => <li key={event.id}><strong>{humanize(event.state)}</strong><time dateTime={event.checked_at}>{adminRecordTime(event.checked_at)}</time><span>{event.attempted_devices ?? 'Unknown'} devices attempted · {event.accepted_devices ?? 'Unknown'} accepted</span></li>)}</ol> : <p>No recorded check history.</p>}</details>
         </div>
       </details>)}</div>}
@@ -75,4 +77,18 @@ export default function AdminNotificationDiagnostics({ userId = null, onInspect,
     </>}
     <footer className="nd-footer">Up to 20 recorded state changes or send checks per notification · retained for 90 days. Unchanged checks that do not send a push add no history.</footer>
   </section>;
+}
+
+function ScheduleTrace({ trace }) {
+  const session = [trace.code, trace.date, trace.start, trace.section].filter(Boolean).join(' · ');
+  return <dl className="nd-trace">
+    <div><dt>Source</dt><dd>{TRACE_SOURCES[trace.source] || 'Not recorded'}</dd></div>
+    {session && <div><dt>Session</dt><dd>{session}</dd></div>}
+    {trace.original_start && trace.original_start !== trace.start && <div><dt>Original start</dt><dd>{trace.original_start} IST</dd></div>}
+    {trace.publication_revision != null && <div><dt>Publication revision</dt><dd>{trace.publication_revision}</dd></div>}
+    {trace.feed_change_id && <div><dt>Feed change</dt><dd>{trace.feed_change_id}</dd></div>}
+    {trace.cancel_notification_id && <div><dt>Prior cancellation</dt><dd>{trace.cancel_notification_id}</dd></div>}
+    {trace.enqueued_at && <div><dt>Queued</dt><dd>{adminRecordTime(trace.enqueued_at)}</dd></div>}
+    {trace.provider_accepted_at && <div><dt>Provider accepted</dt><dd>{adminRecordTime(trace.provider_accepted_at)}</dd></div>}
+  </dl>;
 }

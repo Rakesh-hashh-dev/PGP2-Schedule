@@ -1,10 +1,9 @@
-import { officialCourseCode } from './bidflowPlan.js';
+import { addCredits, creditStatus, formatCredits as creditFormat, officialCourseCode } from './bidflowPlan.js';
 import termflowIcon from '../../public/termflow-icon.svg?raw';
 
 
 const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => HTML_ENTITIES[char]);
-const creditFormat = value => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const AREA_COLORS = ['#bd4a13', '#8a5d00', '#a62965', '#06766c', '#2556ac', '#7143a2'];
 
 function creditRange(min, max) {
@@ -14,8 +13,9 @@ function creditRange(min, max) {
 
 function ruleStatus(credits, min, max) {
   if (min == null || max == null) return ['neutral', 'No overall target'];
-  if (credits < min) return ['attention', 'Under Minimum (' + (min - credits).toFixed(1) + ' cr short)'];
-  if (credits > max) return ['attention', 'Over Maximum (' + (credits - max).toFixed(1) + ' cr over)'];
+  const status = creditStatus(credits, min, max);
+  if (status.kind === 'under') return ['attention', 'Under Minimum (' + creditFormat(addCredits(min, -credits)) + ' cr short)'];
+  if (status.kind === 'over') return ['attention', 'Over Maximum (' + creditFormat(addCredits(credits, -max)) + ' cr over)'];
   return ['ok', '✓ Within range'];
 }
 
@@ -34,7 +34,7 @@ function courseTable(groups, termOrder, total, backup = false) {
   const orderedTerms = [...new Set([...termOrder, ...groups.keys()])];
   const rows = orderedTerms.filter(term => groups.has(term)).map(term => {
     const courses = groups.get(term);
-    const subtotal = courses.reduce((sum, course) => sum + course.credits, 0);
+    const subtotal = courses.reduce((sum, course) => addCredits(sum, course.credits), 0);
     return `
       <tr class="term"><th scope="rowgroup" colspan="3">${escapeHtml(term)}</th><td>${creditFormat(subtotal)} cr</td></tr>
       ${courses.map(course => `<tr class="course">
@@ -69,12 +69,12 @@ export function generateBidFlowPdfHtml({
   const resolve = ids => (ids || []).filter(id => Object.hasOwn(courseMap, id)).map(id => courseMap[id]);
   const primary = resolve(plan.primary);
   const backup = resolve(plan.backup);
-  const total = primary.reduce((sum, course) => sum + course.credits, 0);
+  const total = primary.reduce((sum, course) => addCredits(sum, course.credits), 0);
   const areas = new Map();
   for (const course of primary) {
     const area = course.area || 'Other';
     const current = areas.get(area) || { credits: 0, count: 0 };
-    areas.set(area, { credits: current.credits + course.credits, count: current.count + 1 });
+    areas.set(area, { credits: addCredits(current.credits, course.credits), count: current.count + 1 });
   }
   const orderedAreas = [...areas].sort((a, b) => b[1].credits - a[1].credits || a[0].localeCompare(b[0]));
   const termOrder = termSummary.map(item => item.term);

@@ -1,7 +1,8 @@
 import { clsDate, fmtTime12, toMin, ymd } from "./datetime.js";
-import { isExamSession, sessionKey } from "./attendance.js";
+import { attendanceCourseSessions, courseSkipStats, isExamSession, sessionKey } from "./attendance.js";
+import { ATTENDANCE_REQUIREMENT, attendanceRequirement, projectAttendance } from "./attendanceWorkspace.js";
 
-export const ATTENDANCE_TARGET = 80;
+export const ATTENDANCE_TARGET = ATTENDANCE_REQUIREMENT;
 
 function localDay(iso) {
   const [year, month, day] = String(iso || "").split("-").map(Number);
@@ -33,44 +34,37 @@ export function flattenAssignments(assignments = {}, legend = {}, now = new Date
   );
 }
 
-export function buildAttendanceForecast({ allClasses = [], enrolled = {}, attendance = {}, legend = {}, now = new Date(), plannedMisses = {} }) {
+export function buildAttendanceForecast({ allClasses = [], enrolled = {}, attendance = {}, legend = {}, now = new Date(), plannedMisses = {}, leave = null }) {
   return Object.entries(enrolled || {}).map(([code, section]) => {
-    const sessions = allClasses
-      .filter((item) => item.type === "class" && !isExamSession(item) && item.code === code && (item.section === section || item.section === "Single" || item.section === "All"))
-      .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
-    const past = sessions.filter((item) => clsDate(item, "end") <= now);
-    const upcoming = sessions.filter((item) => clsDate(item, "start") > now);
+    const sessions = attendanceCourseSessions(allClasses, code, section);
+    const recorded = sessions.filter(item => item.end && clsDate(item, "end") <= now);
+    const future = sessions.filter(item => item.start && clsDate(item, "start") >= now && !attendance[sessionKey(item)]);
     let present = 0;
     let absent = 0;
-    past.forEach((item) => {
+    recorded.forEach((item) => {
       const mark = attendance[sessionKey(item)];
       if (mark === "present") present += 1;
       if (mark === "absent") absent += 1;
     });
     const marked = present + absent;
-    const misses = Math.max(0, Math.min(Number(plannedMisses[code]) || 0, upcoming.length));
-    const projectedMarked = marked + misses;
-    const currentPct = marked ? Math.round((present / marked) * 100) : null;
-    const projectedPct = projectedMarked ? Math.round((present / projectedMarked) * 100) : null;
-    const recoveryNeeded = projectedMarked && projectedPct < ATTENDANCE_TARGET
-      ? Math.max(0, Math.ceil((ATTENDANCE_TARGET * projectedMarked - 100 * present) / (100 - ATTENDANCE_TARGET)))
-      : 0;
-    const safeMisses = marked
-      ? Math.max(0, Math.floor(present / (ATTENDANCE_TARGET / 100) - marked))
-      : 0;
+    const leaveMisses = leave ? future.filter(item => item.date >= leave.from && item.date <= leave.to).length : 0;
+    const misses = leave ? leaveMisses : Math.max(0, Math.min(Math.floor(Number(plannedMisses[code]) || 0), future.length));
+    const credits = legend[code]?.credits;
+    const requiredPct = attendanceRequirement(credits);
+    const { totalAllowedSkips } = courseSkipStats(sessions, code, section, {}, { credits });
+    const projection = projectAttendance({ present, absent, upcoming: future.length, misses, requiredPct, totalAllowedSkips });
     return {
       code,
       name: legend[code]?.name || code,
       present,
       absent,
       marked,
-      currentPct,
-      projectedPct,
+      unmarked: recorded.length - marked,
+      requiredPct,
+      totalAllowedSkips,
       plannedMisses: misses,
-      upcoming: upcoming.length,
-      safeMisses,
-      recoveryNeeded,
-      risk: projectedPct == null ? "unknown" : projectedPct < ATTENDANCE_TARGET ? "risk" : projectedPct < 85 ? "watch" : "safe",
+      upcoming: future.length,
+      ...projection,
     };
   }).sort((a, b) => (a.projectedPct ?? 101) - (b.projectedPct ?? 101));
 }

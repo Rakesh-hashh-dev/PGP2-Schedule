@@ -9,10 +9,15 @@ import * as coverage from '../../supabase/functions/_shared/scheduleNoticeCovera
 import * as diwali from '../../supabase/functions/_shared/diwali.js';
 import * as scheduleNormalize from '../../supabase/functions/_shared/scheduleNormalize.js';
 import * as overrides from '../../supabase/functions/_shared/overrides.js';
-import { CLASSES, LEGEND, STUDENTS } from '../data/schedule.js';
+import { CLASSES, COMBINED_SECTIONS, LEGEND } from '../data/schedule.js';
+import { buildCalendar, calendarEvents } from '../../api/calendar.js';
+import { filterEventsForExport } from './calendarExport.js';
+import { pushSessionFromParams } from './pushDeepLink.js';
+import { fetchSchedule } from './sheet.js';
+import * as snapshotRooms from './scheduleSnapshotRooms.js';
 
 // Run the real Edge Function entrypoints with isolated storage/provider doubles.
-function database(tables, { failInsert = false, rpcErrors = {} } = {}) {
+function database(tables, { failInsert = false, rpcErrors = {}, tableErrors = {} } = {}) {
   return {
     tables,
     rpc: async name => (rpcErrors[name] ? { data: null, error: { message: rpcErrors[name] } } : { data: [], error: null }),
@@ -34,11 +39,12 @@ function database(tables, { failInsert = false, rpcErrors = {} } = {}) {
         delete: () => { op = 'delete'; return query; },
         then(resolve, reject) {
           try {
+            if (tableErrors[table]) return Promise.resolve({ data: null, error: { message: tableErrors[table] } }).then(resolve, reject);
             const all = tables[table] ||= [];
             let selected = all.filter(row => filters.every(filter => filter(row)));
             if (op === 'insert') {
               if (failInsert && table === 'notifications') return Promise.resolve({ data: null, error: { message: 'Inbox unavailable' } }).then(resolve, reject);
-              selected = values.filter(row => !all.some(old => old.user_id === row.user_id && old.dedup_key === row.dedup_key));
+              selected = (Array.isArray(values) ? values : [values]).filter(row => !all.some(old => row.id ? old.id === row.id : old.user_id === row.user_id && old.dedup_key === row.dedup_key));
               selected = selected.map((row, index) => ({ id: `new-${all.length + index}`, ...row }));
               all.push(...selected);
             } else if (op === 'update') selected.forEach(row => Object.assign(row, values));
@@ -82,6 +88,7 @@ async function invoke(name, db, body = {}, { env = {}, headers = { 'x-push-key':
     if (id.includes('scheduleNoticeCoverage')) return coverage;
     if (id.includes('diwali.js')) return diwali;
     if (id.includes('scheduleNormalize')) return scheduleNormalize;
+    if (id.includes('scheduleSnapshotRooms')) return snapshotRooms;
     if (id.includes('overrides.js')) return overrides;
     if (id.includes('_shared/auth')) return auth ||= loadTsModule('_shared/auth.ts', { ...base, require: requireMock });
     throw new Error(`Unexpected import ${id}`);
@@ -101,21 +108,24 @@ async function invoke(name, db, body = {}, { env = {}, headers = { 'x-push-key':
 
 
 // ── Real-timetable integration: the shipped snapshot feeds class-reminders ──
-const allStudents = Object.values(STUDENTS);
-const USERS = Object.entries(STUDENTS).slice(0, 60).map(([hash, courses], i) => ({ user_id: `u${i}`, courses, hash }));
+const USERS = [
+  { user_id: 'a-student', courses: { BAV: 'A', MDT: 'Single', SDM: 'Single' } },
+  { user_id: 'b-student', courses: { BAV: 'B', MDT: 'Single' } },
+  { user_id: 'unenrolled', courses: {} },
+];
 const IST = (date, hhmm) => new Date(new Date(`${date}T${hhmm}:00Z`).getTime() - 330 * 60_000);
-const normalized = scheduleNormalize.normalizeClasses(CLASSES, { legend: LEGEND, allocations: allStudents });
+const normalized = scheduleNormalize.normalizeClasses(CLASSES, { legend: LEGEND, combinedSections: COMBINED_SECTIONS });
 
-function world({ flags = {}, users = USERS, prefs = [] } = {}) {
+function world({ flags = {}, users = USERS, prefs = [], tableErrors } = {}) {
   const db = database({
     schedule_cache: [], system_config: [{ id: 'global', flags }],
     profiles: users.map(u => ({ user_id: u.user_id, courses: u.courses })),
     push_subscriptions: users.map(u => ({ user_id: u.user_id })), push_prefs: prefs,
-  });
-  db.feed = { CLASSES, LEGEND, STUDENTS };
+  }, { tableErrors });
+  db.feed = { CLASSES, LEGEND, COMBINED_SECTIONS };
   return db;
 }
-const run = (db) => invoke('class-reminders', db, {}, { env: { FEED_URL: 'https://feed.invalid/x' } });
+const run = (db, options) => invoke('class-reminders', db, {}, { env: { FEED_URL: 'https://feed.invalid/x' }, ...options });
 const enrolledIn = (users, cls) => users.filter(u => u.courses[cls.code] && (cls.section === 'Single' || cls.section === 'All' || u.courses[cls.code] === cls.section)).map(u => u.user_id).sort();
 
 describe('class-reminders against the real snapshot timetable', () => {
@@ -142,6 +152,66 @@ describe('class-reminders against the real snapshot timetable', () => {
     const count = db.tables.notifications.length;
     await run(db);
     expect(db.tables.notifications).toHaveLength(count); // cron re-run is idempotent
+  });
+
+  it('sends an opted-in after-class check-in once, skipping opted-out and already-marked students', async () => {
+    const date = '2026-12-08';
+    const target = normalized.find(c => c.date === date && c.type === 'class' && c.code === 'MDT' && c.section === 'Single' && c.start === '18:30');
+    expect(target?.end).toBeTruthy();
+    const key = `${date}_${target.start}_MDT_Single`;
+    const optIn = { attendance_check: { push: true } };
+    const prefs = [{ user_id: 'a-student', prefs: optIn }, { user_id: 'b-student', prefs: optIn }];
+    vi.useFakeTimers(); vi.setSystemTime(IST(date, target.end));
+    const db = world({ prefs });
+    db.tables.attendance = [{ user_id: 'b-student', session_key: key, status: 'present' }]; // b already marked
+    await run(db);
+    const checks = db.tables.notifications.filter(n => n.type === 'attendance_check');
+    expect(checks.map(n => n.user_id)).toEqual(['a-student']);
+    expect(checks[0]).toMatchObject({ dedup_key: `attend:${key}`, url: '/?view=attendance' });
+    expect(checks[0].data).toMatchObject({ code: 'MDT', session_key: key, date });
+    await run(db);
+    expect(db.tables.notifications.filter(n => n.type === 'attendance_check')).toHaveLength(1); // idempotent
+  });
+
+  it('sends an opted-in Sunday 7 PM weekly digest with per-day counts and exams, once', async () => {
+    const sunday = '2026-12-06';
+    const user = USERS[0];
+    const days = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'];
+    const lessons = normalized.filter(c => days.includes(c.date) && c.type === 'class' && enrolledIn([user], c).length);
+    vi.useFakeTimers(); vi.setSystemTime(IST(sunday, '19:00'));
+    const db = world({ prefs: [{ user_id: user.user_id, prefs: { weekly_digest: { push: true } } }] });
+    await run(db);
+    const digests = db.tables.notifications.filter(n => n.type === 'weekly_digest');
+    expect(digests.map(n => n.user_id)).toEqual([user.user_id]); // opted-out students get nothing
+    expect(digests[0]).toMatchObject({ dedup_key: 'weekly:2026-12-07', url: '/?view=week' });
+    expect(digests[0].title).toBe(`Your week ahead: ${lessons.length} class${lessons.length === 1 ? '' : 'es'}`);
+    expect(digests[0].body).toMatch(/^Mon \d+ · Tue \d+ · Wed \d+ · Thu \d+ · Fri \d+ · Sat \d+/);
+    expect(digests[0].body).toMatch(/exam/); // SDM end-term falls in this week
+    await run(db);
+    expect(db.tables.notifications.filter(n => n.type === 'weekly_digest')).toHaveLength(1);
+  });
+
+  it('sends no weekly digest on other days or other times', async () => {
+    const prefs = [{ user_id: 'a-student', prefs: { weekly_digest: { push: true } } }];
+    for (const [date, at] of [['2026-12-07', '19:00'], ['2026-12-06', '18:00']]) {
+      vi.useFakeTimers(); vi.setSystemTime(IST(date, at));
+      const db = world({ prefs });
+      await run(db);
+      expect((db.tables.notifications || []).some(n => n.type === 'weekly_digest'), `${date} ${at}`).toBe(false);
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends no check-in without opt-in or when attendance is switched off', async () => {
+    const date = '2026-12-08';
+    const target = normalized.find(c => c.date === date && c.code === 'MDT' && c.start === '18:30');
+    vi.useFakeTimers(); vi.setSystemTime(IST(date, target.end));
+    const noOptIn = world();
+    await run(noOptIn);
+    expect((noOptIn.tables.notifications || []).some(n => n.type === 'attendance_check')).toBe(false);
+    const off = world({ flags: { enableAttendance: false }, prefs: [{ user_id: 'a-student', prefs: { attendance_check: { push: true } } }] });
+    await run(off);
+    expect((off.tables.notifications || []).some(n => n.type === 'attendance_check')).toBe(false);
   });
 
   it('also reminds Single-section (combined) classes at their real start', async () => {
@@ -223,5 +293,69 @@ describe('class-reminders against the real snapshot timetable', () => {
     const moved = world({ flags: { classOverrides: { [date]: { 'BAV_A@12:00': { start: '12:15', end: '13:45' } } } } });
     await run(moved); // 12:15 start -> 30 min lead fires at 11:45
     expect(moved.tables.notifications.filter(n => n.dedup_key === `class:${date}:BAV:A:12:15`).length).toBe(enrolledIn(USERS, { code: 'BAV', section: 'A' }).length);
+  });
+
+  it('holds schedule-dependent jobs on a failed config read and still sends due social jobs', async () => {
+    const date = '2026-12-08';
+    vi.useFakeTimers(); vi.setSystemTime(IST(date, '11:30'));
+    const user = USERS[0];
+    const db = world({
+      users: [user],
+      prefs: [{ user_id: user.user_id, daily_summary: true, summary_time: '11:30' }],
+      tableErrors: { system_config: 'Config unavailable' },
+    });
+    db.tables.meetups = [{ id: 'lunch', title: 'Lunch', cancelled: false, created_by: user.user_id, starts_at: IST(date, '11:40').toISOString(), version: 1 }];
+    db.tables.scheduled_nudges = [{ id: 'nudge', user_id: user.user_id, about_name: 'Classmate', fire_at: IST(date, '11:30').toISOString() }];
+    const result = await run(db, { allowErrors: true });
+    expect(result.errors).toEqual([['class-reminders: skipping config-dependent notifications —', 'Config unavailable']]);
+    expect(db.tables.notifications.map(row => row.type).sort()).toEqual(['free_nudge', 'meetup_reminder']);
+  });
+
+  it('retains combined-section metadata but strips the legacy bulk roster from the cache', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(IST('2026-12-08', '11:30'));
+    const db = world();
+    db.feed = { CLASSES, LEGEND, STUDENTS: { "test-fixture": { CRM: "Single" } } };
+    await run(db);
+    expect(db.tables.schedule_cache[0].payload.COMBINED_SECTIONS).toEqual(['CRM']);
+    expect(db.tables.schedule_cache[0].payload).not.toHaveProperty('STUDENTS');
+  });
+
+  it('agrees on the moved effective session across browser export, live calendar, and reminder push', async () => {
+    const date = '2026-12-08';
+    vi.useFakeTimers(); vi.setSystemTime(IST(date, '11:45'));
+    const bundledRow = CLASSES.find(row => row.code === 'BAV' && row.section === 'A' && row.date === date && row.start === '12:00');
+    const original = { ...bundledRow, room: '' };
+    const feed = { CLASSES: [original], LEGEND, COMBINED_SECTIONS };
+    const classOverrides = { [date]: { 'BAV_A@12:00': { start: '12:15', end: '13:45' } } };
+    let browserSchedule;
+    vi.stubGlobal('fetch', async () => Response.json(feed));
+    try {
+      browserSchedule = await fetchSchedule();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const effective = overrides.applyClassOverrides(
+      browserSchedule.CLASSES,
+      classOverrides,
+    );
+    const browser = filterEventsForExport(effective, { BAV: 'A' }, { timeframe: 'all', legend: LEGEND });
+    const query = { courses: 'BAV', sections: 'BAV:A' };
+    const live = calendarEvents(feed, query, classOverrides);
+    expect(live).toHaveLength(1);
+    expect(browser[0]).toMatchObject({ start: '12:15', room: 'A01' });
+    expect(live[0]).toMatchObject({ start: browser[0].start, room: browser[0].room });
+    const ics = buildCalendar(live, query);
+    expect(ics).toContain('UID:20261208-BAV-120000-A@termflow.tech');
+    expect(ics).toContain('LOCATION:A01');
+
+    const db = world({ flags: { classOverrides }, users: [USERS[0]] });
+    db.feed = feed;
+    await run(db);
+    const reminder = db.tables.notifications[0];
+    expect(reminder.data).toMatchObject({ start: live[0].start, room: live[0].room, original_start: '12:00' });
+    const { url } = presentation.buildPushPayload(reminder);
+    expect(pushSessionFromParams(new URL(url, 'https://app.invalid').searchParams)).toMatchObject({
+      date, code: 'BAV', section: 'A', start: '12:15', originalStart: '12:00',
+    });
   });
 });

@@ -3,7 +3,7 @@ import { createPetDirector, RIGGED_PETS } from '../lib/petDirector.js';
 import { usePetTransitions } from './usePetTransitions.js';
 import { usePetBeat } from './usePetBeat.js';
 
-export function usePetPerformance(mood, enabled, petKey, reaction, signatures = true, reactionId = 0, socialCue = null, paired = false, habitatCue = null, onActivity = null, welcomeCue = null) {
+export function usePetPerformance(mood, enabled, petKey, reaction, signatures = true, reactionId = 0, socialCue = null, paired = false, habitatCue = null, onActivity = null, welcomeCue = null, entryGesture = null) {
   const rigged = RIGGED_PETS.has(petKey);
   const beat = usePetBeat(mood, enabled && signatures && !rigged, petKey, reaction);
   const [pose, setPose] = useState({ action: '', source: 'idle', petKey });
@@ -25,13 +25,14 @@ export function usePetPerformance(mood, enabled, petKey, reaction, signatures = 
     document.addEventListener('visibilitychange', sync);
     media?.addEventListener?.('change', sync);
     sync();
+    if (entryGesture) engine.gesture(entryGesture);
     return () => {
       director.current = null;
       engine.stop();
       document.removeEventListener('visibilitychange', sync);
       media?.removeEventListener?.('change', sync);
     };
-  }, [rigged, enabled, petKey]);
+  }, [rigged, enabled, petKey, entryGesture]);
   useEffect(() => { director.current?.update({ mood, reaction, reactionId, paired, autonomous: signatures }); }, [mood, reaction, signatures, reactionId, paired]);
   useEffect(() => { if (socialCue) director.current?.social(socialCue); }, [socialCue]);
   useEffect(() => { if (habitatCue) director.current?.habitat(habitatCue); else director.current?.cancelHabitat(); }, [habitatCue]);

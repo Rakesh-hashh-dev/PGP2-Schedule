@@ -1,12 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import "./styles.css";
-import "./styles/pet-personality.css";
-import "./styles/luna.css";
-import "./styles/pet-art.css";
-import "./styles/pet-rig.css";
-import "./styles/pet-finish.css";
-import "./styles/pet-sleep.css";
 import "./styles/freeday.css";
 import "./styles/motion-details.css";
 import "./styles/premium-polish.css";
@@ -16,6 +10,8 @@ import StartupGreeting from "./components/StartupGreeting.jsx";
 import PetFinishDefs from "./components/PetFinishDefs.jsx";
 import RootErrorBoundary from "./components/RootErrorBoundary.jsx";
 import { initSentry } from "./lib/sentry.js";
+import { loadMobileV2Styles } from "./lib/mobileV2Styles.js";
+import { readMobileUiVersion, supportsV2Viewport } from "./hooks/useMobileUiVersion.js";
 
 initSentry();
 
@@ -36,8 +32,14 @@ function loadWithRetry(importFn, retries = 2, delay = 800) {
   });
 }
 
+// A device that chose the v2 mobile layout needs its stylesheet before the
+// first app paint; start it first so its <link> precedes the app's CSS.
+const v2StylesPromise = readMobileUiVersion() === "v2" && supportsV2Viewport()
+  ? loadMobileV2Styles().catch(() => {}) // unstyled v2 beats no app at all
+  : null;
 // Start fetching ClerkApp immediately so LCP isn't delayed by the lazy boundary
-const clerkAppPromise = loadWithRetry(() => import("./ClerkApp.jsx"));
+const appModulePromise = loadWithRetry(() => import("./ClerkApp.jsx"));
+const clerkAppPromise = v2StylesPromise ? Promise.all([appModulePromise, v2StylesPromise]).then(([mod]) => mod) : appModulePromise;
 const ClerkApp = lazy(() => clerkAppPromise);
 
 // registerSW returns the update fn — onNeedRefresh receives no arguments

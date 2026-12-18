@@ -1,6 +1,7 @@
 // Pure helpers for the admin Term Rollover wizard (AdminTermRollover.jsx).
 // Nothing here touches the network, files or Supabase: the wizard can only
 // *generate* the code changes and run read-only checks; the owner applies them.
+import { allocationMetadata } from "../../supabase/functions/_shared/allocationMetadata.js";
 
 const ROMAN = [["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]];
 export function romanToInt(roman) {
@@ -24,28 +25,28 @@ export const EXPECTED_SECTIONS = ["A", "B", "Single"];
 const TOLERATED_SECTIONS = new Set([...EXPECTED_SECTIONS, "All"]);
 
 /**
- * Read-only pre-flight over a raw feed payload ({ TERM, LEGEND, CLASSES, STUDENTS }).
+ * Read-only pre-flight over timetable rows and aggregate roster metadata.
  * `config` carries the term-specific hacks currently in the repo so stale
  * entries can be flagged: { areaMap, singleCodes (Set|array), endTermWindow }.
  */
 export function preflightFeed(feed, config = {}) {
   const legend = feed?.LEGEND || {};
   const classes = Array.isArray(feed?.CLASSES) ? feed.CLASSES : [];
-  const students = Object.values(feed?.STUDENTS || {});
+  const { summary } = allocationMetadata(feed);
   const legendCodes = Object.keys(legend);
 
   const sectionCounts = {};
   const bump = value => { const k = value === undefined || value === null || value === "" ? "(blank)" : String(value); sectionCounts[k] = (sectionCounts[k] || 0) + 1; };
   for (const c of classes) if (c?.type === "class" || c?.type === "exam") bump(c.section);
   const enrolments = Object.fromEntries(legendCodes.map(code => [code, 0]));
-  for (const map of students) {
-    for (const [code, section] of Object.entries(map || {})) {
-      bump(section);
-      if (code in enrolments && section) enrolments[code] += 1;
-    }
+  for (const [section, count] of Object.entries(summary.bySection || {})) {
+    sectionCounts[section] = (sectionCounts[section] || 0) + count;
+  }
+  for (const code of legendCodes) {
+    enrolments[code] = Object.values(summary.byCourse?.[code] || {}).reduce((sum, count) => sum + count, 0);
   }
   const unexpectedSections = Object.keys(sectionCounts).filter(s => !TOLERATED_SECTIONS.has(s));
-  const zeroEnrolment = legendCodes.filter(code => enrolments[code] === 0);
+  const zeroEnrolment = summary.studentCount ? legendCodes.filter(code => enrolments[code] === 0) : [];
 
   const classCodes = new Set(classes.filter(c => c?.type === "class" && c.code).map(c => c.code));
   const classesNotInLegend = [...classCodes].filter(code => !legend[code]);
@@ -62,7 +63,7 @@ export function preflightFeed(feed, config = {}) {
     : null;
 
   return {
-    term, studentCount: students.length, classCount: classes.length, legendCount: legendCodes.length,
+    term, studentCount: summary.studentCount, classCount: classes.length, legendCount: legendCodes.length,
     sectionCounts, unexpectedSections, zeroEnrolment, enrolments,
     classesNotInLegend, missingAreas, staleAreas, staleSingleCodes, endTermProblem,
   };
@@ -104,7 +105,7 @@ ${legendLines}
   },`;
   const commands = [
     `# 1. Archive the live term (run BEFORE running "npm run snapshot" for the new term)`,
-    `node -e "const s=require('fs').readFileSync('src/data/schedule.js','utf8').split('\\n').filter(l=>!l.startsWith('export const STUDENTS')).join('\\n');require('fs').writeFileSync('src/data/archive/${file}',s)"`,
+    `node -e "const s=require('fs').readFileSync('src/data/schedule.js','utf8').split('\\n').filter(l=>/^export const (TERM|LEGEND|CLASSES)=/.test(l)).join('\\n');require('fs').writeFileSync('src/data/archive/${file}',s+'\\n')"`,
   ];
   return { file, entry, commands: commands.join("\n"), indexNote: `Append this object to ARCHIVED_TERMS in src/data/archive/index.js (keep the list in term order):` };
 }

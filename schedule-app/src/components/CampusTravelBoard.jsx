@@ -8,6 +8,7 @@ import {
   TravelIllustrationSVG,
 } from "./PremiumSVGs.jsx";
 import { supabase } from "../lib/supabase.js";
+import { exportTravelCalendar, travelTitle } from "../lib/meetupCalendar.js";
 
 // ── Constants ──────────────────────────────────────────────────────────────
 const PLACES = [
@@ -69,7 +70,9 @@ function ModeIcon({ mode, size = 15 }) {
   return <MapPin size={size} />;
 }
 
-function TripCard({ trip, onWhatsApp, onShare, onDelete, isMine }) {
+function TripCard({ trip, onWhatsApp, onShare, onDelete, isMine, onCalendar, onSplitDraft }) {
+  const [personallyConfirmed, setPersonallyConfirmed] = useState(false);
+  const confirmed = isMine || personallyConfirmed;
   const isLowSeats = trip.seats === 1;
   const isFlight = /flight|air|6e|ai|uk|sg|qp|indigo|air\s*india|vistara|akasa/i.test(trip.onward || "");
   return (
@@ -137,6 +140,11 @@ function TripCard({ trip, onWhatsApp, onShare, onDelete, isMine }) {
             </button>
           )}
         </div>
+      </div>
+      <div className="tv-actions tv-plan-actions">
+        {!isMine && !confirmed && <button type="button" className="tv-share-btn" onClick={() => setPersonallyConfirmed(true)}>I’ve confirmed this ride</button>}
+        {confirmed && <button type="button" className="tv-share-btn" onClick={() => onCalendar(trip)}>Add to calendar</button>}
+        {confirmed && onSplitDraft && <button type="button" className="tv-share-btn" onClick={() => onSplitDraft({ description: travelTitle(trip), date: trip.journey_date, category: "travel" })}>Draft in Split</button>}
       </div>
     </div>
   );
@@ -329,7 +337,7 @@ function PostModal({ onClose, onPost }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-export default function CampusTravelBoard({ userId, userName }) {
+export default function CampusTravelBoard({ userId, userName, onSplitDraft }) {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -581,6 +589,8 @@ export default function CampusTravelBoard({ userId, userName }) {
                 onWhatsApp={handleWhatsApp}
                 onShare={handleShare}
                 onDelete={handleDelete}
+                onCalendar={journey => { exportTravelCalendar(journey).catch(e => setError(e.message || "Could not export the journey.")); }}
+                onSplitDraft={onSplitDraft}
               />
             ))}
           </div>

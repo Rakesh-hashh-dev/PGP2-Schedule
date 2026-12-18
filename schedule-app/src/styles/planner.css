@@ -453,6 +453,8 @@
 }
 
 .tv-actions { display: flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
+.tv-plan-actions { flex-wrap: wrap; margin: 8px 0 0; }
+.tv-plan-actions .tv-share-btn { min-height: 40px; }
 .tv-share-btn {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 6px 11px; border-radius: 999px; min-height: 32px;
@@ -707,3 +709,17 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ── Focus timer card ── */
+.planner-focus-card { margin-bottom: 16px; }
+.planner-focus-clock { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 12px; background: var(--violet-dim, rgba(109, 91, 208, .12)); color: var(--violet); font: 800 1.05rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.planner-focus-track { height: 6px; border-radius: 99px; background: var(--surface); overflow: hidden; }
+.planner-focus-track i { display: block; height: 100%; border-radius: inherit; background: var(--violet); transition: width 1s linear; }
+.planner-focus-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; }
+.planner-focus-foot p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.planner-focus-xp { display: inline-flex; align-items: center; gap: 5px; color: var(--violet); font-weight: 700; }
+.planner-focus-btn { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; padding: 10px 14px; border: 0; border-radius: 10px; background: var(--text); color: var(--card); font: 750 .8rem var(--body); cursor: pointer; }
+.planner-focus-btn.is-stop { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+.planner-focus-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .planner-focus-track i { transition: none; } }
+@media (max-width: 540px) { .planner-focus-foot { flex-direction: column; align-items: stretch; } }

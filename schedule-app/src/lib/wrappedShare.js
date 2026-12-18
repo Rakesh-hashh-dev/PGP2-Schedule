@@ -1,5 +1,5 @@
 export const WRAPPED_SHARE_SLIDES = [
-  { id: "summary", label: "Big picture", description: "Hours, attendance and courses" },
+  { id: "summary", label: "Big picture", description: "Classroom hours and courses" },
   { id: "workload", label: "Workload", description: "Your week-by-week class rhythm" },
   { id: "attendance", label: "Attendance", description: "Present, skipped and unmarked" },
   { id: "highlights", label: "Highlights", description: "The moments that defined the term" },
@@ -136,16 +136,20 @@ function drawMetric(ctx, x, y, width, value, label, color = COLORS.text) {
   drawWrappedText(ctx, label, x + 34, y + 132, width - 68, 36, 2);
 }
 
-function drawSummary(ctx, stats) {
+function drawSummary(ctx, stats, includeAttendance) {
   ctx.fillStyle = COLORS.text;
-  ctx.font = "800 88px 'Bricolage Grotesque', Inter, system-ui, sans-serif";
-  ctx.fillText("Your term had range.", 78, 410);
+  ctx.font = "800 78px 'Bricolage Grotesque', Inter, system-ui, sans-serif";
+  ctx.fillText("Your term in numbers", 78, 410);
   ctx.fillStyle = COLORS.muted;
   ctx.font = "500 31px Inter, system-ui, sans-serif";
-  drawWrappedText(ctx, "A snapshot of where your time went and how consistently you showed up.", 78, 525, WIDTH - 156, 44, 3);
+  drawWrappedText(ctx, "The time you spent in class and the courses that filled it.", 78, 525, WIDTH - 156, 44, 3);
 
   drawMetric(ctx, 78, 700, 446, stats.totalHrs, "hours in the classroom", COLORS.violet);
-  drawMetric(ctx, 556, 700, 446, stats.attendancePct === null ? "—" : `${stats.attendancePct}%`, "attendance on marked sessions", COLORS.green);
+  if (includeAttendance) {
+    drawMetric(ctx, 556, 700, 446, stats.attendancePct === null ? "—" : `${stats.attendancePct}%`, `attendance · ${stats.marked} of ${stats.heldSessions} marked`, COLORS.green);
+  } else {
+    drawMetric(ctx, 556, 700, 446, `${stats.busiestWeek.hours}h`, "in your busiest week", COLORS.green);
+  }
   drawMetric(ctx, 78, 952, 446, stats.heldSessions, "classes completed", COLORS.blue);
   drawMetric(ctx, 556, 952, 446, stats.courseCount, "courses in your schedule", COLORS.amber);
 
@@ -322,13 +326,13 @@ function drawHighlights(ctx, stats) {
   ctx.fillText("The moments", 78, 410);
   ctx.fillStyle = COLORS.muted;
   ctx.font = "500 30px Inter, system-ui, sans-serif";
-  ctx.fillText("Useful extremes from your term", 78, 505);
+  ctx.fillText("The busiest week and the days that stood out", 78, 505);
 
   const moments = [
+    { value: `${stats.totalHours} hours`, label: "Classroom time", note: `${stats.heldSessions} completed classes`, color: COLORS.blue },
+    stats.busiestWeek ? { value: `${stats.busiestWeek.hours} hours`, label: "Peak week", note: stats.busiestWeek.rangeLabel, color: COLORS.violet } : null,
     stats.busiestDay ? { value: `${stats.busiestDay.count} classes`, label: "Heaviest day", note: stats.busiestDay.label, color: COLORS.coral } : null,
-    stats.longestPresentStreak ? { value: `${stats.longestPresentStreak.count} in a row`, label: "Confirmed attendance streak", note: "Only consecutively marked-present classes count", color: COLORS.green } : null,
-    stats.earliest ? { value: stats.earliest.time, label: "Earliest start", note: `Survived ${stats.earliest.count} time${stats.earliest.count === 1 ? "" : "s"}`, color: COLORS.amber } : null,
-    stats.mostSkipped ? { value: `${stats.mostSkipped.absent} skips`, label: stats.mostSkipped.code, note: stats.mostSkipped.name, color: COLORS.violet } : null,
+    stats.earliest ? { value: stats.earliest.time, label: "Earliest start", note: `${stats.earliest.count} class${stats.earliest.count === 1 ? "" : "es"} at this time`, color: COLORS.amber } : null,
   ].filter(Boolean).slice(0, 4);
 
   moments.forEach((moment, index) => {
@@ -346,7 +350,7 @@ function drawHighlights(ctx, stats) {
   });
 }
 
-export function drawWrappedSlide(slideId, stats, termLabel, userName, page = 1, total = 1, themeId = "aurora") {
+export function drawWrappedSlide(slideId, stats, termLabel, userName, page = 1, total = 1, themeId = "aurora", includeAttendance = false) {
   const previousColors = COLORS;
   COLORS = themeColors(themeId);
   const canvas = document.createElement("canvas");
@@ -354,21 +358,21 @@ export function drawWrappedSlide(slideId, stats, termLabel, userName, page = 1, 
   canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d");
   drawBackground(ctx);
-  const slide = WRAPPED_SHARE_SLIDES.find((item) => item.id === slideId) || WRAPPED_SHARE_SLIDES[0];
+  const slide = WRAPPED_SHARE_SLIDES.find((item) => item.id === slideId && (item.id !== "attendance" || includeAttendance)) || WRAPPED_SHARE_SLIDES[0];
   drawHeader(ctx, termLabel, userName, slide.label);
 
   if (slide.id === "workload") drawWorkload(ctx, stats);
   else if (slide.id === "attendance") drawAttendance(ctx, stats);
   else if (slide.id === "highlights") drawHighlights(ctx, stats);
-  else drawSummary(ctx, stats);
+  else drawSummary(ctx, stats, includeAttendance);
 
   drawFooter(ctx, page, total);
   COLORS = previousColors;
   return canvas;
 }
 
-export function createWrappedPreview(slideId, stats, termLabel, userName, themeId = "aurora") {
-  const source = drawWrappedSlide(slideId, stats, termLabel, userName, 1, 1, themeId);
+export function createWrappedPreview(slideId, stats, termLabel, userName, themeId = "aurora", includeAttendance = false, page = 1, total = 1) {
+  const source = drawWrappedSlide(slideId, stats, termLabel, userName, page, total, themeId, includeAttendance);
   const preview = document.createElement("canvas");
   preview.width = 216;
   preview.height = 384;
@@ -380,14 +384,14 @@ function canvasBlob(canvas) {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
 
-export async function buildWrappedShareFiles(slideIds, stats, termLabel, userName, themeId = "aurora") {
-  const ids = slideIds.length ? slideIds : ["summary"];
+export async function buildWrappedShareFiles(slideIds, stats, termLabel, userName, themeId = "aurora", includeAttendance = false) {
+  const ids = slideIds.filter((id) => id !== "attendance" || includeAttendance);
   const files = [];
   for (let index = 0; index < ids.length; index++) {
     const id = ids[index];
-    const canvas = drawWrappedSlide(id, stats, termLabel, userName, index + 1, ids.length, themeId);
+    const canvas = drawWrappedSlide(id, stats, termLabel, userName, index + 1, ids.length, themeId, includeAttendance);
     const blob = await canvasBlob(canvas);
-    if (!blob) continue;
+    if (!blob) throw new Error("A story image could not be created.");
     const name = `termflow-wrapped-${String(index + 1).padStart(2, "0")}-${id}.png`;
     files.push({ name, blob, file: typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null });
   }

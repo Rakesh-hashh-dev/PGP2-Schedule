@@ -34,28 +34,24 @@ function parseScheduleExport(source, name) {
   return JSON.parse(match[1]);
 }
 
-/** Term length and a median student's class dates, from the bundled schedule. */
+/** Term length and a representative student load derived from aggregate counts. */
 export function termShape() {
   const src = readFileSync(resolve(root, "src/data/schedule.js"), "utf8");
   const CLASSES = parseScheduleExport(src, "CLASSES");
-  const STUDENTS = parseScheduleExport(src, "STUDENTS");
+  const roster = parseScheduleExport(src, "ROSTER_SUMMARY");
   const TERM = parseScheduleExport(src, "TERM");
 
-  const bySection = {};
-  for (const c of CLASSES) {
-    if (c.type !== "class") continue;
-    (bySection[c.code + "|" + c.section] ||= []).push(c.date);
+  const classes = CLASSES.filter(c => c.type === "class").sort((a, b) => a.date.localeCompare(b.date));
+  const dates = [];
+  let expectedAttendance = 0;
+  for (const row of classes) {
+    expectedAttendance += (roster.byCourse[row.code]?.[row.section] || 0) / (roster.studentCount || 1);
+    if (Math.round(expectedAttendance) > dates.length) dates.push(row.date);
   }
-  const loads = Object.values(STUDENTS).map(alloc => {
-    const dates = [];
-    for (const [code, sec] of Object.entries(alloc)) dates.push(...(bySection[code + "|" + sec] || []));
-    return dates.sort();
-  });
-  loads.sort((a, b) => a.length - b.length);
 
   const start = new Date(TERM.start);
   const days = Math.round((new Date(TERM.end) - start) / 86_400_000) + 1;
-  return { term: TERM, start, days, median: loads[Math.floor(loads.length / 2)] };
+  return { term: TERM, start, days, median: dates };
 }
 
 /**

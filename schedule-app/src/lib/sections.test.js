@@ -85,16 +85,15 @@ describe("against the shipped snapshot", () => {
     // students happen to be allocated today. If this starts failing, a NEW
     // allocation mismatch has appeared upstream: fix it in the sheet, and
     // only then update this expectation.
-    const flagged = new Set();
-    for (const alloc of Object.values(snap.STUDENTS)) {
-      for (const code of provisionalSectionCodes(alloc, taught)) flagged.add(code);
-    }
-    expect([...flagged]).toEqual([]);
+    const allocations = Object.entries(snap.ROSTER_SUMMARY.byCourse).flatMap(([code, counts]) =>
+      Object.keys(counts).map(section => ({ [code]: section })));
+    expect(allocations.length).toBeGreaterThan(0);
+    for (const allocation of allocations) expect([...provisionalSectionCodes(allocation, taught)]).toEqual([]);
   });
 
   it("would have hidden every ECOM class without the guard", () => {
-    const ecomStudents = Object.values(snap.STUDENTS).filter(a => a.ECOM !== undefined);
-    expect(ecomStudents.length).toBeGreaterThan(100);
+    const ecomCount = Object.values(snap.ROSTER_SUMMARY.byCourse.ECOM).reduce((sum, count) => sum + count, 0);
+    expect(ecomCount).toBeGreaterThan(100);
     // Under the plain filter, a "Single" allocation matches no ECOM row at all.
     const ecom = snap.CLASSES.filter(c => c.type === "class" && c.code === "ECOM");
     const wouldSee = ecom.filter(c => c.section === "Single" || c.section === "All");

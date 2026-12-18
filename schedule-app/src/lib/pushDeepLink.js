@@ -1,8 +1,17 @@
-// Only validated session identifiers reach the timetable's focus selector.
-export function pushSessionFromParams(params) {
-  const date = params.get("date") || "";
-  const code = params.get("code") || "";
-  const start = params.get("start") || "";
-  if (params.get("view") !== "fullSchedule" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^[\w -]{1,80}$/.test(code) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start)) return null;
-  return { date, code, start };
+export { notificationFocusFromParams, pushSessionFromParams, scheduleAnnouncementFocus, scheduleNotificationSession } from "../../supabase/functions/_shared/notificationRoutes.js";
+
+export function matchingSessionCard(cards, { date, code, start, section, originalStart }) {
+  if (!date || !code || !start) return null;
+  const eligible = cards.filter(card => !section || [section, "Single", "All", ""].includes(card.dataset.classSection || ""));
+  const prefix = date + "-" + code + "-";
+  const choosesOne = candidates => {
+    const exact = section ? candidates.filter(card => card.dataset.classSection === section) : [];
+    const matches = exact.length ? exact : candidates;
+    return matches.length === 1 ? matches[0] : null;
+  };
+  if (originalStart) {
+    const original = eligible.filter(({ dataset }) => dataset.classKey.startsWith(prefix) && dataset.classOriginalStart === originalStart);
+    if (original.length) return choosesOne(original);
+  }
+  return choosesOne(eligible.filter(({ dataset }) => dataset.classKey === prefix + start));
 }

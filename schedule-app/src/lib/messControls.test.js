@@ -1,10 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_CONTROLS, validateControls, normalizeControls } from './controlsSchema.js';
 import { resolveMenu, resolveMealTimes, activeNotices, istDate, istMinutes } from './messControls.js';
+import { mondayOf, nextFavouriteMeal } from './messView.js';
 const base = { 1: { breakfast: ['Toast'], lunch: ['Rice'], snacksW13: ['Chaat'], snacksW24: ['Noodles'], dinner: ['Dal'] } };
 const date = new Date('2026-11-02T12:00:00+05:30');
 const config = patch => ({ ...structuredClone(DEFAULT_CONTROLS.mess), ...patch });
 describe('mess controls', () => {
+  it('opens the next week for a favourite after the final Sunday meal', () => {
+    const sundayNight = new Date('2026-11-01T23:00:00+05:30');
+    const meals = () => [{ id: 'dinner', label: 'Dinner', start: '19:00', end: '21:00' }];
+    const menu = (_day, when) => ({ dinner: [istDate(when) === '2026-11-02' ? 'Special Dal' : 'Dal'] });
+    const next = nextFavouriteMeal(sundayNight, new Set(['special dal']), menu, meals);
+    expect(next).toMatchObject({ dayKey: '2026-11-02', offset: 1, dishes: ['Special Dal'] });
+    expect(istDate(mondayOf(next.date))).toBe('2026-11-02');
+  });
   it('resolves fallback, feed, weekly and date changes in order', () => {
     const feed = { 1: { lunch: ['Sheet rice'] } };
     expect(resolveMenu(base, feed, date, config({})).lunch).toEqual(['Sheet rice']);

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import "../styles/placements.css";
-import { Briefcase, Plus, Trash2, Pencil, ExternalLink, CalendarClock, X } from "lucide-react";
+import { Briefcase, Plus, Trash2, Pencil, ExternalLink, CalendarClock, Cloud, X } from "lucide-react";
 import { EmptyState } from "./ui.jsx";
+import { usePlacementBackup } from "../hooks/usePlacementBackup.js";
 import {
-  STAGES, loadPlacements, savePlacements, normalizeApplication, upcomingDeadlines,
+  STAGES, normalizeApplication, upcomingDeadlines,
   stageCounts, isOpen, daysBetween, newId,
 } from "../lib/placements.js";
 
@@ -56,13 +57,65 @@ function Editor({ initial, onSave, onCancel }) {
   );
 }
 
-export default function PlacementsPage() {
-  const [items, setItems] = useState(() => loadPlacements());
-  const [filter, setFilter] = useState("All");
-  const [editing, setEditing] = useState(null); // null | "new" | Application
-  const today = todayLocalISO();
+function BackupVersion({ label, item }) {
+  return <details>
+    <summary>{label}{item ? ` · ${item.stage}` : ' · Removed'}</summary>
+    {item && <div className="pl-backup-version">
+      <strong>{item.company}{item.role ? ` · ${item.role}` : ''}</strong>
+      {item.deadline && <span>{item.deadlineNote || 'Deadline'} · {item.deadline}</span>}
+      {item.notes && <p>{item.notes}</p>}
+      {item.links?.map(({ label: name, url }, index) => <span key={`${url}-${index}`}>{name ? `${name} · ` : ''}{url}</span>)}
+    </div>}
+  </details>;
+}
 
-  useEffect(() => { savePlacements(items); }, [items]);
+function BackupPanel({ backup, userId }) {
+  const { store, status, storageError, enable, resolve, retry } = backup;
+  const pendingCount = Object.keys(store.pending).length;
+  const conflicts = Object.values(store.conflicts);
+  const message = !store.enabled ? "Keep applications on this device or back them up to your signed-in account."
+    : status === "offline" ? "Offline. Saved changes will back up when you reconnect."
+    : status === "error" ? "Backup couldn’t reach your account. Try syncing again."
+    : status === "syncing" ? "Backing up applications…"
+    : conflicts.length ? "Review competing changes to complete your backup."
+    : pendingCount ? "Changes are waiting to back up."
+    : status === "saved" ? "Applications are backed up to your account."
+    : "Private backup is enabled on this device.";
+  return <section className="pl-backup pl-card" aria-label="Private backup">
+    <div className="pl-backup-header">
+      <div>
+        <h2><Cloud size={16} aria-hidden="true" /> Private backup</h2>
+        <p role="status">{message}</p>
+        {storageError && <p role="alert">Browser storage is unavailable. Keep this page open until your changes are backed up.</p>}
+      </div>
+      {userId && (store.enabled
+        ? <button className="pl-btn" type="button" onClick={() => void retry()} disabled={status === "syncing"}>Sync now</button>
+        : <button className="pl-btn" type="button" onClick={() => void enable()}>Enable private backup</button>)}
+    </div>
+    {!store.enabled && userId && <p>Enable on each device where you want to sync. Your notes and links are included.</p>}
+    {conflicts.length > 0 && <ul className="pl-backup-conflicts">
+      {conflicts.map(remote => {
+        const local = Object.hasOwn(store.pending, remote.id) ? store.pending[remote.id].item : null;
+        return <li key={remote.id}>
+          <strong>{local?.company || remote.item?.company || "Application"}</strong>
+          <BackupVersion label="On this device" item={local} />
+          <BackupVersion label="In your backup" item={remote.item} />
+          <div className="pl-actions">
+            <button type="button" className="pl-btn" onClick={() => void resolve(remote.id, false)}>Use backed-up version</button>
+            <button type="button" className="pl-btn pl-btn-primary" onClick={() => void resolve(remote.id, true)}>Keep my change</button>
+          </div>
+        </li>;
+      })}
+    </ul>}
+  </section>;
+}
+
+export default function PlacementsPage({ userId }) {
+  const backup = usePlacementBackup(userId);
+  const { items, versions } = backup.store;
+  const [filter, setFilter] = useState("All");
+  const [editing, setEditing] = useState(null);
+  const today = todayLocalISO();
 
   const counts = useMemo(() => stageCounts(items), [items]);
   const upcoming = useMemo(() => upcomingDeadlines(items, today, 14), [items, today]);
@@ -71,22 +124,24 @@ export default function PlacementsPage() {
     .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || (a.deadline || "9999").localeCompare(b.deadline || "9999") || a.company.localeCompare(b.company)),
   [items, filter]);
 
-  const save = app => {
-    setItems(list => list.some(a => a.id === app.id) ? list.map(a => a.id === app.id ? app : a) : [app, ...list]);
+  const savedVersion = id => Object.hasOwn(versions, id) ? versions[id] : 0;
+  const save = async app => {
+    await backup.update(app.id, app, editing?.version);
     setEditing(null);
   };
-  const setStage = (id, stage) => setItems(list => list.map(a => a.id === id ? { ...a, stage, updatedAt: new Date().toISOString() } : a));
-  const remove = app => { if (window.confirm(`Remove ${app.company}?`)) setItems(list => list.filter(a => a.id !== app.id)); };
+  const setStage = (id, stage) => backup.update(id, current => current && { ...current, stage, updatedAt: new Date().toISOString() });
+  const remove = app => { if (window.confirm(`Remove ${app.company}?`)) void backup.update(app.id, null, savedVersion(app.id)); };
 
   return (
     <div className="pl-page">
       <header className="pl-head">
         <h1><Briefcase size={20} /> Placements</h1>
-        <button type="button" className="pl-btn pl-btn-primary" onClick={() => setEditing("new")}><Plus size={14} /> Add</button>
+        <button type="button" className="pl-btn pl-btn-primary" onClick={() => setEditing({ app: null })}><Plus size={14} /> Add</button>
       </header>
-      <p className="pl-sub">Track applications, stages and deadlines. Stored on this device.</p>
+      <p className="pl-sub">Track applications, stages and deadlines.</p>
 
-      {editing && <Editor initial={editing === "new" ? null : editing} onSave={save} onCancel={() => setEditing(null)} />}
+      {editing && <Editor initial={editing.app} onSave={save} onCancel={() => setEditing(null)} />}
+      <BackupPanel backup={backup} userId={userId} />
 
       {upcoming.length > 0 && (
         <section className="pl-card" aria-label="Upcoming deadlines">
@@ -113,7 +168,7 @@ export default function PlacementsPage() {
       )}
 
       {items.length === 0 && !editing && (
-        <EmptyState icon={Briefcase} title="No applications yet" sub="Add companies you are applying to and track each stage here." action={<button type="button" className="pl-btn pl-btn-primary" onClick={() => setEditing("new")}>Add application</button>} />
+        <EmptyState icon={Briefcase} title="No applications yet" sub="Add companies you are applying to and track each stage here." action={<button type="button" className="pl-btn pl-btn-primary" onClick={() => setEditing({ app: null })}>Add application</button>} />
       )}
 
       <ul className="pl-list">
@@ -136,7 +191,7 @@ export default function PlacementsPage() {
               </div>
               <div className="pl-item-side">
                 <select aria-label={`Stage for ${app.company}`} value={app.stage} onChange={e => setStage(app.id, e.target.value)}>{STAGES.map(s => <option key={s}>{s}</option>)}</select>
-                <button type="button" className="pl-icon-btn" onClick={() => setEditing(app)} aria-label={`Edit ${app.company}`}><Pencil size={15} /></button>
+                <button type="button" className="pl-icon-btn" onClick={() => setEditing({ app, version: savedVersion(app.id) })} aria-label={`Edit ${app.company}`}><Pencil size={15} /></button>
                 <button type="button" className="pl-icon-btn" onClick={() => remove(app)} aria-label={`Remove ${app.company}`}><Trash2 size={15} /></button>
               </div>
             </li>

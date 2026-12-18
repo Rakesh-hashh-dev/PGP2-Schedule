@@ -6,16 +6,16 @@ import { saveCircleExpense, saveDefaultShares } from "../../lib/splitCloud.js";
 import { Modal } from "./SplitUI.jsx";
 import { useReceipt } from "../../lib/useSplitReceipt.js";
 
-export default function ExpenseForm({ userId, userName, group, members, existing, existingShares, advanced = false, onClose, onSaved, onGroupChanged }) {
+export default function ExpenseForm({ userId, userName, group, members, existing, existingShares, draft, advanced = false, onClose, onSaved, onGroupChanged }) {
   const base = currencyCode(group.currency);
   const original = existing?.original_shares || Object.fromEntries((existingShares || []).map(s => [s.user_id, toPaise(s.amount)]));
-  const [description, setDescription] = useState(existing?.description || "");
+  const [description, setDescription] = useState(existing?.description || draft?.description || "");
   const [amount, setAmount] = useState(existing ? String(existing.original_amount || existing.amount) : "");
   const [currency, setCurrency] = useState(existing?.original_currency || base);
   const [rate, setRate] = useState(String(existing?.exchange_rate || 1));
   const [paidBy, setPaidBy] = useState(existing?.paid_by || userId);
-  const [category, setCategory] = useState(existing?.category || "food");
-  const [date, setDate] = useState(existing?.expense_date || existing?.created_at?.slice(0, 10) || dayToday());
+  const [category, setCategory] = useState(existing?.category || draft?.category || "food");
+  const [date, setDate] = useState(existing?.expense_date || existing?.created_at?.slice(0, 10) || (validDate(draft?.date) ? draft.date : dayToday()));
   const [notes, setNotes] = useState(existing?.notes || "");
   const [splitType, setSplitType] = useState(existing?.item_details?.length ? "items" : existing ? "exact" : Object.keys(group.default_shares || {}).length ? "shares" : "equal");
   const [participants, setParticipants] = useState(() => new Set(existing ? Object.keys(original) : members.map(m => m.id)));

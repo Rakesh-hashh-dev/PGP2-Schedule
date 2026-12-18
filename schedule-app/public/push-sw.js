@@ -1,4 +1,8 @@
 /* Imported by Workbox. Supports legacy { title, body, url, cta } payloads too. */
+self.addEventListener("activate", (event) => {
+  event.waitUntil(Promise.all(["supabase-api", "supabase-api-v2"].map(name => caches.delete(name))));
+});
+
 function notificationUrl(raw) {
   try {
     const url = new URL(typeof raw === "string" ? raw : "/", self.location.origin);

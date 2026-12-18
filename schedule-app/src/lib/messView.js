@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Coffee, Utensils, Cookie, Moon } from "lucide-react";
-import { loadMessFavourites, saveMessFavourites } from "../data/messMenu.js";
+import { favouritesInMenu, getMealTimes, getMenuForDay, loadMessFavourites, saveMessFavourites } from "../data/messMenu.js";
 import { fetchMealStats, fetchMyRatings, setMealRating } from "./messRatings.js";
+import { istDate, istDay, istMinutes } from "./messControls.js";
 
 // Shared, non-component helpers for the mess-menu UI. Kept out of the component
 // files so Fast Refresh stays happy (component files may only export components).
@@ -9,13 +10,10 @@ import { fetchMealStats, fetchMyRatings, setMealRating } from "./messRatings.js"
 export const MEAL_ICONS = { breakfast: Coffee, lunch: Utensils, snacks: Cookie, dinner: Moon };
 export const WEEK_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-// Monday of the week containing `d` (local time, doesn't mutate `d`)
+// Monday at noon in the campus timezone, independent of the viewer's clock.
 export function mondayOf(d) {
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  const m = new Date(d);
-  m.setDate(d.getDate() + diff);
-  return m;
+  const elapsedDays = (istDay(d) + 6) % 7;
+  return new Date(Date.parse(`${istDate(d)}T12:00:00+05:30`) - elapsedDays * 86400000);
 }
 
 export function toMin(t) { const [h, m] = t.split(":").map(Number); return h * 60 + m; }
@@ -35,6 +33,22 @@ export function mealStatus(meal, nowMin) {
   if (nowMin >= toMin(meal.end)) return "past";
   if (nowMin >= toMin(meal.start)) return "now";
   return "upcoming";
+}
+
+export function nextFavouriteMeal(now, favourites, readMenu = getMenuForDay, readTimes = getMealTimes) {
+  if (!favourites?.size) return null;
+  const minutes = istMinutes(now);
+  for (let offset = 0; offset <= 7; offset++) {
+    const date = new Date(+now + offset * 86400000);
+    const day = istDay(date);
+    const menu = readMenu(day, date);
+    for (const meal of readTimes(date)) {
+      if (offset === 0 && mealStatus(meal, minutes) === "past") continue;
+      const dishes = favouritesInMenu({ [meal.id]: menu?.[meal.id] }, favourites);
+      if (dishes.length) return { date, dayKey: istDate(date), meal, dishes, offset };
+    }
+  }
+  return null;
 }
 
 // Favourites (local) + today's cohort ratings, shared by the Today card and the

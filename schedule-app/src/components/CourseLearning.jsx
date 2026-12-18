@@ -46,12 +46,14 @@ export default function CourseLearning({ course, items, now, isArchived, onSave,
     const selected = past.find((session) => sessionKey(session) === form.sessionKey);
     const existingNote = notes.find((item) => item.id === form.id);
     if (form.kind === "note" && !selected && !existingNote) { setError("Select a past class."); return; }
-    if (form.kind === "essentials") onSave("essentials", "Course essentials", { faculty: form.faculty.trim(), room: form.room.trim(), syllabusUrl: form.syllabusUrl.trim(), grading: form.grading.trim() }, "", form.id);
+    let saved;
+    if (form.kind === "essentials") saved = onSave("essentials", "Course essentials", { faculty: form.faculty.trim(), room: form.room.trim(), syllabusUrl: form.syllabusUrl.trim(), grading: form.grading.trim() }, "", form.id);
     if (form.kind === "topic") {
       const existing = topics.find((item) => item.id === form.id);
-      onSave("topic", title, { ...existing?.details, question: form.question.trim(), answer: form.answer.trim(), flagged: form.flagged, reviewAt: form.flagged ? existing?.details?.reviewAt || dayKey(now) : "", reviewStep: existing?.details?.reviewStep ?? -1 }, "", form.id);
+      saved = onSave("topic", title, { ...existing?.details, question: form.question.trim(), answer: form.answer.trim(), flagged: form.flagged, reviewAt: form.flagged ? existing?.details?.reviewAt || dayKey(now) : "", reviewStep: existing?.details?.reviewStep ?? -1 }, "", form.id);
     }
-    if (form.kind === "note") onSave("note", selected ? `Class · ${labelDate(selected.date)} ${selected.start}` : existingNote.title, { sessionDate: selected?.date || existingNote.details?.sessionDate, takeaway: form.takeaway.trim(), doubt: form.doubt.trim(), followUp: form.followUp.trim() }, selected ? form.sessionKey : existingNote.sessionKey, form.id);
+    if (form.kind === "note") saved = onSave("note", selected ? `Class · ${labelDate(selected.date)} ${selected.start}` : existingNote.title, { sessionDate: selected?.date || existingNote.details?.sessionDate, takeaway: form.takeaway.trim(), doubt: form.doubt.trim(), followUp: form.followUp.trim() }, selected ? form.sessionKey : existingNote.sessionKey, form.id);
+    if (saved === false) { setError("Couldn’t save on this device. Try again."); return; }
     closeForm();
   };
   const review = (item, remembered) => {

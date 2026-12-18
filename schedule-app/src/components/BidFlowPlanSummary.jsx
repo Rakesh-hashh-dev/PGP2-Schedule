@@ -1,9 +1,37 @@
 import { useId, useState } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 
-import { creditStatus, termDisplayLabel, termKey } from '../lib/bidflowPlan.js';
+import { creditStatus, formatCredits, termDisplayLabel, termKey } from '../lib/bidflowPlan.js';
 
-export default function BidFlowPlanSummary({ credits, minTotal, maxTotal, termSummary, primaryCount, backupCount, onReview, actions, actionNote }) {
+const multiLabel = count => count === 2 ? 'Dual major' : count === 3 ? 'Triple major' : count > 3 ? count + ' majors' : 'Major';
+
+function SpecializationLine({ majors, minors }) {
+  if (!majors.length) return null;
+  return <p className="bf-spec-line">
+    <span><small>{multiLabel(majors.length)}</small> {majors.join(' + ')}</span>
+    {minors.length > 0 && <span><small>{minors.length > 1 ? 'Minors' : 'Minor'}</small> {minors.join(' + ')}</span>}
+  </p>;
+}
+
+function SpecializationDetails({ rows, majors, minors, hint, uncounted }) {
+  if (!rows.length) return null;
+  return <section className="bf-spec" aria-label="Major and minor">
+    <div className="bf-spec-head"><h3>Major &amp; minor</h3>{majors.length > 1 && <span>{multiLabel(majors.length)}</span>}</div>
+    <ul>{rows.map(({ area, credits: amount, role }) => <li key={area} data-role={role || undefined}>
+      <span>{area}</span>
+      <span className="bf-spec-meta">
+        <strong>{formatCredits(amount)} cr</strong>
+        {role && <em>{role === 'major' ? 'Major' : 'Minor'}</em>}
+      </span>
+    </li>)}</ul>
+    {!majors.length && !hint && <small>Add primary picks to see your major.</small>}
+    {majors.length > 0 && !minors.length && !hint && <small>Pick courses from a second area to earn a minor.</small>}
+    {hint && <small className="bf-spec-hint">{hint}</small>}
+    <small>From primary picks. Ties count for both.{uncounted && ' Courses without an area aren\u2019t counted.'} Confirm with institute rules.</small>
+  </section>;
+}
+
+export default function BidFlowPlanSummary({ credits, minTotal, maxTotal, termSummary, primaryCount, backupCount, specialization, onReview, actions, actionNote }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const status = maxTotal === null ? null : creditStatus(credits, minTotal, maxTotal);
@@ -25,7 +53,7 @@ export default function BidFlowPlanSummary({ credits, minTotal, maxTotal, termSu
 
         <div className="bf-summary-score-row">
           <div className="bf-credits-display">
-            <strong className="bf-credits-number">{credits.toFixed(1)}</strong>
+            <strong className="bf-credits-number">{formatCredits(credits)}</strong>
             <span className="bf-credits-unit">cr</span>
           </div>
 
@@ -42,6 +70,7 @@ export default function BidFlowPlanSummary({ credits, minTotal, maxTotal, termSu
             </div>
           </div>
         </div>
+        {specialization && <SpecializationLine majors={specialization.majors} minors={specialization.minors} />}
       </div>
 
       {onReview
@@ -64,12 +93,13 @@ export default function BidFlowPlanSummary({ credits, minTotal, maxTotal, termSu
         {termSummary.map(({ term, credits: amount, min, max }) => {
           const termStatus = creditStatus(amount, min, max);
           return <div className="bf-term-target" key={term} data-term={termKey(term)} data-status={termStatus.kind}>
-            <div><strong>{termDisplayLabel(term)}</strong><span>{amount.toFixed(1)} / {min === max ? min : min + '–' + max} cr</span></div>
+            <div><strong>{termDisplayLabel(term)}</strong><span>{formatCredits(amount)} / {min === max ? min : min + '–' + max} cr</span></div>
             <progress value={Math.min(amount, max)} max={max} aria-label={termDisplayLabel(term) + ' primary credits toward maximum'} />
             <small>{termStatus.label}</small>
           </div>;
         })}
       </div>}
+      {specialization && <SpecializationDetails {...specialization} />}
       <div className="bf-summary-actions">{actions}{actionNote && <p>{actionNote}</p>}</div>
     </div>
   </aside>;

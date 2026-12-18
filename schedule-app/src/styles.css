@@ -7785,6 +7785,80 @@ html[data-theme="dark"] .timeline-today .nowtime {
   transform: scale(0.95);
 }
 
+/* ── Floating Give Feedback Pill (desktop / laptop) ── */
+.tf-feedback-fab {
+  display: none;
+}
+
+@media (min-width: 1367px), (min-width: 768px) and (orientation: landscape) {
+  .tf-feedback-fab {
+    position: fixed;
+    right: 20px;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    z-index: 90;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 15px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, #e0a044 34%, var(--border));
+    background: color-mix(in srgb, #e0a044 15%, rgba(255, 255, 255, 0.94));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #b4650c;
+    font-family: var(--body);
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1.2;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 8px 22px -10px rgba(21, 24, 43, 0.24);
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+    touch-action: manipulation;
+  }
+
+  .tf-feedback-fab svg {
+    flex: none;
+  }
+
+  .tf-feedback-fab:hover {
+    background: color-mix(in srgb, #e0a044 22%, rgba(255, 255, 255, 0.97));
+    border-color: color-mix(in srgb, #e0a044 48%, var(--border));
+    color: #965206;
+    transform: translateY(-1px);
+    box-shadow: 0 12px 26px -10px rgba(21, 24, 43, 0.3);
+  }
+
+  .tf-feedback-fab:active {
+    transform: translateY(0);
+  }
+
+  .tf-feedback-fab:focus-visible {
+    outline: 2px solid var(--amber, #E0A044);
+    outline-offset: 2px;
+  }
+
+  html[data-theme="dark"] .tf-feedback-fab {
+    background: color-mix(in srgb, #e0a044 18%, rgba(22, 24, 34, 0.92));
+    border-color: rgba(224, 160, 68, 0.28);
+    color: #e8a849;
+    box-shadow: 0 10px 26px -8px rgba(0, 0, 0, 0.55);
+  }
+
+  html[data-theme="dark"] .tf-feedback-fab:hover {
+    background: color-mix(in srgb, #e0a044 26%, rgba(22, 24, 34, 0.96));
+    border-color: rgba(224, 160, 68, 0.42);
+    color: #f3bc63;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-feedback-fab {
+    transition: none;
+  }
+}
+
 /* ── Help Modal Styling ── */
 .fs-modal-overlay {
   position: fixed;
@@ -11546,7 +11620,13 @@ html[data-theme="dark"] .bnav {
 
   /* App shell */
   .app {
-    padding: 14px 12px env(safe-area-inset-bottom);
+    --legacy-shell-gutter: 12px;
+    padding: 14px var(--legacy-shell-gutter) env(safe-area-inset-bottom);
+  }
+
+  .mobile-ui-v1 .bar,
+  .mobile-ui-v1 .tabs-wrapper {
+    margin-inline: calc(-1 * var(--legacy-shell-gutter));
   }
 
   .hero {
@@ -11593,8 +11673,7 @@ html[data-theme="dark"] .bnav {
 
   /* Very narrow (Galaxy A-series, older iPhones) */
   .app {
-    padding-left: 10px;
-    padding-right: 10px;
+    --legacy-shell-gutter: 10px;
   }
 
   /* Tighten hero */
@@ -17958,9 +18037,13 @@ a.sb-quicklink {
   opacity: 1;
 }
 
-/* Touch: no hover to reveal it, so keep it visible (24px = WCAG 2.2 min target). */
+/* Touch actions stay visible and have their own space outside the row text. */
 @media (hover: none) {
-  .notif-extra-actions .notif-dismiss-btn { opacity: 0.7; width: 24px; height: 24px; min-width: 0; min-height: 0; }
+  .notif-extra-actions .notif-dismiss-btn,
+  .notif-extra-actions .notif-snooze-btn { opacity: 0.85; width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+  .notif-swipe-wrap.has-dismiss .notif-pg-item,
+  .notif-swipe-wrap.has-snooze .notif-pg-item { padding-right: 46px; }
+  .notif-swipe-wrap.has-dismiss.has-snooze .notif-pg-item { padding-right: 82px; }
 }
 
 .notif-snooze-btn:focus-visible {

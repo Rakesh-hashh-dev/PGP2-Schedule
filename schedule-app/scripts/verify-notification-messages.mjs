@@ -11,9 +11,9 @@ try {
   for (const name of fixtures) await db.exec(readFileSync(`supabase/tests/fixtures/${name}.sql`, 'utf8'));
   await db.exec(readFileSync('supabase/migrations/20261102120000_admin_app_controls.sql', 'utf8'));
   await db.exec(readFileSync('supabase/tests/fixtures/admin_legacy_control_drafts.sql', 'utf8'));
-  const migrations = ['20261104120000_admin_private_notes', '20261104121000_admin_capabilities', '20261104122000_admin_domain_publication', '20261104123000_admin_draft_recovery', '20261104124000_admin_content_moderation', '20261104124500_admin_role_presets', '20261104125000_admin_notification_diagnostics', '20261104130000_admin_publication_notifications', '20261108120000_notification_message_copy'];
+  const migrations = ['20261104120000_admin_private_notes', '20261104121000_admin_capabilities', '20261104122000_admin_domain_publication', '20261104123000_admin_draft_recovery', '20261104124000_admin_content_moderation', '20261104124500_admin_role_presets', '20261104125000_admin_notification_diagnostics', '20261104130000_admin_publication_notifications', '20261108120000_notification_message_copy', '20261207150000_schedule_notification_trace'];
   for (const name of migrations) await db.exec(readFileSync(`supabase/migrations/${name}.sql`, 'utf8'));
-  for (const name of ['admin_publication_notifications', 'notification_message_copy']) {
+  for (const name of ['admin_publication_notifications', 'notification_message_copy', 'schedule_notification_trace']) {
     await db.exec(readFileSync(`supabase/tests/${name}.sql`, 'utf8'));
     console.log(`${name}: passed`);
   }

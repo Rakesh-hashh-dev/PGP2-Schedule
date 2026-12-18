@@ -10,12 +10,16 @@ export default class ViewErrorBoundary extends Component {
   state = { error: null };
 
   static getDerivedStateFromError(error) {
-    return { error };
+    return { error, offlineChunk: isChunkLoadError(error) && isOffline() };
   }
 
-  componentDidCatch(error) {
-    if (!(isChunkLoadError(error) && isOffline())) return;
+  componentDidCatch() {
+    if (!this.state.offlineChunk) return;
     this.onOnline = () => this.retry();
+    if (!isOffline()) {
+      this.retry();
+      return;
+    }
     window.addEventListener("online", this.onOnline, { once: true });
   }
 
@@ -31,7 +35,7 @@ export default class ViewErrorBoundary extends Component {
   clear = () => {
     if (this.onOnline) window.removeEventListener("online", this.onOnline);
     this.onOnline = null;
-    this.setState({ error: null, stillOffline: false });
+    this.setState({ error: null, offlineChunk: false, stillOffline: false });
   };
 
   // React.lazy memoises a failed import, so re-rendering can't retry it. Once
@@ -44,7 +48,7 @@ export default class ViewErrorBoundary extends Component {
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
-    if (!(isChunkLoadError(error) && isOffline())) throw error;
+    if (!this.state.offlineChunk) throw error;
     return (
       <div className="view-offline-card" role="alert">
         <p className="view-offline-title">Needs a connection</p>

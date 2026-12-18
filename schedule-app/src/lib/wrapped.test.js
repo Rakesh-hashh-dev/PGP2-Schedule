@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sessionKey } from "./attendance.js";
-import { buildWrapped, buildWrappedComparison } from "./wrapped.js";
+import { buildWrapped, buildWrappedComparison, wrappedClassCount, wrappedComparisonWindow } from "./wrapped.js";
 
 function cls(date, code, start, extra = {}) {
   return {
@@ -62,6 +62,21 @@ const legend = {
 };
 
 describe("buildWrapped", () => {
+  it("counts only finished regular classes toward unlock progress", () => {
+    const rows = [...held,
+      { ...cls("2026-08-20", "A", "10:00"), type: "exam" },
+      cls("2026-08-31", "A", "10:00", { session: "Mid Term" }),
+    ];
+    expect(wrappedClassCount(rows, new Date(2026, 7, 31, 8, 30))).toBe(11);
+  });
+
+  it("includes exam-only weeks at both ends of the workload chart", () => {
+    const exams = ["2026-07-27", "2026-09-07", "2026-09-14"].map((date) => cls(date, "A", "10:00", { type: "exam" }));
+    const result = buildWrapped([...held, ...exams], legend, attendance, new Date(2026, 8, 7, 18), { includeLocalExtras: false });
+    expect(result.weeklyLoad[0]).toMatchObject({ sessions: 0, hours: 0, events: [{ type: "exam" }] });
+    expect(result.weeklyLoad.at(-1)).toMatchObject({ startISO: "2026-09-07", sessions: 0, hours: 0, events: [{ type: "exam" }] });
+    expect(result.busiestWeek.classDays).toBe(3);
+  });
   it("returns null until ten regular sessions have finished", () => {
     expect(buildWrapped(held.slice(0, 9), legend, {}, new Date(2026, 7, 31, 12), { includeLocalExtras: false })).toBeNull();
   });
@@ -166,6 +181,15 @@ describe("buildWrapped", () => {
 });
 
 describe("buildWrappedComparison", () => {
+  it("matches elapsed term time and caps both terms if the previous term is shorter", () => {
+    const previousEnd = new Date(2026, 5, 10, 23, 59);
+    expect(wrappedComparisonWindow("2026-09-05", "2026-06-01", new Date(2026, 8, 15, 13, 30), previousEnd)).toEqual({
+      current: new Date(2026, 8, 14, 23, 59),
+      previous: previousEnd,
+    });
+    expect(wrappedComparisonWindow("2026-09-05", "2026-06-01", new Date(2026, 8, 7, 13, 30), previousEnd).previous)
+      .toEqual(new Date(2026, 5, 3, 13, 30));
+  });
   it("compares workload and only includes attendance when both terms have evidence", () => {
     const current = buildWrapped(held, legend, attendance, new Date(2026, 7, 31, 12), { includeLocalExtras: false });
     const previous = { ...current, totalHours: 15, attendancePct: 75, absent: 3, earlyStarts: 7, busiestWeek: { hours: 6 }, marked: 10 };

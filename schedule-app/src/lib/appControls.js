@@ -6,14 +6,14 @@ import { loadWorkspaceDraft,saveWorkspaceDraft } from './adminDraftRecovery.js';
 const listeners = new Set();
 const CACHE = 'pgp2.app-controls-v2';
 const LEGACY_CACHE = 'pgp2.app-controls-v1';
-let state = { payload: structuredClone(DEFAULT_CONTROLS), revision: 0, loaded: false, error: null };
+let state = { payload: structuredClone(DEFAULT_CONTROLS), revision: 0, loaded: false, error: null, refreshing: false, checkedAt: null, source: null };
 let pending;
 let consumers = 0;
 let stopRefresh;
 try {
   const cached = JSON.parse(localStorage.getItem(CACHE) || 'null');
   if (cached) {
-    state = { ...state, payload: normalizeControls(cached.payload), revision: cached.revision || 0 };
+    state = { ...state, payload: normalizeControls(cached.payload), revision: cached.revision || 0, checkedAt: cached.checkedAt ?? null, source: 'cache' };
   } else {
     const legacy = JSON.parse(localStorage.getItem(LEGACY_CACHE) || 'null');
     if (legacy) {
@@ -27,17 +27,20 @@ const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); 
 function emit(next) { state = next; listeners.forEach(fn => fn()); }
 export async function refreshControls() {
   if (pending) return pending;
-  pending = (async () => {
+  pending = Promise.resolve().then(async () => {
+    emit({ ...state, refreshing: true });
     try {
       const { data, error } = await supabase.from('app_controls').select('payload,revision,updated_at').eq('id', 'global').single().abortSignal(AbortSignal.timeout(12000));
       if (error) throw error;
       const normalized = normalizeControls(data.payload);
-      const next = { ...data, payload: normalized, loaded: true, error: null };
-      try { localStorage.setItem(CACHE, JSON.stringify(next)); } catch { /* optional cache */ }
+      const next = { ...data, payload: normalized, loaded: true, error: null, refreshing: false, checkedAt: new Date().toISOString(), source: 'live' };
+      try { localStorage.setItem(CACHE, JSON.stringify({ ...next, payload: data.payload })); } catch { /* optional cache */ }
       emit(next);
-    } catch (error) { emit({ ...state, loaded: true, error: error.message || 'Controls unavailable' }); }
+    } catch (error) {
+      emit({ ...state, loaded: true, refreshing: false, error: error.message || 'Controls unavailable', source: state.source ? 'cache' : null });
+    }
     return state;
-  })().finally(() => { pending = null; });
+  }).finally(() => { pending = null; });
   return pending;
 }
 export function useAppControls() {
@@ -72,8 +75,14 @@ export async function publishControls(section, payload, revision) {
     const result = await fetchMessMenuResult({ url: payload.feedUrl || MESS_MENU_FEED_URL, fresh: true });
     if (result.source !== 'live') throw new Error(`Source validation failed: ${result.error}`);
   }
-  const rpc = section === 'bidflow' ? 'admin_publish_bidflow' : 'admin_publish_controls';
+  const rpc = section === 'bidflow'
+    ? (payload.catalogIdentity ? 'admin_publish_bidflow_catalog' : 'admin_publish_bidflow')
+    : 'admin_publish_controls';
   const args = { p_payload: payload, p_revision: revision };
+  if (section === 'bidflow' && !payload.catalogIdentity) {
+    args.p_payload = { ...payload };
+    delete args.p_payload.catalogIdentity;
+  }
   if (section !== 'bidflow') args.p_section = section;
   const { data, error } = await supabase.rpc(rpc, args);
   if (error) throw error;

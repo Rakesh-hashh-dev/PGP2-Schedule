@@ -132,6 +132,8 @@ html[data-theme="dark"] .board-hero {
 .board-hero-meta > button:hover span,
 .board-hero-meta > button.on span { color: var(--violet); }
 .board-hero-meta > button.on strong { color: var(--violet); }
+.board-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.board-head-actions > button { min-height: 40px; }
 
 /* ── Feed toolbar ── */
 .board-feed {

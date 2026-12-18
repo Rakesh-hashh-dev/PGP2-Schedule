@@ -1,37 +1,19 @@
 import { useEffect, useState } from "react";
-import { COURSE_HUB_KEY, loadCourseHubItems, mergeCourseHubItems, saveCourseHubItems, syncCourseHubItems } from "./courseHubStore.js";
+import { COURSE_HUB_EVENT, COURSE_HUB_KEY, loadCourseHubItems } from "./courseHubStore.js";
 
-export function useTodayCourseNotes(enabled, userId) {
-  const [items, setItems] = useState(loadCourseHubItems);
+export function useTodayCourseNotes(enabled = true) {
+  const [items, setItems] = useState(() => enabled ? loadCourseHubItems() : []);
   useEffect(() => {
     if (!enabled) return;
-    let cancelled = false;
-    const refresh = async () => {
-      setItems(loadCourseHubItems());
-      if (!userId || !navigator.onLine) return;
-      let result;
-      try { result = await syncCourseHubItems(userId, loadCourseHubItems(), { readOnly: true }); }
-      catch { return; } // Cached notes remain available offline.
-      if (cancelled || !result.synced) return;
-      const merged = mergeCourseHubItems(loadCourseHubItems(), result.items);
-      saveCourseHubItems(merged);
-      setItems(merged);
-    };
-    const local = () => setItems(loadCourseHubItems());
-    const storage = event => { if (event.key === COURSE_HUB_KEY || event.key === null) local(); };
-    const timer = setTimeout(() => { void refresh(); }, 0);
-    window.addEventListener("focus", refresh);
-    window.addEventListener("online", refresh);
+    const refresh = () => setItems(loadCourseHubItems());
+    const storage = event => { if (event.key === COURSE_HUB_KEY || event.key === null) refresh(); };
+    refresh();
     window.addEventListener("storage", storage);
-    window.addEventListener("course-hub-items-changed", local);
+    window.addEventListener(COURSE_HUB_EVENT, refresh);
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("online", refresh);
       window.removeEventListener("storage", storage);
-      window.removeEventListener("course-hub-items-changed", local);
+      window.removeEventListener(COURSE_HUB_EVENT, refresh);
     };
-  }, [enabled, userId]);
-  return items;
+  }, [enabled]);
+  return enabled ? items : [];
 }

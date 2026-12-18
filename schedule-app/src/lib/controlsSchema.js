@@ -1,4 +1,5 @@
-import { termKey } from './bidflowPlan.js';
+import { BIDFLOW_MILESTONE_LABELS, termKey } from './bidflowPlan.js';
+import { readBidflowIdentity } from './bidflowCatalog.js';
 
 export const MEALS = ['breakfast', 'lunch', 'snacks', 'dinner'];
 export const MENU_KEYS = ['breakfast', 'lunch', 'snacksW13', 'snacksW24', 'dinner'];
@@ -24,6 +25,9 @@ export const DEFAULT_CONTROLS = {
     totalMinCredits: null,
     totalMaxCredits: null,
     termCreditRanges: {},
+    milestones: {},
+    specialization: { majorMinCredits: null, minorMinCredits: null },
+    catalogIdentity: null,
     rulesText: 'Select your primary and backup courses. Ensure your total credits fall within the required range shown above.',
     courses: [],
     updatedAt: '',
@@ -96,6 +100,11 @@ export function validateControls(section, value) {
     if (typeof v.enabled !== 'boolean') fail('BidFlow enabled must be boolean.');
     if (![v.cohort, v.term].every(text => validText(text, 40, true)) || !termKey(v.term)) fail('Enter a cohort and term (up to 40 characters).');
     if (!validText(v.sheetUrl, 2048) || !validText(v.updatedAt, 40)) fail('Invalid catalog metadata.');
+    const milestoneIds = Object.keys(BIDFLOW_MILESTONE_LABELS);
+    keys(v.milestones, milestoneIds, 'BidFlow milestones');
+    const dates = milestoneIds.filter(id => Object.hasOwn(v.milestones, id)).map(id => v.milestones[id]);
+    if (!dates.every(date => validDate(date) && !date.startsWith('0000'))) fail('Enter valid calendar dates for BidFlow milestones.');
+    if (dates.some((date, index) => index > 0 && date < dates[index - 1])) fail('BidFlow milestones must follow bidding opens, bidding closes, then allocation.');
     if (!Number.isFinite(v.minCredits) || v.minCredits < 0) fail('Minimum credits must be zero or more.');
     if (!Number.isFinite(v.maxCredits) || v.maxCredits <= 0 || v.maxCredits < v.minCredits) fail('Maximum credits must be positive and at least the minimum.');
     if ((v.totalMinCredits !== null || v.totalMaxCredits !== null) &&
@@ -106,6 +115,9 @@ export function validateControls(section, value) {
       if (!validText(term, 40, true) || term !== termKey(term) || !Number.isFinite(range.min) || !Number.isFinite(range.max) ||
           range.min < 0 || range.max <= 0 || range.max < range.min) fail('Enter a valid credit range for ' + term + '.');
     }
+    keys(v.specialization, ['majorMinCredits', 'minorMinCredits'], 'BidFlow major/minor rules');
+    v.specialization = { ...DEFAULT_CONTROLS.bidflow.specialization, ...v.specialization };
+    if (Object.values(v.specialization).some(n => n !== null && (!Number.isFinite(n) || n < 0))) fail('Major and minor minimums must be zero or more, or left blank.');
     if (!validText(v.rulesText, 2000)) fail('Use up to 2,000 characters for the rules.');
     if (!Array.isArray(v.courses) || v.courses.length > 500 || (v.enabled && !v.courses.length)) fail('A visible catalog requires 1–500 electives.');
     const codes = new Set();
@@ -119,12 +131,20 @@ export function validateControls(section, value) {
       if (c.facultyType !== undefined && !validText(c.facultyType, 80)) fail('Invalid faculty type for ' + c.code + '.');
       if (c.slots != null && (!Number.isSafeInteger(c.slots) || c.slots < 0)) fail('Invalid seat count for ' + c.code + '.');
     }
-    return { ...v, courses: v.courses.map(c => ({ ...c, area: c.area ?? 'Other', faculty: c.faculty ?? '', term: c.term?.trim() || '', slots: c.slots ?? null, description: c.description ?? '' })) };
+    return { ...v, catalogIdentity: readBidflowIdentity(v.catalogIdentity, v) ?? null, courses: v.courses.map(c => ({ ...c, area: c.area ?? 'Other', faculty: c.faculty ?? '', term: c.term?.trim() || '', slots: c.slots ?? null, description: c.description ?? '' })) };
   }
   fail('Unknown settings section.');
 }
 export function normalizeControls(payload) {
   return Object.fromEntries(Object.keys(DEFAULT_CONTROLS).map(section => {
-    try { return [section, validateControls(section, payload?.[section] || {})]; } catch { return [section, structuredClone(DEFAULT_CONTROLS[section])]; }
+    const value = payload?.[section] || {};
+    const catalogIdentity = payload?.bidflowCatalogIdentity;
+    const input = section === 'bidflow' ? {
+      ...value,
+      ...(payload?.bidflowMilestones !== undefined ? { milestones: payload.bidflowMilestones } : {}),
+      ...(payload?.bidflowSpecialization !== undefined ? { specialization: payload.bidflowSpecialization } : {}),
+      ...(catalogIdentity?.publishedAt && catalogIdentity.publishedAt === value.updatedAt ? { catalogIdentity } : {}),
+    } : value;
+    try { return [section, validateControls(section, input)]; } catch { return [section, structuredClone(DEFAULT_CONTROLS[section])]; }
   }));
 }

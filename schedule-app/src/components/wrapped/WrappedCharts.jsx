@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { CalendarDays, CheckCircle2, Flame, GraduationCap, Sunrise, Trophy, UtensilsCrossed } from "lucide-react";
 import { subjectClass } from "../../lib/subjectColors.js";
 
@@ -5,7 +6,20 @@ function compactHours(value) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-export function WeeklyLoadChart({ weeks, onSelectWeek }) {
+export function WeeklyLoadChart({ weeks, selectedWeek, onSelectWeek }) {
+  const chartRef = useRef(null);
+  const [reveal, setReveal] = useState(() => typeof IntersectionObserver === "function" ? "waiting" : "static");
+  useEffect(() => {
+    if (reveal !== "waiting") return undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setReveal(document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "static" : "drawn");
+        observer.disconnect();
+      }
+    }, { threshold: 0.25 });
+    observer.observe(chartRef.current);
+    return () => observer.disconnect();
+  }, [reveal]);
   const width = 640;
   const height = 230;
   const plot = { left: 20, right: 620, top: 28, bottom: 184 };
@@ -21,22 +35,23 @@ export function WeeklyLoadChart({ weeks, onSelectWeek }) {
   const labelEvery = Math.max(1, Math.ceil(weeks.length / 6));
 
   return (
-    <svg className="wrapped-load-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="wrapped-load-title wrapped-load-desc">
+    <div>
+    <svg ref={chartRef} className="wrapped-load-chart" data-reveal={reveal} viewBox={`0 0 ${width} ${height}`} role="group" aria-labelledby="wrapped-load-title wrapped-load-desc">
       <title id="wrapped-load-title">Weekly classroom workload</title>
-      <desc id="wrapped-load-desc">{weeks.map((week) => `${week.label}: ${compactHours(week.hours)} hours`).join(", ")}</desc>
+      <desc id="wrapped-load-desc">The line shows classroom hours. Gold diamonds mark weeks with exams.</desc>
       {[0, .5, 1].map((fraction) => {
         const y = plot.bottom - fraction * (plot.bottom - plot.top);
         return <line key={fraction} className="wrapped-chart-grid" x1={plot.left} x2={plot.right} y1={y} y2={y} />;
       })}
       {area && <path className="wrapped-load-area" d={area} />}
-      {line && <path className="wrapped-load-line" d={line} />}
+      {line && <path className="wrapped-load-line" pathLength="1" d={line} />}
       {points.map((point) => (
         <g
           key={point.startISO}
           className={`wrapped-load-point${point === peak ? " is-peak" : ""}${onSelectWeek ? " is-interactive" : ""}`}
           tabIndex="0"
           role={onSelectWeek ? "button" : "img"}
-          aria-label={`${point.label}, ${point.rangeLabel}: ${compactHours(point.hours)} hours across ${point.sessions} classes${onSelectWeek ? ". Open week details." : ""}`}
+          aria-label={`${point.label}, ${point.rangeLabel}: ${compactHours(point.hours)} hours across ${point.sessions} classes, ${point.exams.length} exams${onSelectWeek ? ". Open week details." : ""}`}
           onClick={onSelectWeek ? () => onSelectWeek(point) : undefined}
           onKeyDown={onSelectWeek ? (event) => {
             if (event.key === "Enter" || event.key === " ") {
@@ -46,8 +61,10 @@ export function WeeklyLoadChart({ weeks, onSelectWeek }) {
           } : undefined}
         >
           {onSelectWeek && <circle className="wrapped-load-hit" cx={point.x} cy={point.y} r="17" />}
+          {point.startISO === selectedWeek && <circle className="wrapped-week-highlight" cx={point.x} cy={point.y} r="9" aria-hidden="true" />}
           <circle cx={point.x} cy={point.y} r={point === peak ? 5.5 : 4} />
-          <title>{`${point.label}: ${compactHours(point.hours)} hours, ${point.sessions} classes`}</title>
+          {!!point.exams.length && <rect className="wrapped-exam-marker" x={point.x - 4} y="192" width="8" height="8" transform={`rotate(45 ${point.x} 196)`} />}
+          <title>{`${point.label}: ${compactHours(point.hours)} hours, ${point.sessions} classes, ${point.exams.length} exams`}</title>
         </g>
       ))}
       {peak && (
@@ -59,6 +76,17 @@ export function WeeklyLoadChart({ weeks, onSelectWeek }) {
         <text key={point.startISO} className="wrapped-chart-axis" x={point.x} y="214" textAnchor={index === 0 ? "start" : index === points.length - 1 ? "end" : "middle"}>{`W${point.index}`}</text>
       ))}
     </svg>
+    <div className="wrapped-chart-controls">
+      <div className="wrapped-chart-key"><span>Classroom hours</span><span>Exam week</span></div>
+      {onSelectWeek && <select aria-label="Open a week breakdown" value="" onChange={(event) => {
+        const week = weeks.find((entry) => entry.startISO === event.target.value);
+        if (week) onSelectWeek(week);
+      }}>
+        <option value="" disabled>Explore a week</option>
+        {weeks.map((week) => <option key={week.startISO} value={week.startISO}>{week.rangeLabel} · {compactHours(week.hours)}h · {week.exams.length} exams</option>)}
+      </select>}
+    </div>
+    </div>
   );
 }
 

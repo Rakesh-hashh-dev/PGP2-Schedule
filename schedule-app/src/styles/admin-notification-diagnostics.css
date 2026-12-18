@@ -14,3 +14,16 @@
 @container(max-width:400px){.nd-header{gap:8px}.nd-heading-icon{width:35px;height:35px}.nd-panel .nd-header h2{font-size:16px}.nd-panel .nd-header p{font-size:var(--fs-2xs)}.nd-refresh>span{display:none}.nd-metrics{gap:5px}.nd-metrics>div{padding:9px 8px;grid-template-columns:1fr}.nd-metrics svg{display:none}.nd-metrics strong{font-size:19px}.nd-metrics span{font-size:var(--fs-2xs)}.nd-filters{padding:10px;gap:9px}.nd-type{grid-column:1/-1}.nd-filters>button{grid-column:1/-1}.nd-list-heading{align-items:flex-start}.nd-recipient{align-items:flex-start;flex-direction:column}.nd-device-counts>div{padding:8px}.nd-device-counts strong{font-size:11px}.nd-pagination{align-items:center}.nd-record>summary{padding:10px}}
 @media(max-width:640px){.nd-panel{padding:14px}.admin-diagnostics-link{flex-wrap:wrap}.admin-diagnostics-link button{margin-left:28px}}
 @media(prefers-reduced-motion:reduce){.nd-loading svg{animation:none}.nd-chevron{transition:none}}
+
+.nd-trace {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 8px 14px;
+  margin: 12px 0;
+  padding: 10px 11px;
+  background: var(--bg);
+  border-radius: 8px;
+  font-size: var(--fs-2xs);
+}
+.nd-trace dt { color: var(--muted); }
+.nd-trace dd { margin: 3px 0 0; overflow-wrap: anywhere; }

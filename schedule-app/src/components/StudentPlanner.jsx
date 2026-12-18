@@ -6,7 +6,10 @@ import {
   Workflow,
 } from "lucide-react";
 import { loadAssignments } from "../lib/assignments.js";
-import { fmtTime12 } from "../lib/datetime.js";
+import { useAppControls } from "../lib/appControls.js";
+import { bidflowMilestones } from "../lib/bidflowPlan.js";
+import { loadPlacements, upcomingDeadlines } from "../lib/placements.js";
+import { fmtTime12, ymd } from "../lib/datetime.js";
 import {
   ATTENDANCE_TARGET, buildAttendanceForecast, buildDailyBrief, buildPlannerInsights,
   buildAttendanceScenario, buildWeeklyPlanner, findFreeWindows, flattenAssignments, minutesLabel,
@@ -14,6 +17,7 @@ import {
 import { OfflineSyncCenter, SmartCalendar } from "./StudentPlannerTools.jsx";
 import CampusTravelBoard from "./CampusTravelBoard.jsx";
 import BidFlowEntry from "./BidFlowEntry.jsx";
+import FocusTimerCard from "./FocusTimerCard.jsx";
 import "../styles/planner.css";
 
 const MISSES_KEY = "pgp2.planner-misses";
@@ -107,7 +111,7 @@ function CapacityPanel({ week, budgetMinutes, setBudgetMinutes, onNavigate }) {
   );
 }
 
-function BriefTab({ brief, legend, week, budgetMinutes, setBudgetMinutes, onNavigate, onOpenChange }) {
+function BriefTab({ brief, legend, week, budgetMinutes, setBudgetMinutes, onNavigate, onOpenChange, onOpenAssignment, placementDeadlines = [], biddingMilestones = [], onOpenBidFlow }) {
   const next = brief.nextClass;
   return (
     <div className="planner-grid planner-grid-brief">
@@ -129,7 +133,7 @@ function BriefTab({ brief, legend, week, budgetMinutes, setBudgetMinutes, onNavi
       <section className="planner-card">
         <div className="planner-card-head"><div><div className="planner-card-label">DEADLINES</div><h2>Needs attention</h2></div><button className="planner-text-btn" onClick={() => onNavigate("assignments")}>All tasks</button></div>
         {brief.tasks.length ? <div className="planner-list">{brief.tasks.map((task) => (
-          <button key={`${task.code}-${task.id || task.title}`} className="planner-list-row" onClick={() => onNavigate("assignments")}>
+          <button key={`${task.code}-${task.id || task.title}`} className="planner-list-row" onClick={() => onOpenAssignment ? onOpenAssignment(task.code, task) : onNavigate("assignments")}>
             <span className={`planner-row-dot is-${task.urgency}`} />
             <span><strong>{task.title || "Untitled assignment"}</strong><small>{task.code} · {urgencyLabel(task)}</small></span>
             <ChevronRight size={15} />
@@ -137,15 +141,28 @@ function BriefTab({ brief, legend, week, budgetMinutes, setBudgetMinutes, onNavi
         ))}</div> : <Empty title="No urgent deadlines" copy="Nothing due in the next three days." />}
       </section>
 
+      {(placementDeadlines.length > 0 || biddingMilestones.length > 0) && <section className="planner-card">
+        <div className="planner-card-head"><h2>Placement and bidding deadlines</h2></div>
+        <div className="planner-list">
+          {placementDeadlines.map(({ app, days }) => <button type="button" className="planner-list-row" key={app.id} onClick={() => onNavigate("placements")}>
+            <span className={`planner-row-dot is-${days < 0 ? "overdue" : days === 0 ? "today" : "soon"}`} />
+            <span><strong>{app.company}{app.role ? ` · ${app.role}` : ""}</strong><small>{days < 0 ? "Overdue · " : ""}{fmtDate(app.deadline)} · {app.deadlineNote || app.stage}</small></span><ChevronRight size={15} />
+          </button>)}
+          {biddingMilestones.map(milestone => <button type="button" className="planner-list-row" key={milestone.id} onClick={onOpenBidFlow}>
+            <span className="planner-row-dot is-soon" /><span><strong>{milestone.label}</strong><small>{fmtDate(milestone.date)} · BidFlow</small></span><ChevronRight size={15} />
+          </button>)}
+        </div>
+      </section>}
+
       <section className="planner-card">
         <div className="planner-card-head"><div><div className="planner-card-label">ATTENDANCE</div><h2>Risk watch</h2></div><button className="planner-text-btn" onClick={() => onNavigate("attendance")}>Attendance</button></div>
         {brief.risks.length ? <div className="planner-list">{brief.risks.map((course) => (
           <button key={course.code} className="planner-list-row" onClick={() => onNavigate("planner", "forecast")}>
             <span className={`planner-score is-${course.risk}`}>{course.projectedPct ?? "—"}%</span>
-            <span><strong>{course.code}</strong><small>{course.risk === "risk" ? `${course.recoveryNeeded} class${course.recoveryNeeded === 1 ? "" : "es"} to recover` : "Close to the threshold"}</small></span>
+            <span><strong>{course.code}</strong><small>{course.overLimit ? "Skip limit exceeded" : course.recoveryNeeded ? `${course.recoveryNeeded} to reach ${course.requiredPct}%` : "No additional safe misses"}</small></span>
             <ChevronRight size={15} />
           </button>
-        ))}</div> : <Empty title="No attendance warnings" copy={`Marked courses are at or above ${ATTENDANCE_TARGET}%.`} />}
+        ))}</div> : <Empty title="No attendance warnings" copy="Check Forecast for coverage and upcoming sessions." />}
       </section>
 
       <section className="planner-card">
@@ -171,12 +188,12 @@ function ForecastTab({ forecast, setMisses }) {
         <section className={`planner-card planner-forecast-row is-${course.risk}`} key={course.code}>
           <div className="planner-course-copy">
             <span className="planner-code">{course.code}</span>
-            <div><h2>{course.name}</h2><p>{course.present}/{course.marked || 0} marked present · {course.upcoming} upcoming</p></div>
+            <div><h2>{course.name}</h2><p>{course.present}/{course.marked} marked present · {course.unmarked} unmarked · {course.upcoming} upcoming</p></div>
           </div>
           <div className="planner-forecast-values">
             <div><span>Now</span><strong>{course.currentPct == null ? "—" : `${course.currentPct}%`}</strong></div>
             <ArrowRight size={16} />
-            <div><span>Projected</span><strong className="tf-motion-value" key={`${course.code}-${course.projectedPct}`}>{course.projectedPct == null ? "—" : `${course.projectedPct}%`}</strong></div>
+            <div><span>After planned misses</span><strong className="tf-motion-value" key={`${course.code}-${course.projectedPct}`}>{course.projectedPct == null ? "—" : `${course.projectedPct}%`}</strong></div>
           </div>
           <div className="planner-stepper" aria-label={`Planned future misses for ${course.code}`}>
             <button aria-label={`Decrease planned misses for ${course.code}`} disabled={!course.plannedMisses} onClick={() => setMisses(course.code, Math.max(0, course.plannedMisses - 1))}>−</button>
@@ -185,9 +202,10 @@ function ForecastTab({ forecast, setMisses }) {
           </div>
           <AttendanceScenarioChart course={course} />
           <div className="planner-forecast-note">
-            {course.projectedPct == null ? "Mark at least one completed class to begin forecasting."
-              : course.risk === "risk" ? `Attend the next ${course.recoveryNeeded} class${course.recoveryNeeded === 1 ? "" : "es"} to return to ${ATTENDANCE_TARGET}%.`
-                : `${course.safeMisses} additional miss${course.safeMisses === 1 ? "" : "es"} currently fit above ${ATTENDANCE_TARGET}%.`}
+            {course.overLimit > 0 ? `${course.overLimit} over the skip limit.` : `${course.skipsRemaining} of ${course.totalAllowedSkips} skips left after planned misses.`}
+            {course.projectedPct == null ? " Mark a completed class to calculate a percentage."
+              : course.recoveryNeeded > 0 ? course.recoveryPossible ? ` Attend ${course.recoveryNeeded} remaining ${course.recoveryNeeded === 1 ? "class" : "classes"} to reach ${course.requiredPct}%.` : ` Reaching ${course.requiredPct}% would take ${course.recoveryNeeded} classes. Only ${course.remaining} are available after your planned misses.`
+                : ` ${course.safeMisses} additional ${course.safeMisses === 1 ? "miss fits" : "misses fit"} at the ${course.requiredPct}% threshold.`}
           </div>
         </section>
       ))}
@@ -204,16 +222,16 @@ function AttendanceScenarioChart({ course }) {
     [`Miss next ${scenario.count}`, scenario.count ? scenario.missPct : null, "miss"],
   ];
   return (
-    <div className="planner-scenario" aria-label={`${course.code} attendance scenarios, target ${ATTENDANCE_TARGET}%`}>
+    <div className="planner-scenario" aria-label={`${course.code} attendance scenarios, target ${course.requiredPct}%`}>
       <div className="planner-scenario-head"><strong>Next sessions at a glance</strong><span>{scenario.count ? `Comparing the next ${scenario.count} session${scenario.count === 1 ? "" : "s"}` : "Use + to compare outcomes"}</span></div>
       {rows.map(([label, value, tone]) => (
         <div className={`planner-scenario-row is-${tone}`} key={tone}>
           <span>{label}</span>
-          <div className="planner-scenario-track" aria-hidden="true"><i style={{ width: `${value ?? 0}%` }} /><b style={{ left: `${ATTENDANCE_TARGET}%` }} /></div>
+          <div className="planner-scenario-track" aria-hidden="true"><i style={{ width: `${value ?? 0}%` }} /><b style={{ left: `${course.requiredPct}%` }} /></div>
           <strong>{value == null ? "—" : `${value}%`}</strong>
         </div>
       ))}
-      <small>Line marks the {ATTENDANCE_TARGET}% target. These are scenarios based on marked attendance.</small>
+      <small>The line marks the {course.requiredPct}% target. The forecast uses completed classes with marks.</small>
     </div>
   );
 }
@@ -308,22 +326,29 @@ function InsightsTab({ insights, week }) {
 
 export default function StudentPlanner({
   visible = [], today = [], tomorrow = [], now, attendance, enrolled, legend,
-  changes = [], readChangeKeys, changeKeyOf, isOffline, syncing, syncedAgo,
-  onSync, onNavigate, onOpenChange,
+  changes = [], readChangeKeys, changeKeyOf, isOffline, syncing, scheduleStatus, writeSync,
+  onSync, onNavigate, onOpenChange, onOpenAssignment,
   section = "schedule", onSectionChange, leavePlanner,
-  userId, userName, onOpenBidFlow,
+  userId, userName, onOpenBidFlow, onSplitDraft, placementsEnabled = true,
+  onFocusComplete, focusXp = 0,
 }) {
   const [tab, setTab] = useState("brief");
   const [assignments, setAssignments] = useState(() => loadAssignments());
+  const [placements, setPlacements] = useState(() => loadPlacements());
+  const { payload } = useAppControls();
   const [misses, setMissesState] = useState(() => loadObject(MISSES_KEY));
   const [effort, setEffortState] = useState(() => loadObject(EFFORT_KEY));
   const [budgetMinutes, setBudgetState] = useState(loadBudget);
 
   useEffect(() => {
-    const refresh = () => setAssignments(loadAssignments());
+    const refresh = () => { setAssignments(loadAssignments()); setPlacements(loadPlacements()); };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, []);
+
+  const todayISO = ymd(now);
+  const placementDeadlines = placementsEnabled ? upcomingDeadlines(placements, todayISO, 7).slice(0, 4) : [];
+  const biddingMilestones = onOpenBidFlow ? bidflowMilestones(payload.bidflow).filter(item => item.date >= todayISO) : [];
 
   const forecast = useMemo(() => buildAttendanceForecast({ allClasses: visible, enrolled, attendance, legend, now, plannedMisses: misses }), [visible, enrolled, attendance, legend, now, misses]);
   const brief = useMemo(() => buildDailyBrief({ today, tomorrow, assignments, changes, attendanceForecast: forecast, legend, now }), [today, tomorrow, assignments, changes, forecast, legend, now]);
@@ -356,7 +381,7 @@ export default function StudentPlanner({
     <div className="planner-page">
       <header className="planner-head">
         <div><span className="planner-kicker"><Sparkles size={14} /> PERSONAL PLANNER</span><h1>Your academic command centre</h1><p>Today’s priorities, attendance scenarios, workload, leave plans and campus cab pooling—built from your existing TermFlow data.</p></div>
-        <div className={`planner-live-pill${isOffline ? " is-offline" : ""}`}>{isOffline ? <CloudOff size={14} /> : <Cloud size={14} />}{isOffline ? "Offline" : `Synced ${syncedAgo === 0 ? "now" : `${syncedAgo}m ago`}`}</div>
+        <div className={`planner-live-pill${isOffline ? " is-offline" : ""}`} title={scheduleStatus?.detail}>{isOffline ? <CloudOff size={14} /> : <Cloud size={14} />}{scheduleStatus?.label || "Saved timetable"}</div>
       </header>
       <BidFlowEntry showBeforePublish onOpen={onOpenBidFlow} />
       <nav className="planner-tabs planner-primary-tabs" aria-label="Planner" role="tablist">
@@ -370,12 +395,13 @@ export default function StudentPlanner({
         <button key={id} className={tab === id ? "is-active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}><Icon size={16} />{label}</button>
       ))}</nav>
       <div className="planner-content">
-        {tab === "brief" && <BriefTab brief={brief} legend={legend} week={week} budgetMinutes={budgetMinutes} setBudgetMinutes={setBudgetMinutes} onNavigate={navigate} onOpenChange={openChange} />}
+        {tab === "brief" && <FocusTimerCard onComplete={onFocusComplete} xpPerSession={focusXp} />}
+        {tab === "brief" && <BriefTab brief={brief} legend={legend} week={week} budgetMinutes={budgetMinutes} setBudgetMinutes={setBudgetMinutes} onNavigate={navigate} onOpenChange={openChange} onOpenAssignment={onOpenAssignment} placementDeadlines={placementDeadlines} biddingMilestones={biddingMilestones} onOpenBidFlow={onOpenBidFlow} />}
         {tab === "forecast" && <ForecastTab forecast={forecast} setMisses={setMisses} />}
         {tab === "workload" && <WorkloadTab tasks={tasks} freeWindows={freeWindows} effort={effort} setEffort={setEffort} onNavigate={navigate} />}
         {tab === "calendar" && <SmartCalendar enrolled={enrolled} />}
         {tab === "changes" && <ChangesTab changes={changes} readKeys={readChangeKeys} keyOf={changeKeyOf} onOpenChange={openChange} onOpenAll={() => onNavigate("notifications")} />}
-        {tab === "sync" && <OfflineSyncCenter isOffline={isOffline} syncing={syncing} syncedAgo={syncedAgo} onSync={onSync} />}
+        {tab === "sync" && <OfflineSyncCenter isOffline={isOffline} syncing={syncing} scheduleStatus={scheduleStatus} writeSync={writeSync} onSync={onSync} />}
         {tab === "insights" && <InsightsTab insights={insights} week={week} />}
       </div>
       </div>
@@ -387,7 +413,7 @@ export default function StudentPlanner({
       </PlannerActivity>
       <PlannerActivity mode={section === "travel" ? "visible" : "hidden"}>
       <div id="planner-panel-travel" role="tabpanel" aria-labelledby="planner-tab-travel">
-        <CampusTravelBoard userId={userId} userName={userName} />
+        <CampusTravelBoard userId={userId} userName={userName} onSplitDraft={onSplitDraft} />
       </div>
       </PlannerActivity>
     </div>

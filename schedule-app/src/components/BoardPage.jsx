@@ -685,7 +685,7 @@ function PostCard({ post, userId, isAdmin, pinged, onOpen, onContact }) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-export default function BoardPage({ userId, userName, isAdmin, initialKind }) {
+export default function BoardPage({ userId, userName, isAdmin, initialKind, onOpenTravel }) {
   const [posts, setPosts] = useState(null); // null = loading, [] = empty
   const [filter, setFilter] = useState(BOARD_KINDS.some(kind => kind.id === initialKind) ? initialKind : 'all'); // all | kind | mine | reported (admin)
   const [query, setQuery] = useState("");
@@ -815,9 +815,12 @@ export default function BoardPage({ userId, userName, isAdmin, initialKind }) {
             <h1>Campus Board</h1>
             <p>Find what went missing, pass things on, or ask the batch for help.</p>
           </div>
-          <button className="board-new-btn" onClick={() => setComposer({})}>
-            <Plus size={16} /> Create post
-          </button>
+          <div className="board-head-actions">
+            <button className="board-new-btn" onClick={() => setComposer({})}>
+              <Plus size={16} /> Create post
+            </button>
+            {onOpenTravel && <button type="button" className="board-act" onClick={onOpenTravel}>Travel &amp; Pool</button>}
+          </div>
         </div>
         <div className="board-hero-meta" aria-label="Board summary">
           <div><strong>{openCount}</strong><span>Live posts</span></div>

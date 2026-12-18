@@ -26,6 +26,13 @@ export async function fetchNotifications(userId, { limit = PAGE_SIZE, before } =
   return data || [];
 }
 
+export async function fetchNotification(userId, id) {
+  if (!userId || !id) return null;
+  const { data, error } = await supabase.from("notifications").select("*")
+    .eq("user_id", userId).eq("id", id).maybeSingle();
+  return error ? null : data;
+}
+
 // Count of unread rows (read_at is null). Cheap head-count query.
 export async function fetchUnreadCount(userId) {
   if (!userId) return 0;

@@ -206,6 +206,8 @@ export async function getFullPrefs(userId) {
     class_reminder:  { push: data?.class_reminders ?? true,  inapp: true, lead: data?.lead_minutes ?? 30 },
     class_cancelled: { push: data?.cancellation_alerts ?? true, inapp: true },
     daily_summary:   { push: data?.daily_summary ?? false, inapp: false, time: data?.summary_time || "07:20" },
+    attendance_check: { push: false, inapp: false },
+    weekly_digest:   { push: false, inapp: false },
     schedule_change: { push: true, inapp: true },
     friend_request:  { push: true, inapp: true },
     quiet_start: null,
@@ -218,6 +220,8 @@ export async function getFullPrefs(userId) {
     if (p.class_reminder)  base.class_reminder  = { ...base.class_reminder,  ...p.class_reminder };
     if (p.class_cancelled) base.class_cancelled = { ...base.class_cancelled, ...p.class_cancelled };
     if (p.daily_summary)   base.daily_summary   = { ...base.daily_summary,   ...p.daily_summary };
+    if (p.attendance_check) base.attendance_check = { ...base.attendance_check, ...p.attendance_check };
+    if (p.weekly_digest)   base.weekly_digest   = { ...base.weekly_digest,   ...p.weekly_digest };
     if (p.schedule_change) base.schedule_change = { ...base.schedule_change, ...p.schedule_change };
     if (p.friend_request)  base.friend_request  = { ...base.friend_request,  ...p.friend_request };
     if (p.festive_greeting) base.festive_greeting = { ...base.festive_greeting, ...p.festive_greeting };
@@ -246,6 +250,8 @@ export async function setFullPrefs(userId, prefs) {
     class_reminder:  { push: prefs.class_reminder?.push  ?? true,  inapp: prefs.class_reminder?.inapp  ?? true,  lead: prefs.class_reminder?.lead ?? 30 },
     class_cancelled: { push: prefs.class_cancelled?.push ?? true,  inapp: prefs.class_cancelled?.inapp ?? true },
     daily_summary:   { push: prefs.daily_summary?.push   ?? false, inapp: false, time: prefs.daily_summary?.time || "07:20" },
+    attendance_check: { push: prefs.attendance_check?.push ?? false, inapp: false },
+    weekly_digest:   { push: prefs.weekly_digest?.push   ?? false, inapp: false },
     schedule_change: { push: prefs.schedule_change?.push ?? true,  inapp: prefs.schedule_change?.inapp ?? true },
     friend_request:  { push: prefs.friend_request?.push  ?? true,  inapp: prefs.friend_request?.inapp  ?? true },
   };

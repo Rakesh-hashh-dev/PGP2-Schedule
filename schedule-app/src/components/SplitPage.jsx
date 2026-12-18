@@ -12,8 +12,7 @@ import {
   createGroup, updateGroup, deleteGroup,
   fetchGroupLedger, deleteExpense,
   settleUp, deleteSettlement, remindToSettle, settleAll, remindAll,
-  buildInviteUrl, flushQueue, queuedCount,
-  subscribeGroupLedger,
+  buildInviteUrl, SPLIT_QUEUE_SYNCED, subscribeGroupLedger,
 } from "../lib/expenses.js";
 import { EmptyState } from "./ui.jsx";
 import ExpenseModal from "./split/ExpenseForm.jsx";
@@ -27,6 +26,7 @@ import "../styles/split.css";
 import "../styles/split-circle.css";
 import { useBackClose } from "../lib/backClose.js";
 import { useDialog } from "../hooks/useDialog.js";
+import { useSplitWriteSync } from "../hooks/useStudentWriteSync.js";
 
 // TermFlow Split — Splitwise-style shared expenses. Two screens: a list of
 // groups (with your net position) and a group ledger (balances, simplified /
@@ -331,14 +331,14 @@ function InviteModal({ group, onClose }) {
 // ═══════════════════════════════════════════════════════════════
 //  Group ledger (detail screen)
 // ═══════════════════════════════════════════════════════════════
-function GroupLedger({ userId, userName, friends, advanced, group, onBack, onGroupChanged, onGroupDeleted, v2Navigation }) {
+function GroupLedger({ userId, userName, friends, advanced, group, onBack, onGroupChanged, onGroupDeleted, v2Navigation, expenseDraft, onConsumeExpenseDraft }) {
   const [ledger, setLedger] = useState(null);
   const [detail, setDetail] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [loadError, setLoadError] = useState("");
-  const [expenseOpen, setExpenseOpen] = useState(false);
+  const [expenseOpen, setExpenseOpen] = useState(Boolean(expenseDraft));
   const [editingExpense, setEditingExpense] = useState(null);
   const [settleOpen, setSettleOpen] = useState(false);
   const [settleSuggest, setSettleSuggest] = useState(null);
@@ -349,6 +349,7 @@ function GroupLedger({ userId, userName, friends, advanced, group, onBack, onGro
   const [mode, setMode] = useState("simplified"); // simplified | pairwise
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
+  const splitSync = useSplitWriteSync(userId, group.id);
 
   const members = useMemo(
     () => (group.member_ids || []).map(id => ({ id, name: id === userId ? (userName || "You") : (group.member_names?.[id] || "Member") })),
@@ -358,13 +359,12 @@ function GroupLedger({ userId, userName, friends, advanced, group, onBack, onGro
   const reload = () => fetchGroupLedger(group.id).then(data => { setLedger(data); setLoadError(""); }).catch(e => { setLedger(null); setLoadError(e.message); });
   useEffect(() => {
     reload();
-    flushQueue(userId).then(n => { if (n) reload(); });
     const unsub = subscribeGroupLedger(group.id, reload);
-    const onOnline = () => flushQueue(userId).then(n => { if (n) reload(); });
-    window.addEventListener("online", onOnline);
-    return () => { unsub(); window.removeEventListener("online", onOnline); };
+    const onSynced = event => { if (event.detail.userId === userId && event.detail.groupIds.includes(group.id)) reload(); };
+    window.addEventListener(SPLIT_QUEUE_SYNCED, onSynced);
+    return () => { unsub(); window.removeEventListener(SPLIT_QUEUE_SYNCED, onSynced); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group.id]);
+  }, [group.id, userId]);
 
   const balances = useMemo(() => {
     if (!ledger) return {};
@@ -384,7 +384,7 @@ function GroupLedger({ userId, userName, friends, advanced, group, onBack, onGro
   const iOwe = transfers.filter(t => t.from === userId);
   const owedToMe = transfers.filter(t => t.to === userId);
   const iOweTotal = iOwe.reduce((s, t) => s + t.amount, 0);
-  const queued = queuedCount(group.id, userId);
+  const queued = splitSync.count;
 
   const nameOf = (id) => (id === userId ? "You" : group.member_names?.[id] || "Member");
   const isCreator = group.created_by === userId;
@@ -429,7 +429,7 @@ function GroupLedger({ userId, userName, friends, advanced, group, onBack, onGro
       </div>
 
       {queued > 0 && (
-        <div className="sp-queued"><WifiOff size={13} /> {queued} expense{queued > 1 ? "s" : ""} waiting to sync</div>
+        <div className="sp-queued"><WifiOff size={13} /><span role="status">{splitSync.busy ? "Syncing expenses…" : `${queued} expense${queued === 1 ? "" : "s"} ${splitSync.error ? "still queued after sync" : "saved on this device"}`}</span><button type="button" className="sp-secondary-btn" disabled={splitSync.busy || navigator.onLine === false} onClick={splitSync.retry}>Retry expense sync</button></div>
       )}
 
       <div className="sp-ledger-hero">
@@ -587,9 +587,10 @@ function GroupLedger({ userId, userName, friends, advanced, group, onBack, onGro
       {expenseOpen && (
         <ExpenseModal advanced={advanced} onGroupChanged={onGroupChanged} userId={userId} userName={userName} group={group} members={members}
           existing={editingExpense}
+          draft={expenseDraft}
           existingShares={editingExpense ? (ledger?.sharesByExpense[editingExpense.id] || []) : null}
-          onClose={() => { setExpenseOpen(false); setEditingExpense(null); }}
-          onSaved={() => { setExpenseOpen(false); setEditingExpense(null); reload(); }} />
+          onClose={() => { setExpenseOpen(false); setEditingExpense(null); onConsumeExpenseDraft?.(); }}
+          onSaved={() => { setExpenseOpen(false); setEditingExpense(null); onConsumeExpenseDraft?.(); reload(); }} />
       )}
       {settleOpen && (
         <SettleModal userId={userId} userName={userName} group={group} members={members} suggested={settleSuggest}

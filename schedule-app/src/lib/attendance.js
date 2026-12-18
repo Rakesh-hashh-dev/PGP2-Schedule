@@ -41,10 +41,13 @@ export function isExamSession(c) {
  */
 const SKIPS_BY_CREDIT = { 1.5: 2, 3: 4 };
 
+export function attendanceCourseSessions(allClasses, code, section) {
+  return allClasses.filter(c => c.type === "class" && !isExamSession(c) && c.code === code
+    && (c.section === "Single" || c.section === "All" || c.section === section));
+}
+
 export function courseSkipStats(allClasses, code, section, attendance, { zeroCredit = false, credits = null } = {}) {
-  const sessions = allClasses.filter(
-    (c) => c.type === "class" && !isExamSession(c) && c.code === code && (c.section === "Single" || c.section === section)
-  );
+  const sessions = attendanceCourseSessions(allClasses, code, section);
   const totalScheduled = sessions.length;
   let present = 0, absent = 0;
   sessions.forEach((s) => {

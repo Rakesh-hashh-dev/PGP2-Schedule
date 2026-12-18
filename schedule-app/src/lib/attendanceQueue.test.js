@@ -46,6 +46,16 @@ describe("attendanceQueue", () => {
     expect(await flushQueue("u", async () => { throw new Error("net"); }, s)).toBe(false);
     expect(pendingCount("u", s)).toBe(1);
   });
+  it("does not clear the new account’s identical mark when an old request completes", async () => {
+    const storage = mem();
+    let acknowledge;
+    enqueueMark("old", "same-session", "present", storage);
+    const sent = flushQueue("old", () => new Promise(resolve => { acknowledge = resolve; }), storage);
+    enqueueMark("new", "same-session", "present", storage);
+    acknowledge(true);
+    await sent;
+    expect(pendingMarks("new", storage)).toEqual({ "same-session": "present" });
+  });
   it("overlays pending ops on remote", () => {
     expect(overlayPending({ a: "present", b: "absent" }, { a: null, c: "present" })).toEqual({ b: "absent", c: "present" });
   });

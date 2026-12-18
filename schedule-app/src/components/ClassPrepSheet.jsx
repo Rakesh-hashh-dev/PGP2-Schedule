@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock3, MapPin, X } from "lucide-react";
 import { ClassRepBadgeSVG, WhatsAppBrandSVG } from "./PremiumSVGs.jsx";
 import { loadAssignments } from "../lib/assignments.js";
-import { sessionKey } from "../lib/attendance.js";
-import { loadCourseHubItems } from "../lib/courseHubStore.js";
+import { isExamSession, sessionKey } from "../lib/attendance.js";
+import { useTodayCourseNotes } from "../lib/useTodayCourseNotes.js";
 import { fmtTime12 } from "../lib/datetime.js";
 import { sessionItems } from "../lib/premiumWorkflow.js";
 import { safeUrl } from "../lib/safeUrl.js";
@@ -20,12 +20,14 @@ export default function ClassPrepSheet({ session, termNumber, attendance = {}, o
   useBackClose(onClose);
   const closeRef = useRef(null);
   const notesRef = useRef(null);
+  const courseItems = useTodayCourseNotes();
+  const exam = isExamSession(session);
   const tasks = useMemo(() => (loadAssignments()[session.code] || []).filter((task) => !task.completed)
     .sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999")).slice(0, 3), [session]);
-  const { prep, notes: exactNotes, links } = useMemo(() => sessionItems(session, loadCourseHubItems(), termNumber), [session, termNumber]);
-  const related = useMemo(() => reminderNotes(session, loadCourseHubItems(), termNumber), [session, termNumber]);
+  const { prep, notes: exactNotes, links } = useMemo(() => sessionItems(session, courseItems, termNumber), [session, courseItems, termNumber]);
+  const related = useMemo(() => reminderNotes(session, courseItems, termNumber), [session, courseItems, termNumber]);
   const notes = session.notesFocus ? related.notes : exactNotes;
-  const mark = session.type === "class" ? attendance[sessionKey(session)] : null;
+  const mark = session.type === "class" && !exam ? attendance[sessionKey(session)] : null;
   const sectionLabel = session.section && session.section !== "Single" && session.section !== "All"
     ? `Section ${session.section}`
     : "Section";
@@ -57,16 +59,16 @@ export default function ClassPrepSheet({ session, termNumber, attendance = {}, o
   return <div className="prep-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="prep-sheet" role="dialog" aria-modal="true" aria-labelledby="prep-title">
       <header className="prep-head">
-        <div><span className="prep-kicker">CLASS PREP</span><h2 id="prep-title">{session.name}</h2><p>{session.code} · {dateLabel(session.date)}</p></div>
-        <button ref={closeRef} type="button" className="prep-close" onClick={onClose} aria-label="Close class details"><X size={18} /></button>
+        <div><span className="prep-kicker">{exam ? "EXAM DETAILS" : "CLASS PREP"}</span><h2 id="prep-title">{session.name || session.code || "Scheduled exam"}</h2><p>{[session.code, dateLabel(session.date)].filter(Boolean).join(" · ")}</p></div>
+        <button ref={closeRef} type="button" className="prep-close" onClick={onClose} aria-label={exam ? "Close exam details" : "Close class details"}><X size={18} /></button>
       </header>
       <div className="prep-facts">
-        <span><Clock3 size={16} /> {fmtTime12(session.start)}–{fmtTime12(session.end)}</span>
+        <span><Clock3 size={16} /> {session.start ? fmtTime12(session.start) : "Time to be announced"}{session.end ? `–${fmtTime12(session.end)}` : ""}</span>
         <span><MapPin size={16} /> {session.room || "Room to be announced"}</span>
         {session.faculty && <span><BookOpen size={16} /> {session.faculty}</span>}
         {mark && <span><CheckCircle2 size={16} /> Marked {mark}</span>}
       </div>
-      {session.session && <p className="prep-session">Session {session.session}</p>}
+      {session.session && <p className="prep-session">{exam ? session.session : `Session ${session.session}`}</p>}
       <div className="prep-cr-banner">
         <div className="prep-cr-info">
           <ClassRepBadgeSVG size={32} />
@@ -80,8 +82,8 @@ export default function ClassPrepSheet({ session, termNumber, attendance = {}, o
           <span>Ask CR</span>
         </button>
       </div>
-      <div className="prep-section"><h3>Before class</h3>
-        {prep.length ? <ul>{prep.map((item) => <li key={item.id}>{item.done ? "✓ " : "○ "}{item.title}</li>)}</ul> : <p>No preparation items saved for this class.</p>}
+      <div className="prep-section"><h3>{exam ? "Exam preparation" : "Before class"}</h3>
+        {prep.length ? <ul>{prep.map((item) => <li key={item.id}>{item.done ? "✓ " : "○ "}{item.title}</li>)}</ul> : <p>{exam ? "No preparation items saved for this exam." : "No preparation items saved for this class."}</p>}
       </div>
       <div className="prep-section"><h3>Related work</h3>
         {tasks.length ? <div className="prep-links">{tasks.map((task) => <button key={task.id} type="button" onClick={() => onOpenTask(session.code, task)}><span>{task.title || "Untitled assignment"}<small>{task.dueDate ? `Due ${task.dueDate}` : "No due date"}</small></span><ArrowRight size={15} /></button>)}</div> : <p>No open assignments for this course.</p>}
@@ -92,7 +94,7 @@ export default function ClassPrepSheet({ session, termNumber, attendance = {}, o
       </div>}
       <footer className="prep-actions">
         <button type="button" onClick={() => onOpenSchedule(session)}><CalendarDays size={15} /> Full schedule</button>
-        <button type="button" className="prep-primary" onClick={() => onOpenCourse(session.code)}>Open course <ArrowRight size={15} /></button>
+        {session.code && <button type="button" className="prep-primary" onClick={() => onOpenCourse(session.code)}>Open course <ArrowRight size={15} /></button>}
       </footer>
     </section>
   </div>;

@@ -24,11 +24,11 @@ const BUILD_VERSION = `${pkg.version}+${gitSha}`;
 // and the .map files are deleted after upload so they never deploy.
 const SENTRY_UPLOAD = Boolean(process.env.SENTRY_AUTH_TOKEN);
 
-function generateMeta(outDir) {
+function generateMeta() {
   return {
     name: 'generate-meta',
-    writeBundle() {
-      writeFileSync(resolve(outDir, 'meta.json'), JSON.stringify({ version: BUILD_VERSION }));
+    writeBundle({ dir }) {
+      writeFileSync(resolve(dir, 'meta.json'), JSON.stringify({ version: BUILD_VERSION }));
     },
   };
 }
@@ -151,12 +151,13 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    generateMeta(outDir),
+    generateMeta(),
     asyncCssPlugin(),
     VitePWA({
       registerType: 'prompt',
       devOptions: { enabled: true },
       workbox: {
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webp,jpg}'],
         globIgnores: [
           '**/*.unused.*',
@@ -171,6 +172,11 @@ export default defineConfig({
           '**/*.xlsx',
           '**/assets/exceljs-*.js',
           '**/assets/tesseract-*.js',
+          // Large, rarely-needed media/data: cached on first use instead of
+          // being downloaded by every phone on every release (runtimeCaching).
+          '**/pets/**',
+          '**/Login Slide/**',
+          '**/assets/term[0-9]*-*.js',
         ],
         // Web Push handlers live in public/push-sw.js (imported, not precached)
         importScripts: ['push-sw.js'],
@@ -187,8 +193,18 @@ export default defineConfig({
             },
           },
           {
-            // Cache on-demand lazy chunks (Admin, Split, Compare, Wrapped, etc.) when actually visited
-            urlPattern: /\/assets\/(AdminDashboard|SplitPage|CompareView|WrappedView|CalendarExportModal)-.*\.(js|css)$/,
+            // Companion sprite strips + login slides: decorative, cached once seen.
+            urlPattern: /\/(pets\/|Login%20Slide\/|Login Slide\/).*\.(webp|png|jpg)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'media-cache',
+              expiration: { maxEntries: 40, maxAgeSeconds: 90 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // Cache on-demand lazy chunks (Admin, Split, Compare, Wrapped, archived terms, etc.) when actually visited
+            urlPattern: /\/assets\/(AdminDashboard|SplitPage|CompareView|WrappedView|CalendarExportModal|term\d+)-.*\.(js|css)$/,
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'lazy-views-cache',
@@ -206,19 +222,10 @@ export default defineConfig({
             handler: 'NetworkOnly',
           },
           {
-            // Supabase — network-first, short cache.
-            // cacheName bumped to -v2 so any empty ([]) responses cached during
-            // the dev→prod auth-cutover window are discarded when this SW activates.
-            // Shorter maxAge limits how long a stale/empty response can be served
-            // if the network is momentarily unreachable right after cutover.
+            // Authenticated reads can share a URL across accounts. Offline
+            // data comes from the application's account-scoped local stores.
             urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'supabase-api-v2',
-              networkTimeoutSeconds: 4,
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 },
-              cacheableResponse: { statuses: [200] },
-            },
+            handler: 'NetworkOnly',
           },
           {
             // Google Fonts — stale-while-revalidate

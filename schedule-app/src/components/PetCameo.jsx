@@ -17,6 +17,7 @@ import { getPetByKey } from "./greetingPets.jsx";
 import PetHat from "./PetHat.jsx";
 import PetNeckwear from "./PetNeckwear.jsx";
 import { usePetPerformance } from "../hooks/usePetPerformance.js";
+import { PET_PROFILES } from "../lib/petProfiles.js";
 import PetSleepCue from "./PetSleepCue.jsx";
 
 export default function PetCameo({
@@ -26,13 +27,20 @@ export default function PetCameo({
   petSettings,
   size = 44,
   motion = true,
+  greetOnMount = false,
   className = "",
   festive = false,
 }) {
   const enabled = isAdopted(pet) && pet?.companionEnabled !== false && petSettings?.enabled !== false;
   const art = getPetByKey(pet?.petKey);
   const { mood } = enabled ? moodExplainFor(pet, now, petContext || {}) : { mood: 'content' };
-  const { bind: petRef, action, source, replay } = usePetPerformance(mood, enabled && motion && size > 32 && petSettings?.motion !== false, art?.key, null, petSettings?.signatures !== false);
+  const signatures = petSettings?.signatures !== false;
+  const entryGesture = greetOnMount && signatures ? PET_PROFILES[art?.key]?.idles[0] : undefined;
+  const animate = enabled && motion && size > 32 && petSettings?.motion !== false;
+  const { bind: petRef, action, source, replay } = usePetPerformance(
+    greetOnMount ? "content" : mood, animate, art?.key, null, signatures && !greetOnMount,
+    0, null, false, null, null, null, entryGesture,
+  );
   if (!enabled || !art) return null;
   const wardrobe = petSettings?.wardrobe !== false;
   const hatsOff = petSettings?.hatsOff || [];
@@ -47,7 +55,7 @@ export default function PetCameo({
       // wardrobe straight (see --pet-overlay-k in styles.css).
       style={{ width: size, height: size, "--pet-z": `${Math.round(size * 0.22)}px`, "--pet-overlay-k": size / 40 }}
       data-pet={art.key}
-      data-motion={motion && petSettings?.motion !== false ? "on" : "off"}
+      data-motion={motion && petSettings?.motion !== false && (!greetOnMount || action) ? "on" : "off"}
       data-mood={mood}
       data-stage={growthStageFor(levelProgress(xpOf(pet)).level).key}
       data-action={action}

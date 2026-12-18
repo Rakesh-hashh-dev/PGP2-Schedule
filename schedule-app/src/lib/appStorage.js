@@ -44,9 +44,12 @@ export const USER_SCOPED_KEYS = [
   "pgp2.seen-recv-groups", "pgp2.recv-groups-count", "pgp2.sidebar", "pgp2.v2-tablet-sidebar", "pgp2.sidebar-pins", "pgp2.sidebar-compact", VIEW_KEY,
   "pgp2.attendance", "pgp2.registro-sync", "pgp2.dismissed-feedback-alerts", "pgp2.assignments", "pgp2.placements", "pgp2.planner-misses", "pgp2.planner-effort", "pgp2.course-hub-items",
   "pgp2.today-goals",
+  "pgp2.student-allocation", "pgp2.planner-daily-study-budget",
   "pgp2.dashboard-layout",
   "pgp2.today-focus-mode",
   "pgp2.my-status", "pgp2.my-away",
+  // "Already subscribed" state from the Add to Calendar modal.
+  "pgp2.calendar-sync",
   // Without this, signing in as someone else on a shared laptop shows them the
   // previous student's companion until the cloud read lands.
   "pgp2.pet",

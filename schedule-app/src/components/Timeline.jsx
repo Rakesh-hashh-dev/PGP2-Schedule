@@ -241,7 +241,7 @@ function useChangedRows(list) {
 export default React.memo(function Timeline({ list, current, now, showNowLine = true, label = "Today", dateLabel, attendance = {}, markAttendance, skipInfo, syncStatus, onRefresh, isSyncing, onOpenSession, focusMode = false, termNumber, userId, notesEnabled = false }) {
   const ptr = usePullToRefresh(onRefresh, isSyncing);
   const changedRows = useChangedRows(list);
-  const courseNotes = useTodayCourseNotes(notesEnabled, userId);
+  const courseNotes = useTodayCourseNotes(notesEnabled);
   const [editingAtt, setEditingAtt] = useState(null); // sessionKey whose marked chip was tapped to change
   if (!list.length)
     return (

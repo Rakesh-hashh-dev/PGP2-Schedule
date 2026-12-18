@@ -9,6 +9,7 @@ import { CalendarEventBadgeSVG } from "./CalendarSVGs.jsx";
 import { PlacementIcon, CelebrationIcon } from "./PremiumIcons.jsx";
 import { useBackClose } from "../lib/backClose.js";
 import { useDialog, dialogProps } from "../hooks/useDialog.js";
+import { matchingSessionCard } from "../lib/pushDeepLink.js";
 
 function examCategory(name, session, c) {
   const n = (name || "").toLowerCase();
@@ -82,7 +83,7 @@ function matchesEnrolledSection(c, enrolled, provisionalSections) {
   );
 }
 
-export default React.memo(function FullSchedulePage({ allClasses, enrolled, legend, termLabel, onBack, jumpToDate, setJumpToDate, jumpToSession, setJumpToSession, onOpenCalendarExport, onOpenCourse, onOpenSession, provisionalSections, todayISO }) {
+export default React.memo(function FullSchedulePage({ allClasses, enrolled, legend, termLabel, onBack, jumpToDate, setJumpToDate, jumpToSession, setJumpToSession, onSessionUnavailable, onOpenCalendarExport, onOpenCourse, onOpenSession, provisionalSections, todayISO }) {
   const TODAY = todayISO || isoOf(new Date());
   const [filterCodes, setFilterCodes] = useState([]);
   const [showAllClasses, setShowAllClasses] = useState(false);
@@ -129,18 +130,24 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
     if (jumpToSession) {
       if (!allClasses.length) return;
       setViewMode("list");
+      setListScope("all");
       setFilterCodes([]);
       setHasScrolledToToday(true);
-      const { date, code, start } = jumpToSession;
+      const { date, noticeId, changeId } = jumpToSession;
       const t = setTimeout(() => {
         const dayEl = date && document.getElementById(`day-${date}`);
-        if (dayEl) {
+        const cardEl = dayEl && matchingSessionCard([...dayEl.querySelectorAll("[data-class-key]")], jumpToSession);
+        if (!cardEl && (noticeId || changeId) && onSessionUnavailable) {
+          setJumpToSession?.(null);
+          onSessionUnavailable(jumpToSession);
+          return;
+        }
+        const target = cardEl || dayEl;
+        if (target) {
           const headerOffset = 100;
-          const offsetPosition = dayEl.getBoundingClientRect().top + window.pageYOffset - headerOffset;
+          const offsetPosition = target.getBoundingClientRect().top + window.pageYOffset - headerOffset;
           window.scrollTo({ top: offsetPosition, behavior: "smooth" });
         }
-        const key = `${date || ""}-${code || ""}-${start || ""}`;
-        const cardEl = document.querySelector(`[data-class-key="${window.CSS?.escape ? CSS.escape(key) : key}"]`);
         if (cardEl) {
           cardEl.classList.add("fs-card-jump-highlight");
           setTimeout(() => cardEl.classList.remove("fs-card-jump-highlight"), 2200);
@@ -149,7 +156,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
       }, 100);
       return () => clearTimeout(t);
     }
-  }, [jumpToSession, setJumpToSession, allClasses]);
+  }, [jumpToSession, setJumpToSession, allClasses, onSessionUnavailable]);
 
   useEffect(() => {
     const handleScroll = () => setShowScrollTop(window.scrollY > 300);
@@ -766,7 +773,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                       }
 
                       if (c.type === "cancelled") {
-                        return <div key={i} data-class-key={`${c.date}-${c.code}-${c.start}`} className="fs-card fs-card-cancelled">
+                        return <div key={i} data-class-key={`${c.date}-${c.code}-${c.start}`} data-class-section={c.section} data-class-original-start={c._originalStart || c.start} className="fs-card fs-card-cancelled">
                           <div className="fs-card-body">
                             <CancellationStripe />
                             <div className="fs-card-top"><span className="fs-card-name" style={{ textDecoration: "line-through" }}>{c.name}</span></div>
@@ -781,6 +788,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                           <div
                             key={i}
                             data-class-key={`${c.date}-${c.code}-${c.start}`}
+                            data-class-section={c.section} data-class-original-start={c._originalStart || c.start}
                             className="fs-card fs-card-exam"
                             style={{ animationDelay: `${i * 0.055}s` }}
                           >
@@ -854,6 +862,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                           <div
                             key={i}
                             data-class-key={`${c.date}-${c.code || c.name}-${c.start}`}
+                            data-class-section={c.section} data-class-original-start={c._originalStart || c.start}
                             className="fs-card fs-card-placement"
                             style={{ animationDelay: `${i * 0.055}s`, borderLeft: "3px solid #2563EB" }}
                           >
@@ -901,6 +910,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                           <div
                             key={i}
                             data-class-key={`${c.date}-${c.code || c.name}-${c.start}`}
+                            data-class-section={c.section} data-class-original-start={c._originalStart || c.start}
                             className="fs-card fs-card-event"
                             style={{ animationDelay: `${i * 0.055}s`, borderLeft: "3px solid #10B981" }}
                           >
@@ -947,6 +957,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                         <div
                           key={i}
                           data-class-key={`${c.date}-${c.code}-${c.start}`}
+                          data-class-section={c.section} data-class-original-start={c._originalStart || c.start}
                           className={`fs-card ${subjCls} ${isNow ? "fs-card-now" : ""}`}
                           style={{ animationDelay: `${i * 0.055}s` }}
                         >

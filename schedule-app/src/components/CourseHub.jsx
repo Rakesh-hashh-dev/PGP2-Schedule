@@ -11,7 +11,8 @@ import BidFlowEntry from "./BidFlowEntry.jsx";
 import CourseLearning from "./CourseLearning.jsx";
 import MobileV2Breadcrumbs from "./mobile/MobileV2Breadcrumbs.jsx";
 import { loadAssignments } from "../lib/assignments.js";
-import { courseHubId, courseHubStamp, loadCourseHubItems, saveCourseHubItems, syncCourseHubItems } from "../lib/courseHubStore.js";
+import { courseHubId, courseHubStamp, updateCourseHubItems } from "../lib/courseHubStore.js";
+import { useTodayCourseNotes } from "../lib/useTodayCourseNotes.js";
 import { safeUrl } from "../lib/safeUrl.js";
 import "../styles/course-hub.css";
 import { useBackClose } from "../lib/backClose.js";
@@ -99,11 +100,9 @@ function WorkloadRhythm({ course, now, estimates, onOpenTask }) {
   </section>;
 }
 
-export default function CourseHub({ allClasses = [], enrolled = {}, legend = {}, attendance = {}, now = new Date(), termNumber = "current", userId, onOpenBidFlow, isOffline, isArchived = false, selectedCode, onSelectCode, onOpenSchedule, onNavigate, onOpenTask, v2Navigation }) {
+export default function CourseHub({ allClasses = [], enrolled = {}, legend = {}, attendance = {}, now = new Date(), termNumber = "current", onOpenBidFlow, isOffline, isArchived = false, selectedCode, onSelectCode, onOpenSchedule, onNavigate, onOpenTask, v2Navigation, notesSync }) {
   const [assignments, setAssignments] = useState(loadAssignments);
-  const [items, setItems] = useState(loadCourseHubItems);
-  const [synced, setSynced] = useState(false);
-  const [revision, setRevision] = useState(0);
+  const items = useTodayCourseNotes();
   const [query, setQuery] = useState("");
   const [form, setForm] = useState({ kind: "", id: "", title: "", url: "" });
   useBackClose(() => setForm({ kind: "", id: "", title: "", url: "" }), !!form.kind);
@@ -113,7 +112,7 @@ export default function CourseHub({ allClasses = [], enrolled = {}, legend = {},
   const visibleCourses = courses.filter((item) => `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase()));
   const course = courses.find((item) => item.code === selectedCode);
   const term = String(termNumber || "current");
-  const courseItems = items.filter((item) => !item.deleted && item.term === term && item.code === course?.code);
+  const courseItems = items.filter((item) => !item.deleted && String(item.term || "current") === term && item.code === course?.code);
   const nextKey = course?.nextClass ? `${course.nextClass.date}_${course.nextClass.start}_${course.code}_${course.nextClass.section}` : "";
   const prep = courseItems.filter((item) => item.kind === "prep" && item.sessionKey === nextKey);
   const links = courseItems.filter((item) => item.kind === "link");
@@ -121,51 +120,31 @@ export default function CourseHub({ allClasses = [], enrolled = {}, legend = {},
   try { estimates = JSON.parse(localStorage.getItem("pgp2.planner-effort") || "{}"); } catch { /* no saved estimates */ }
 
   useEffect(() => { const refresh = () => setAssignments(loadAssignments()); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, []);
-  useEffect(() => { saveCourseHubItems(items); }, [items]);
-  useEffect(() => { const online = () => setRevision((value) => value + 1); window.addEventListener("online", online); return () => window.removeEventListener("online", online); }, []);
-  useEffect(() => {
-    if (isOffline || !userId) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      const snapshot = loadCourseHubItems();
-      const result = await syncCourseHubItems(userId, snapshot, { readOnly: isArchived });
-      if (cancelled) return;
-      setSynced(result.synced);
-      setItems((current) => {
-        const merged = new Map(result.items.map((item) => [item.id, item]));
-        current.forEach((item) => { if (!merged.has(item.id) || item.updatedAt > merged.get(item.id).updatedAt) merged.set(item.id, item); });
-        return [...merged.values()];
-      });
-    }, 450);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [revision, userId, isOffline, isArchived]);
+  const storageError = "Couldn’t save on this device. Try again.";
+  const replaceItem = (id, fields) => updateCourseHubItems(current => {
+    const existing = current.find(item => item.id === id);
+    return [...current.filter(item => item.id !== id), {
+      id, term, code: course.code, ...fields, done: existing?.done || false,
+      deleted: false, updatedAt: Math.max(courseHubStamp(), (existing?.updatedAt || 0) + 1), pending: true,
+    }];
+  });
 
   const saveItem = () => {
     const title = form.title.trim();
     const url = form.kind === "link" ? validWebUrl(form.url) : "";
     if (!title) { setError("Add a short title."); return; }
     if (form.kind === "link" && !url) { setError("Use a valid http or https link."); return; }
-    const stamp = courseHubStamp();
-    const existing = items.find((item) => item.id === form.id);
-    const item = { id: form.id || courseHubId(), term, code: course.code, kind: form.kind, title,
-      url, sessionKey: form.kind === "prep" ? nextKey : "", done: existing?.done || false,
-      deleted: false, updatedAt: Math.max(stamp, (existing?.updatedAt || 0) + 1), pending: true };
-    setItems((current) => [...current.filter((row) => row.id !== item.id), item]);
-    setSynced(false); setRevision((value) => value + 1); setForm({ kind: "", id: "", title: "", url: "" }); setError("");
+    if (!replaceItem(form.id || courseHubId(), { kind: form.kind, title, url, sessionKey: form.kind === "prep" ? nextKey : "" })) { setError(storageError); return; }
+    setForm({ kind: "", id: "", title: "", url: "" }); setError("");
   };
   const changeItem = (item, patch) => {
     const stamp = courseHubStamp();
-    setItems((current) => current.map((row) => row.id === item.id ? { ...row, ...patch, updatedAt: Math.max(stamp, row.updatedAt + 1), pending: true } : row));
-    setSynced(false); setRevision((value) => value + 1);
+    const saved = updateCourseHubItems(current => current.map(row => row.id === item.id ? { ...row, ...patch, updatedAt: Math.max(stamp, row.updatedAt + 1), pending: true } : row));
+    setError(saved ? "" : storageError);
+    return saved;
   };
   const saveLearning = (kind, title, details, sessionKey = "", id = "") => {
-    const stamp = courseHubStamp();
-    const existing = items.find((item) => item.id === id);
-    const item = { id: id || courseHubId(), term, code: course.code, kind, title, url: "", sessionKey,
-      details, done: existing?.done || false, deleted: false,
-      updatedAt: Math.max(stamp, (existing?.updatedAt || 0) + 1), pending: true };
-    setItems((current) => [...current.filter((row) => row.id !== item.id), item]);
-    setSynced(false); setRevision((value) => value + 1);
+    return replaceItem(id || courseHubId(), { kind, title, url: "", sessionKey, details });
   };
   const openEvent = (event) => event.kind === "task" ? onOpenTask?.(course.code, event.item) : event.kind === "exam" ? onNavigate("exams") : onOpenSchedule?.(event.item);
 
@@ -190,7 +169,8 @@ export default function CourseHub({ allClasses = [], enrolled = {}, legend = {},
     {v2Navigation
       ? <MobileV2Breadcrumbs view="courseHub" {...v2Navigation} detail={course.name || course.code} onBack={() => onSelectCode(null)} />
       : <button className="ch-back" onClick={() => onSelectCode(null)}><ArrowLeft size={16} /> All courses</button>}
-    <header className="ch-detail-head"><div><span className="ch-eyebrow">{course.code} · {course.area || "COURSE"}</span><h1>{course.name}</h1><p>Section {course.section || "Single"}{course.credits ? ` · ${course.credits} credits` : ""}</p></div><span className="ch-sync-status">{isArchived ? "Archived term" : !courseItems.length ? "Private course view" : isOffline ? <><WifiOff size={13} /> Saved on device</> : courseItems.some((item) => item.pending) || !synced ? "Sync pending" : "Synced"}</span></header>
+    <header className="ch-detail-head"><div><span className="ch-eyebrow">{course.code} · {course.area || "COURSE"}</span><h1>{course.name}</h1><p>Section {course.section || "Single"}{course.credits ? ` · ${course.credits} credits` : ""}</p></div><div className="ch-sync-status"><span role="status">{isArchived ? "Archived term" : isOffline ? <><WifiOff size={13} /> Saved on device</> : notesSync?.busy ? "Checking Course Learning…" : notesSync?.error ? "Course Learning sync failed" : courseItems.some(item => item.pending) ? "Waiting to sync" : notesSync?.verified && courseItems.length ? "Synced" : "Private course view"}</span>{!isArchived && !isOffline && !notesSync?.busy && (notesSync?.error || notesSync?.count > 0) && <button type="button" onClick={notesSync.retry}>Retry</button>}</div></header>
+    {!form.kind && error && <p role="alert">{error}</p>}
     <section className="ch-next"><div><span className="ch-eyebrow">NEXT CLASS</span><strong>{course.nextClass ? dateLabel(course.nextClass.date, { weekday: "long", day: "numeric", month: "short" }) : "No upcoming class"}</strong><span>{course.nextClass ? `${fmtTime12(course.nextClass.start)}–${fmtTime12(course.nextClass.end)}${course.nextClass.room ? ` · ${course.nextClass.room}` : ""}` : "Your schedule is clear for this course."}</span></div>{course.nextClass && <button onClick={() => onOpenSchedule?.(course.nextClass)}>View in timetable <ArrowRight size={15} /></button>}</section>
     <div className="ch-snapshot" aria-label="Course snapshot"><div><span>Sessions left</span><strong>{course.sessions.filter((item) => item.date >= isoDate(now)).length}</strong></div><div><span>Open work</span><strong>{course.openTasks.length}</strong></div><div><span>Attendance</span><strong>{course.stats.pct == null ? "—" : `${course.stats.pct}%`}</strong></div><div><span>Next exam</span><strong>{course.nextExam ? dateLabel(course.nextExam.date, { day: "numeric", month: "short" }) : "—"}</strong></div></div>
     <div className="ch-detail-grid"><div className="ch-main-col">

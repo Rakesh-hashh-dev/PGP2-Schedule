@@ -9,6 +9,7 @@ import * as coverage from '../../supabase/functions/_shared/scheduleNoticeCovera
 import * as diwali from '../../supabase/functions/_shared/diwali.js';
 import * as scheduleNormalize from '../../supabase/functions/_shared/scheduleNormalize.js';
 import * as overrides from '../../supabase/functions/_shared/overrides.js';
+import * as snapshotRooms from './scheduleSnapshotRooms.js';
 
 // Run the real Edge Function entrypoints with isolated storage/provider doubles.
 function database(tables, { failInsert = false, rpcErrors = {} } = {}) {
@@ -81,6 +82,7 @@ async function invoke(name, db, body = {}, { env = {}, headers = { 'x-push-key':
     if (id.includes('scheduleNoticeCoverage')) return coverage;
     if (id.includes('diwali.js')) return diwali;
     if (id.includes('scheduleNormalize')) return scheduleNormalize;
+    if (id.includes('scheduleSnapshotRooms')) return snapshotRooms;
     if (id.includes('overrides.js')) return overrides;
     if (id.includes('_shared/auth')) return auth ||= loadTsModule('_shared/auth.ts', { ...base, require: requireMock });
     throw new Error(`Unexpected import ${id}`);
@@ -168,15 +170,17 @@ describe('notification producers and delivery', () => {
 
   it('keeps verified session details alongside feed change text without fabricating old values', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-09T08:10:00Z'));
-    const db = database({ profiles: [{ user_id: 'student', courses: { SCA: 'A' } }], push_subscriptions: [{ user_id: 'student' }], system_config: [{ id: 'global', flags: {} }] });
+    const db = database({ profiles: [{ user_id: 'student', courses: { SCA: 'A' } }, { user_id: 'other', courses: { SCA: 'B' } }], push_subscriptions: [{ user_id: 'student' }, { user_id: 'other' }], system_config: [{ id: 'global', flags: { classOverrides: { '2026-11-10': { 'SCA_A@15:00': { start: '15:30', room: 'C-107' } } } } }] });
     db.feed = {
       CLASSES: [{ code: 'SCA', date: '2026-11-10', start: '15:00', section: 'A', room: 'C-106' }],
-      CHANGES: [{ id: 'change-1', code: 'SCA', kind: 'moved', date: '2026-11-10', start: '15:00', text: 'Updated by the academic office.' }],
+      CHANGES: [{ id: 'change-1', code: 'SCA', section: 'A', kind: 'moved', date: '2026-11-10', start: '15:00', text: 'Updated by the academic office.' }],
     };
     await invoke('schedule-diff', db, {}, { env: { FEED_URL: 'https://feed.invalid' } });
     const row = db.tables.notifications[0];
-    expect(row.title).toBe('SCA rescheduled to 3:00 PM');
-    expect(row.body).toContain('Tomorrow · Tue, 10 Nov · 3:00 PM · Section A · Room C-106');
+    expect(db.tables.notifications).toHaveLength(1);
+    expect(row.title).toBe('SCA rescheduled to 3:30 PM');
+    expect(row.body).toContain('Tomorrow · Tue, 10 Nov · 3:30 PM · Section A · Room C-107');
+    expect(row.data).toMatchObject({ start: '15:30', original_start: '15:00', feed_change_id: 'change-1', session_verified: true });
     expect(row.body).toContain('Updated by the academic office.');
     expect(row.body).not.toContain('→');
   });

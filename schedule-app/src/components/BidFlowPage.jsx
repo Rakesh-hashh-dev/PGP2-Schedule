@@ -1,20 +1,98 @@
-import { ArrowLeft } from 'lucide-react';
-import { useAppControls } from '../lib/appControls.js';
-import { bidflowCatalogNotice, bidflowPlanKey } from '../lib/bidflowPlan.js';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Moon, RefreshCw, Sun } from 'lucide-react';
+import { refreshControls, useAppControls } from '../lib/appControls.js';
+import { bidflowCatalogFreshness, bidflowCatalogNotice, bidflowPlanKey } from '../lib/bidflowPlan.js';
 import BidFlowWorkspace from './BidFlowWorkspace.jsx';
 
-export default function BidFlowPage({ userId, studentName, timetable, onApply, onBack, backLabel = 'Back to Planner' }) {
+const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
+
+function CatalogTime({ label, value }) {
+  const date = new Date(value);
+  if (!value || !Number.isFinite(date.getTime())) return null;
+  return <span>{label} <time dateTime={date.toISOString()}>{dateTime.format(date)} IST</time></span>;
+}
+
+const catalogMessages = {
+  checking: 'Checking the published catalog…',
+  checked: 'Published catalog checked',
+  saved: 'The catalog could not be refreshed. Showing the saved publication.',
+  unavailable: 'The catalog could not be checked. Try again when connected.',
+};
+
+function readStoredTheme() {
+  try {
+    const value = localStorage.getItem('pgp2.theme');
+    return value === 'light' || value === 'dark' || value === 'system' ? value : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
+export default function BidFlowPage({ userId, studentName, timetable, onApply, onBack, backLabel = 'Back to Planner', theme: controlledTheme, onThemeChange }) {
   const controls = useAppControls();
   const config = controls.payload.bidflow;
   const catalogNotice = bidflowCatalogNotice(controls);
+  const catalog = bidflowCatalogFreshness(controls);
   const storageKey = config.enabled && userId ? bidflowPlanKey(userId, config) : undefined;
+  const [fallbackTheme, setFallbackTheme] = useState(readStoredTheme);
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (event) => setSystemDark(event.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  const theme = controlledTheme ?? fallbackTheme;
+  const isDark = theme === 'dark' || (theme === 'system' && systemDark);
+
+  useEffect(() => {
+    if (onThemeChange) return;
+    if (isDark) document.documentElement.dataset.theme = 'dark';
+    else delete document.documentElement.dataset.theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#101216' : '#15182B');
+  }, [isDark, onThemeChange]);
+
+  function toggleTheme() {
+    const next = isDark ? 'light' : 'dark';
+    if (onThemeChange) {
+      onThemeChange(next);
+      return;
+    }
+    setFallbackTheme(next);
+    try { localStorage.setItem('pgp2.theme', next); } catch { }
+  }
 
   return <main className="bidflow-page tf-page-stage" tabIndex={-1} aria-label="BidFlow elective planner">
     <nav className="bidflow-page-nav" aria-label="BidFlow navigation">
       <button type="button" className="bf-quiet" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> {backLabel}</button>
+      <button
+        type="button"
+        className="bf-quiet bf-theme-toggle"
+        onClick={toggleTheme}
+        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      >
+        {isDark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
+        <span>{isDark ? 'Light mode' : 'Dark mode'}</span>
+      </button>
     </nav>
     <section className="bidflow-page-content" aria-label="Elective workspace">
-      <BidFlowWorkspace key={storageKey} config={config} storageKey={storageKey} catalogNotice={catalogNotice}
+      <BidFlowWorkspace key={storageKey} config={config} storageKey={storageKey} accountId={userId} catalogNotice={catalogNotice}
+        catalogStatus={<section className="bf-catalog-freshness" aria-label="Catalog freshness" data-status={catalog.status}>
+          <div role="status"><strong>{catalogMessages[catalog.status]}</strong>
+            <CatalogTime label="Published" value={catalog.publishedAt} />
+            <CatalogTime label="Last checked" value={catalog.checkedAt} />
+          </div>
+          <button className="bf-quiet" type="button" onClick={() => void refreshControls()} disabled={catalog.status === 'checking'}>
+            <RefreshCw size={15} aria-hidden="true" /> Check for updates
+          </button>
+        </section>}
         timetable={timetable} onApply={onApply} onClose={onBack} studentName={studentName} />
     </section>
   </main>;

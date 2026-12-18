@@ -74,6 +74,8 @@ button.mess-dish:hover { background: var(--card-hi); border-color: var(--border)
 .mess-card-date { color: var(--muted); font-size: var(--fs-2xs); }
 .mess-week-link { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 38px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-hi); color: var(--text); font: inherit; font-size: var(--fs-2xs); font-weight: 650; cursor: pointer; }
 .mess-week-link:hover { color: var(--violet); border-color: var(--violet); }
+.mess-next-favourite { margin: 0 0 8px; max-width: 100%; min-height: 44px; text-align: left; }
+.mess-next-favourite svg { flex: none; color: var(--violet); }
 .mess-card-refresh .mess-bar { grid-template-columns: minmax(0, 1fr) auto; padding: 13px; background: color-mix(in srgb, var(--mess-acc) 4%, var(--card)); border-color: color-mix(in srgb, var(--mess-acc) 15%, var(--border)); border-radius: 14px; gap: 11px; }
 .mess-card-refresh .mess-bar-head { min-width: 0; }
 .mess-bar-copy { display: flex; flex-direction: column; gap: 4px; }

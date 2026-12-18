@@ -1,6 +1,17 @@
 import { Component } from "react";
 import { isChunkLoadError, isOffline } from "../lib/chunkErrors.js";
 
+async function clearTermFlowBuildCache() {
+  const scope = new URL(import.meta.env.BASE_URL || "/", window.location.origin);
+  const workerUrl = new URL("sw.js", scope).href;
+  const cacheNames = [
+    `workbox-precache-v2-${scope.href}`, "lazy-views-cache", "heavy-libs-cache", "supabase-api-v2",
+  ];
+  if (window.caches) await Promise.all(cacheNames.map(name => caches.delete(name)));
+  const registration = await navigator.serviceWorker?.getRegistration(scope.href);
+  const worker = registration?.active || registration?.waiting || registration?.installing;
+  if (worker?.scriptURL === workerUrl && registration.scope === scope.href) await registration.unregister();
+}
 
 export class RootErrorBoundary extends Component {
   constructor(props) {
@@ -24,7 +35,7 @@ export class RootErrorBoundary extends Component {
     // Purging caches + unregistering the service worker then would delete the
     // precached app shell and brick TermFlow until the phone reconnects. Wait
     // for the connection instead and just reload (no purge) when it returns.
-    if (isChunkLoadError(error) && isOffline()) {
+    if (isChunkLoadError(error) && (this.state.offline || isOffline())) {
       this.onOnline = () => window.location.reload();
       window.addEventListener("online", this.onOnline, { once: true });
       return;
@@ -54,14 +65,7 @@ export class RootErrorBoundary extends Component {
       return;
     }
     try {
-      if (typeof window !== "undefined" && window.caches) {
-        const names = await caches.keys();
-        await Promise.all(names.map((n) => caches.delete(n)));
-      }
-      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(registrations.map((r) => r.unregister()));
-      }
+      await clearTermFlowBuildCache();
     } catch (e) {
       console.warn("[RootErrorBoundary] Cache purge error:", e);
     }
@@ -77,14 +81,7 @@ export class RootErrorBoundary extends Component {
         localStorage.removeItem("pgp2.sw-update-seen");
         localStorage.removeItem("pgp2.theme");
       }
-      if (typeof window !== "undefined" && window.caches) {
-        const names = await caches.keys();
-        await Promise.all(names.map((n) => caches.delete(n)));
-      }
-      if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(registrations.map((r) => r.unregister()));
-      }
+      await clearTermFlowBuildCache();
     } catch (e) {
       console.warn("[RootErrorBoundary] Reset error:", e);
     }

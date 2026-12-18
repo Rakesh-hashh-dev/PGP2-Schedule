@@ -245,7 +245,7 @@ export default function FriendsPanel({
   groups, setGroups, allClasses, now, onCompare, onGroupCompare, onOpenLeave,
   statusEnabled = true, meetupsEnabled = true, nudgeEnabled = true, awayEnabled = true,
   petsEnabled = true,
-  planDraft = null, onPlanDraftConsumed,
+  planDraft = null, onPlanDraftConsumed, onSplitDraft,
   friendNotifItems = [], onAcceptFriend, onDeclineFriend,
   groupInviteToken = null, onGroupInviteConsumed,
 }) {
@@ -1833,6 +1833,7 @@ export default function FriendsPanel({
       {/* ── Confirmed plans follow pending actions ── */}
       {socialView === "overview" && meetupsEnabled && (
         <MeetupsStrip
+          onSplitDraft={onSplitDraft}
           confirmedOnly
           userId={userId}
           userName={userName}

@@ -4,6 +4,7 @@ import { GraduationCap, Clock, BookOpen, Trophy, CalendarDays, List, ChevronLeft
 import { sessionKey, courseSkipStats, isExamSession } from "../lib/attendance.js";
 import { clsDate, fmtTime12 } from "../lib/datetime.js";
 import { loadAssignments } from "../lib/assignments.js";
+import { buildICS, shareOrDownloadICS } from "../lib/calendarExport.js";
 import { subjectClass } from "../lib/subjectColors.js";
 import { CalendarEventBadgeSVG } from "./CalendarSVGs.jsx";
 import { EmptyState } from "./ui.jsx";
@@ -397,6 +398,7 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
   const codes = Object.keys(enrolled || {});
   const [cdView, setCdView] = useState("list"); // "list" | "calendar"
   const [examFilter, setExamFilter] = useState("mine"); // "mine" | "all"
+  const [exportError, setExportError] = useState("");
 
   // ── Credit calculations ──
   const creditData = useMemo(() => {
@@ -422,10 +424,11 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
   const exams = useMemo(() => {
     if (!allClasses) return [];
     const targetCodes = examFilter === "mine" ? codes : allCodes;
-    const isSpecialCaseExam = (c) => c.type === "exam" && (c.name === "Term Registration" || c.name === "Lunch\r\nBreak");
+    const isSpecialCaseExam = c => /^(?:term registration|lunch\s+break)$/i.test(c.name || "");
+    const priority = (c) => c.section && c.section === enrolled?.[examSubjectCode(c, allCodes)] ? 1 : 0;
 
     const seen = new Set();
-    return allClasses
+    return [...allClasses].sort((a, b) => priority(b) - priority(a))
       .filter(c => {
         // Real exam rows (END TERM / Registration) PLUS mid-terms — the sheet
         // delivers those as type:"class" with a "MID TERM" session because the
@@ -436,9 +439,10 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
         if (isSpecialCaseExam(c)) return false;
         const code = examSubjectCode(c, allCodes);
         if (code && !targetCodes.includes(code)) return false;
+        if (examFilter === "mine" && code && c.section && c.section !== "All" && c.section !== "Single" && c.section !== enrolled?.[code]) return false;
         // Dedup: mid-terms are single-section today, but guard against any
         // per-section duplication so each subject's exam shows once.
-        const key = `${c.date}|${code || c.name}|${examCategory(c.name, c.session, c)}|${c.start || ""}`;
+        const key = `${c.date}|${code || c.name}|${examCategory(c.name, c.session, c)}|${c.start || ""}|${examFilter === "all" ? c.section || "" : ""}`;
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
@@ -446,7 +450,7 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
       .map(c => {
         const code = examSubjectCode(c, allCodes);
         const info = code ? legend[code] : null;
-        const days = daysBetween(now, clsDate(c, "start"));
+        const days = daysBetween(now, clsDate({ ...c, start: c.start || "00:00" }, "start"));
         return {
           ...c,
           subjectCode: code,
@@ -454,14 +458,15 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
           category: examCategory(c.name, c.session, c),
           days,
           tone: cdTone(days),
+          finished: days < 0 || (days === 0 && Boolean(c.end) && clsDate(c, "end") <= now),
           rawCredits: info?.credits,
         };
       })
-      .sort((a, b) => a.days - b.days);
-  }, [allClasses, examFilter, codes, allCodes, legend, now]);
+      .sort((a, b) => a.days - b.days || (a.start || "24:00").localeCompare(b.start || "24:00"));
+  }, [allClasses, examFilter, codes, allCodes, enrolled, legend, now]);
 
-  const upcoming = useMemo(() => exams.filter(e => e.days >= 0), [exams]);
-  const past = useMemo(() => exams.filter(e => e.days < 0), [exams]);
+  const upcoming = useMemo(() => exams.filter(e => !e.finished), [exams]);
+  const past = useMemo(() => exams.filter(e => e.finished), [exams]);
 
   const progressPct = useMemo(() => {
     if (!allClasses || !codes.length) return 0;
@@ -496,8 +501,9 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
 
   const renderExamRow = (e, i, isPast = false) => {
     const code = e.subjectCode || e.code;
+    const overlaps = !isPast && examFilter === "mine" && e.start && e.end && upcoming.some(other => other !== e && other.date === e.date && other.start && other.end && other.start < e.end && other.end > e.start);
     const dayLabel = isPast
-      ? `${Math.abs(e.days)} ${Math.abs(e.days) === 1 ? "day" : "days"} ago`
+      ? e.days === 0 ? "Today" : `${Math.abs(e.days)} ${Math.abs(e.days) === 1 ? "day" : "days"} ago`
       : e.days === 0 ? "Today" : e.days === 1 ? "Tomorrow" : `${e.days} days`;
 
     return (
@@ -514,9 +520,16 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
           </div>
           <h3>{e.subjectName || e.name || code || "Scheduled exam"}</h3>
           <div className="exam-row-meta">
-            {e.start && <span><Clock size={13} />{fmtTime12(e.start)}{e.end ? ` – ${fmtTime12(e.end)}` : ""}</span>}
-            {e.room && <span><MapPin size={13} />{e.room}</span>}
+            <span><Clock size={13} />{e.start ? fmtTime12(e.start) : "Time TBA"}{e.end ? ` – ${fmtTime12(e.end)}` : ""}</span>
+            <span><MapPin size={13} />{e.room || "Room TBA"}</span>
+            {examFilter === "all" && e.section && !["All", "Single"].includes(e.section) && <span>Section {e.section}</span>}
+            {overlaps && <span><AlertTriangle size={13} /> Overlaps another exam</span>}
             {code && enrolled?.[code] && <button type="button" className="exam-course-link" onClick={() => onOpenCourse?.(code)}>Open course</button>}
+            {!isPast && onOpenCalendarExport && e.start && e.end && <button type="button" className="exam-course-link" onClick={async () => {
+              setExportError("");
+              try { await shareOrDownloadICS(buildICS([{ ...e, type: "exam", name: e.subjectName || e.name }], { termLabel, legend }), "termflow-exam.ics", e.subjectName || "Exam"); }
+              catch { setExportError("Couldn’t export the exam. Try again."); }
+            }}>Export this exam</button>}
           </div>
         </div>
         <div className="exam-row-status">
@@ -546,6 +559,7 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
           </button>
         )}
       </header>
+      {exportError && <p role="alert">{exportError}</p>}
 
       <section className={`exam-focus${nextExam ? ` tone-${nextExam.tone}` : " is-clear"}`}>
         <div className="exam-focus-copy">
@@ -559,8 +573,8 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
               <h2>{nextExam.subjectName || nextExam.name || "Upcoming exam"}</h2>
               <div className="exam-focus-meta">
                 <span><CalendarDays size={15} />{fmtDate(nextExam.date)}</span>
-                {nextExam.start && <span><Clock size={15} />{fmtTime12(nextExam.start)}{nextExam.end ? ` – ${fmtTime12(nextExam.end)}` : ""}</span>}
-                {nextExam.room && <span><MapPin size={15} />{nextExam.room}</span>}
+                <span><Clock size={15} />{nextExam.start ? fmtTime12(nextExam.start) : "Time TBA"}{nextExam.end ? ` – ${fmtTime12(nextExam.end)}` : ""}</span>
+                <span><MapPin size={15} />{nextExam.room || "Room TBA"}</span>
               </div>
             </>
           ) : (

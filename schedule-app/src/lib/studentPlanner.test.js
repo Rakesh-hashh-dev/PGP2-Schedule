@@ -29,6 +29,21 @@ describe("student planner", () => {
     expect(free.map((slot) => [slot.start, slot.end])).toEqual([[600, 660], [720, 1320]]);
   });
 
+  it("uses the zero-credit threshold and excludes exams, other sections and already-recorded leave classes", () => {
+    const template = { ...classes[0], section: "A" };
+    const present = template;
+    const unmarked = { ...template, date: "2026-09-18", section: "All" };
+    const alreadyAbsent = { ...template, date: "2026-09-20", start: "08:00", end: "09:00" };
+    const leaveClass = { ...template, date: "2026-09-20", start: "11:00", end: "12:00", section: "All" };
+    const future = { ...template, date: "2026-09-21" };
+    const records = { [sessionKey(present)]: "present", [sessionKey(alreadyAbsent)]: "absent" };
+    const [forecast] = buildAttendanceForecast({
+      allClasses: [present, unmarked, alreadyAbsent, leaveClass, future, { ...leaveClass, section: "B" }, { ...leaveClass, type: "exam" }],
+      enrolled: { A: "A" }, attendance: records, legend: { A: { credits: 0 } }, now, leave: { from: "2026-09-20", to: "2026-09-20" },
+    });
+    expect(forecast).toMatchObject({ present: 1, absent: 1, unmarked: 1, upcoming: 2, plannedMisses: 1, projectedPct: 33, requiredPct: 90, overLimit: 2, recoveryPossible: false });
+  });
+
   it("builds a brief from current classes, deadlines and changes", () => {
     const forecast = [{ code: "A", risk: "watch" }];
     const brief = buildDailyBrief({ today: classes.filter((item) => item.date === "2026-09-20"), tomorrow: [], assignments: { A: [{ dueDate: "2026-09-21" }] }, changes: [{ date: "2026-09-21" }], attendanceForecast: forecast, now });

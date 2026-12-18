@@ -1,11 +1,11 @@
 {
   "status": "success",
-  "ts": "2026-12-04T22:18:19.112Z",
+  "ts": "2026-12-18T14:02:28.339Z",
   "classes": 748,
   "courses": 25,
   "students": 306,
   "termStart": "2026-09-05",
   "termEnd": "2026-12-20",
-  "feedBuildTs": 1796422674149,
+  "feedBuildTs": 1797602499502,
   "error": null
 }

@@ -19,6 +19,33 @@
   gap: 10px;
 }
 
+.today-exam-focus {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--violet) 35%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--violet) 9%, var(--card));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.today-exam-focus > span, .today-academic-queue li > span { min-width: 0; overflow-wrap: anywhere; }
+.today-exam-focus :is(small, strong, span), .today-academic-queue li :is(strong, small) { display: block; }
+.today-exam-focus :is(small, span span), .today-academic-queue li small { color: var(--muted); font-size: .75rem; }
+.today-exam-focus strong, .today-academic-queue li strong { font-size: .86rem; }
+.today-academic-queue { padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; }
+.today-academic-queue h3 { margin: 0 0 4px; font-size: .85rem; }
+.today-academic-queue ul { list-style: none; padding: 0; margin: 0; }
+.today-academic-queue li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+.today-academic-queue li + li { border-top: 1px solid var(--border); }
+.today-academic-queue button { padding: 4px 8px; min-height: 30px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--card); font: inherit; font-size: .75rem; cursor: pointer; }
+.today-academic-queue .today-action-buttons { margin: 0; justify-content: end; flex: 0 0 auto; }
+.today-academic-queue .today-queue-toggle { margin-top: 6px; }
+
 .today-command-title-wrap {
   display: flex;
   align-items: center;

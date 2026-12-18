@@ -1,10 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { ArrowRight, BarChart3, BookOpen, CalendarCheck2, Check, ChevronDown, CircleGauge, Clock, History, ListFilter, RefreshCw, ShieldAlert, X } from "lucide-react";
-import { sessionKey, courseSkipStats, isExamSession } from "../lib/attendance.js";
-import { usePendingAttendance } from "../hooks/usePendingAttendance.js";
+import { attendanceCourseSessions, sessionKey, courseSkipStats } from "../lib/attendance.js";
 import { attendanceCourseState, attendanceCoverage, attendanceRequirement, groupPendingSessions, sortAttendanceCourses } from "../lib/attendanceWorkspace.js";
 import { subjectClass, cleanSessionLabel } from "../lib/subjectColors.js";
-import { fmtTime12, timeAgo } from "../lib/datetime.js";
+import { clsDate, fmtTime12, timeAgo } from "../lib/datetime.js";
 import { EmptyState } from "./ui.jsx";
 import WeatherWidget from "./WeatherWidget.jsx";
 import FeedbackAlert from "./FeedbackAlert.jsx";
@@ -14,12 +13,6 @@ import "../styles/registro-sync.css";
 
 const PENDING_PREVIEW_SIZE = 4;
 const RISK_WATCH_DISMISSED_KEY = "pgp2.attendance-risk-watch-dismissed";
-
-function clsEnd(c) {
-  const [year, month, day] = c.date.split("-").map(Number);
-  const [hour, minute] = c.end.split(":").map(Number);
-  return new Date(year, month - 1, day, hour, minute);
-}
 
 function fmtDate(iso, long = false) {
   const [year, month, day] = iso.split("-").map(Number);
@@ -174,6 +167,8 @@ export default function AttendancePanel({
   allClasses,
   now,
   attendance,
+  attendanceSync,
+  isOffline,
   enrolled,
   legend,
   markAttendance,
@@ -192,7 +187,6 @@ export default function AttendancePanel({
   onDismissFeedbackCourse,
   onDismissAllFeedback,
 }) {
-  const pendingSyncCount = usePendingAttendance();
   const [expandedCode, setExpandedCode] = useState(null);
   const [pendingFilter, setPendingFilter] = useState("all");
   const [courseFilter, setCourseFilter] = useState("all");
@@ -215,8 +209,7 @@ export default function AttendancePanel({
     const out = [];
     for (const [code, section] of Object.entries(enrolled)) {
       const name = legend[code]?.name || code;
-      allClasses.filter((c) => c.type === "class" && !isExamSession(c) && c.code === code
-        && (c.section === "Single" || c.section === section) && clsEnd(c) <= now)
+      attendanceCourseSessions(allClasses, code, section).filter(c => c.end && clsDate(c, "end") <= now)
         .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
         .forEach((c) => out.push({ ...c, name, key: sessionKey(c) }));
     }
@@ -237,10 +230,13 @@ export default function AttendancePanel({
     const sessions = allPast.filter((session) => session.code === code);
     const section = enrolled[code];
     const credits = legend[code]?.credits;
-    const budget = courseSkipStats(allClasses, code, section, attendance, { zeroCredit: Number(credits) === 0, credits });
-    const base = { code, name: legend[code]?.name || code, credits, sessions, requiredPct: attendanceRequirement(credits), ...budget, ...stat(sessions) };
+    const record = stat(sessions);
+    const { totalAllowedSkips } = courseSkipStats(allClasses, code, section, {}, { credits });
+    const upcoming = attendanceCourseSessions(allClasses, code, section).filter(c => c.start && clsDate(c, "start") >= now && !attendance[sessionKey(c)]).length;
+    const base = { code, name: legend[code]?.name || code, credits, sessions, requiredPct: attendanceRequirement(credits),
+      totalAllowedSkips, skipsRemaining: Math.max(0, totalAllowedSkips - record.absent), penaltyHit: record.absent > totalAllowedSkips, upcoming, ...record };
     return { ...base, state: attendanceCourseState(base) };
-  })), [allPast, attendance, codes, allClasses, enrolled, legend, stat]);
+  })), [allPast, attendance, codes, allClasses, enrolled, legend, now, stat]);
 
 
   const pending = useMemo(() => allPast.filter((session) => !attendance[session.key]), [allPast, attendance]);
@@ -280,11 +276,10 @@ export default function AttendancePanel({
       <div className="atx-heading">
         <div><span className="atx-eyebrow">Attendance centre</span><h1>Attendance</h1><p>{termNumber ? `Term ${["", "I", "II", "III", "IV", "V", "VI"][termNumber] || termNumber}` : "Term so far"} · Know what needs action</p></div>
         <div className="atx-head-actions">
-          {pendingSyncCount > 0 && (
-            <span className="atx-count" role="status" title="Saved on this device; will sync to the cloud when you're back online">
-              {pendingSyncCount} pending sync
-            </span>
-          )}
+          {attendanceSync?.count > 0 && <>
+            <span className="atx-count" role="status">{attendanceSync.busy ? "Syncing attendance…" : attendanceSync.error ? `${attendanceSync.count} attendance marks still queued` : `${attendanceSync.count} attendance marks saved on this device`}</span>
+            {!isOffline && <button type="button" className="atx-sync-btn" disabled={attendanceSync.busy} onClick={attendanceSync.retry}>Retry attendance sync</button>}
+          </>}
           {enableRegistroSync && onApplyRegistroSync && (
             <button
               type="button"
@@ -419,7 +414,7 @@ export default function AttendancePanel({
             </button>
             <div className="atx-course-foot">
               <div className="atx-foot-meta">
-                <span>{course.state.coverage}% records</span>
+                <span>{course.state.coverage}% recorded</span><span className="atx-foot-dot" aria-hidden="true">·</span><span>{course.upcoming} upcoming</span>
                 <span className="atx-foot-dot" aria-hidden="true">·</span>
                 <div className="atx-skip-wrap">
                   <span className={`atx-skip-tracker${course.penaltyHit ? " penalty" : course.skipsRemaining <= 1 ? " low" : ""}`}>
@@ -428,7 +423,7 @@ export default function AttendancePanel({
                   {course.totalAllowedSkips > 0 && (
                     <div
                       className="atx-skip-pips"
-                      title={`${course.skipsRemaining} of ${course.totalAllowedSkips} allowed skips remaining before 80% breach`}
+                      title={`${course.skipsRemaining} of ${course.totalAllowedSkips} allowed skips remaining`}
                       aria-label={`${course.skipsRemaining} of ${course.totalAllowedSkips} allowed skips remaining`}
                     >
                       {Array.from({ length: Math.min(course.totalAllowedSkips, 7) }, (_, idx) => {

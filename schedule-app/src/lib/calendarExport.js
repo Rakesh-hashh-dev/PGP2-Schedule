@@ -203,14 +203,84 @@ export function buildICS(events = [], options = {}) {
     VTIMEZONE_ASIA_KOLKATA,
   ].join("\r\n");
 
-  const vevents = events
-    .map((ev) => buildVEvent(ev, options))
+  const vevents = [
+    ...events.map((ev) => buildVEvent(ev, options)),
+    ...(options.deadlines || []).map((d) => buildDeadlineVEvent(d)),
+  ]
     .filter(Boolean)
     .join("\r\n");
 
   const footer = "END:VCALENDAR";
 
   return `${header}\r\n${vevents}\r\n${footer}\r\n`;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CLOSED_PLACEMENT_STAGES = new Set(["Offer", "Rejected"]);
+
+/**
+ * Personal deadlines for the one-off .ics download (never the live feed, which
+ * is anonymous). Open assignments for the chosen courses + open placement
+ * applications with a deadline. `fromISO` drops past dates (null = keep all).
+ * @returns {Array<{ kind: "assignment"|"placement", id: string, date: string, summary: string, description: string }>}
+ */
+export function collectDeadlines({ assignments = {}, placements = [], selectedCodes = null, fromISO = null, legend = {} } = {}) {
+  const codes = selectedCodes ? new Set(selectedCodes) : null;
+  const keep = (date) => ISO_DATE.test(date || "") && (!fromISO || date >= fromISO);
+  const out = [];
+  for (const [code, tasks] of Object.entries(assignments || {})) {
+    if (code.startsWith("_") || !Array.isArray(tasks) || (codes && !codes.has(code))) continue;
+    for (const t of tasks) {
+      if (!t || t.completed || !keep(t.dueDate)) continue;
+      const course = legend[code]?.name;
+      out.push({
+        kind: "assignment",
+        id: `a-${code}-${t.id || `${t.dueDate}-${t.title || ""}`}`,
+        date: t.dueDate,
+        summary: `📝 [${code}] ${t.title || "Assignment"} due`,
+        description: [course ? `Course: ${course} (${code})` : `Course: ${code}`, t.description || "", "Tracked in TermFlow Assignments"].filter(Boolean).join("\n"),
+      });
+    }
+  }
+  for (const app of Array.isArray(placements) ? placements : []) {
+    if (!app || CLOSED_PLACEMENT_STAGES.has(app.stage) || !keep(app.deadline)) continue;
+    const role = app.role ? ` – ${app.role}` : "";
+    out.push({
+      kind: "placement",
+      id: `p-${app.id || `${app.company}-${app.deadline}`}`,
+      date: app.deadline,
+      summary: `💼 ${app.company}${role}${app.deadlineNote ? `: ${app.deadlineNote}` : " deadline"}`,
+      description: [`Stage: ${app.stage || "Applied"}`, app.deadlineNote || "", "Tracked in TermFlow Placements"].filter(Boolean).join("\n"),
+    });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.summary.localeCompare(b.summary));
+}
+
+/** All-day VEVENT for a deadline, with a reminder at 09:00 the day before. */
+export function buildDeadlineVEvent(d) {
+  if (!d || !ISO_DATE.test(d.date || "")) return "";
+  const start = d.date.replace(/-/g, "");
+  const next = new Date(`${d.date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const end = next.toISOString().slice(0, 10).replace(/-/g, "");
+  const uid = `deadline-${String(d.id || start).replace(/[^A-Za-z0-9._-]/g, "")}@termflow.tech`;
+  return [
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    `DTSTAMP:${formatUTCDateTime()}`,
+    `DTSTART;VALUE=DATE:${start}`,
+    `DTEND;VALUE=DATE:${end}`,
+    `SUMMARY:${escapeICSText(d.summary || "Deadline")}`,
+    `DESCRIPTION:${escapeICSText(d.description || "")}`,
+    "STATUS:CONFIRMED",
+    "TRANSP:TRANSPARENT",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${escapeICSText(d.summary || "Deadline")}`,
+    "TRIGGER:-PT15H",
+    "END:VALARM",
+    "END:VEVENT",
+  ].join("\r\n");
 }
 
 /**

@@ -567,13 +567,20 @@ export async function joinGroup(groupId, name) {
 // runs on the next mount and on the browser 'online' event.
 
 const QUEUE_KEY = "pgp2.split.queue";
+export const SPLIT_QUEUE_EVENT = "pgp2:split-queue";
+export const SPLIT_QUEUE_SYNCED = "pgp2:split-queue-synced";
 
 function readQueue() {
-  try { return JSON.parse(localStorage.getItem(QUEUE_KEY)) || []; }
+  try {
+    const queue = JSON.parse(localStorage.getItem(QUEUE_KEY));
+    return Array.isArray(queue) ? queue : [];
+  }
   catch { return []; }
 }
 function writeQueue(q) {
-  try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); return true; } catch { return false; }
+  try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { return false; }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SPLIT_QUEUE_EVENT));
+  return true;
 }
 
 /** Stash a failed add. payload mirrors addExpense args minus imageFile. */
@@ -591,15 +598,16 @@ export function queuedCount(groupId, userId) {
  * Try to flush queued adds. Returns the number successfully sent. Silently keeps
  * anything that still fails (e.g. still offline) for the next attempt.
  */
-let flushing = null;
+const flushing = new Map();
 export function flushQueue(userId) {
-  if (flushing) return flushing;
+  if (flushing.has(userId)) return flushing.get(userId);
   if (!userId || typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(0);
-  flushing = (async () => {
-    const all = readQueue().map(p => ({ ...p, requestKey: p.requestKey || crypto.randomUUID(), _queueId: p._queueId || crypto.randomUUID() }));
-    writeQueue(all);
+  const request = (async () => {
+    const stored = readQueue();
+    const all = stored.map(p => p.userId === userId && (!p.requestKey || !p._queueId) ? { ...p, requestKey: p.requestKey || crypto.randomUUID(), _queueId: p._queueId || crypto.randomUUID() } : p);
     const q = all.filter(p => p.userId === userId);
     if (!q.length) return 0;
+    if (all.some((item, index) => item !== stored[index]) && !writeQueue(all)) return 0;
     const sentIds = new Set(); let sent = 0;
     const { saveCircleExpense, splitFeatures } = await import("./splitCloud.js");
     const advanced = await splitFeatures();
@@ -609,10 +617,14 @@ export function flushQueue(userId) {
         if (row) { sent++; sentIds.add(p._queueId || p._queuedAt); }
       } catch { /* Retain the user's draft for the next retry. */ }
     }
-    writeQueue(readQueue().filter(p => !sentIds.has(p._queueId || p._queuedAt)));
+    if (sentIds.size) {
+      writeQueue(readQueue().filter(p => p.userId !== userId || !sentIds.has(p._queueId)));
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SPLIT_QUEUE_SYNCED, { detail: { userId, groupIds: q.filter(p => sentIds.has(p._queueId)).map(p => p.group?.id) } }));
+    }
     return sent;
-  })().finally(() => { flushing = null; });
-  return flushing;
+  })().finally(() => { flushing.delete(userId); });
+  flushing.set(userId, request);
+  return request;
 }
 
 // ── Notifications ───────────────────────────────────────────────

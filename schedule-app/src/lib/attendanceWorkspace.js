@@ -2,7 +2,7 @@ export const ATTENDANCE_REQUIREMENT = 80;
 export const ZERO_CREDIT_REQUIREMENT = 90;
 
 export function attendanceRequirement(credits) {
-  return Number(credits) === 0 ? ZERO_CREDIT_REQUIREMENT : ATTENDANCE_REQUIREMENT;
+  return credits != null && credits !== "" && Number(credits) === 0 ? ZERO_CREDIT_REQUIREMENT : ATTENDANCE_REQUIREMENT;
 }
 
 export function attendanceCoverage({ present = 0, absent = 0, total = 0 } = {}) {
@@ -16,6 +16,25 @@ export function sessionsToRecover(present, absent, requiredPct = ATTENDANCE_REQU
   const target = requiredPct / 100;
   const raw = ((target * marked) - present) / (1 - target);
   return Math.max(0, Math.ceil(raw - 1e-9));
+}
+
+export function projectAttendance({ present, absent, upcoming, misses, requiredPct, totalAllowedSkips }) {
+  const marked = present + absent;
+  const projectedAbsent = absent + misses;
+  const projectedMarked = present + projectedAbsent;
+  const remaining = Math.max(0, upcoming - misses);
+  const overLimit = Math.max(0, projectedAbsent - totalAllowedSkips);
+  const skipsRemaining = Math.max(0, totalAllowedSkips - projectedAbsent);
+  const recoveryNeeded = marked ? sessionsToRecover(present, projectedAbsent, requiredPct) : 0;
+  const safeMisses = marked ? Math.min(remaining, skipsRemaining, Math.max(0, Math.floor(present * 100 / requiredPct - projectedMarked + 1e-9))) : 0;
+  return {
+    currentPct: marked ? Math.round(100 * present / marked) : null,
+    projectedPct: marked ? Math.round(100 * present / projectedMarked) : null,
+    skipsRemaining, safeMisses, overLimit, recoveryNeeded,
+    recoveryPossible: recoveryNeeded <= remaining,
+    remaining,
+    risk: overLimit > 0 || recoveryNeeded > 0 ? "risk" : !marked ? "unknown" : safeMisses < 1 && remaining > 0 ? "watch" : "safe",
+  };
 }
 
 export function attendanceCourseState(course) {

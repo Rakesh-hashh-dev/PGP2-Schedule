@@ -74,7 +74,7 @@
             url += "?since=" + cached.data.buildTs;
           }
           // Store the promise on window so sheet.js can await it
-          window.__schedulePromise = fetch(url, { redirect: "follow" }).then(r => r.json()).catch(() => null);
+          window.__schedulePromise = fetch(url, { redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null).catch(() => null);
         } catch(e) {}
       })();
     </script>
@@ -246,17 +246,19 @@
     <!-- Global Chunk Loading Guard: auto-reloads if a Vite dynamic import or script preload 404s after a new deploy. -->
     <script>
       window.addEventListener("vite:preloadError", function (event) {
-        event.preventDefault();
+        // Once React owns the page, its route boundary can offer a retry
+        // without discarding the installed shell.
+        if (navigator.onLine === false || window.__reactDidMount) return;
         var KEY = "pgp2.chunk-reload-ts";
         var now = Date.now();
         var last = parseInt(sessionStorage.getItem(KEY) || "0", 10);
         // Throttle auto-reload loop to avoid spinning on server downtime
         if (now - last > 12000) {
+          event.preventDefault();
           sessionStorage.setItem(KEY, String(now));
           if (window.caches) {
-            caches.keys().then(function (names) {
-              return Promise.all(names.map(function (n) { return caches.delete(n); }));
-            }).finally(function () {
+            var names = ["workbox-precache-v2-" + location.origin + "/", "lazy-views-cache", "heavy-libs-cache"];
+            Promise.all(names.map(function (name) { return caches.delete(name); })).finally(function () {
               window.location.reload();
             });
           } else {

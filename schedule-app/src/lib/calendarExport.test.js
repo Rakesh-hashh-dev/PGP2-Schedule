@@ -8,6 +8,8 @@ import {
   buildVEvent,
   buildICS,
   buildLeaveICS,
+  collectDeadlines,
+  buildDeadlineVEvent,
   filterEventsForExport,
   createGoogleCalendarUrl,
 } from "./calendarExport.js";
@@ -255,5 +257,53 @@ describe("calendarExport", () => {
     it("returns empty string if from or to is missing", () => {
       expect(buildLeaveICS({ from: "", to: "2026-11-23" })).toBe("");
     });
+  });
+});
+
+describe("personal deadlines in the .ics download", () => {
+  const assignments = {
+    FRA: [
+      { id: "1", title: "Case write-up", dueDate: "2026-12-09", completed: false },
+      { id: "2", title: "Done already", dueDate: "2026-12-10", completed: true },
+      { id: "3", title: "Old one", dueDate: "2026-12-01", completed: false },
+      { id: "4", title: "No date", dueDate: "", completed: false },
+    ],
+    SDM: [{ id: "5", title: "Group deck", dueDate: "2026-12-08", completed: false }],
+    _meta: [{ id: "x", title: "ignored", dueDate: "2026-12-09" }],
+  };
+  const placements = [
+    { id: "p1", company: "Acme", role: "PM", stage: "Test", deadline: "2026-12-12", deadlineNote: "Aptitude test" },
+    { id: "p2", company: "Closed Co", stage: "Rejected", deadline: "2026-12-12" },
+    { id: "p3", company: "Offer Co", stage: "Offer", deadline: "2026-12-13" },
+  ];
+
+  it("keeps open, dated, upcoming items for the chosen courses, sorted by date", () => {
+    const out = collectDeadlines({ assignments, placements, selectedCodes: ["FRA", "SDM"], fromISO: "2026-12-07", legend: { FRA: { name: "Financial Reporting" } } });
+    expect(out.map(d => [d.kind, d.date])).toEqual([["assignment", "2026-12-08"], ["assignment", "2026-12-09"], ["placement", "2026-12-12"]]);
+    expect(out[1].summary).toBe("📝 [FRA] Case write-up due");
+    expect(out[1].description).toContain("Financial Reporting (FRA)");
+    expect(out[2].summary).toBe("💼 Acme – PM: Aptitude test");
+  });
+
+  it("respects course selection and keeps past dates when no cutoff is given", () => {
+    const out = collectDeadlines({ assignments, placements: [], selectedCodes: ["FRA"], fromISO: null });
+    expect(out.map(d => d.date)).toEqual(["2026-12-01", "2026-12-09"]);
+  });
+
+  it("builds an all-day event with a 9 AM day-before reminder and a stable UID", () => {
+    const [d] = collectDeadlines({ assignments: { SDM: assignments.SDM } });
+    const v = buildDeadlineVEvent(d);
+    expect(v).toContain("DTSTART;VALUE=DATE:20261208");
+    expect(v).toContain("DTEND;VALUE=DATE:20261209");
+    expect(v).toContain("TRIGGER:-PT15H");
+    expect(v).toContain("UID:deadline-a-SDM-5@termflow.tech");
+    expect(buildDeadlineVEvent({ date: "bad" })).toBe("");
+  });
+
+  it("appends deadlines to the calendar without touching class events", () => {
+    const ics = buildICS([], { deadlines: collectDeadlines({ placements }) });
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(ics).toContain("Acme");
+    expect(ics.trim().endsWith("END:VCALENDAR")).toBe(true);
   });
 });

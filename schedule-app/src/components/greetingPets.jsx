@@ -1,6 +1,12 @@
 import PetGrowthDetail from "./PetGrowthDetail.jsx";
 import PetGround from "./PetGround.jsx";
 import PetCharm from "./PetCharm.jsx";
+import "../styles/pet-personality.css";
+import "../styles/luna.css";
+import "../styles/pet-art.css";
+import "../styles/pet-rig.css";
+import "../styles/pet-finish.css";
+import "../styles/pet-sleep.css";
 /* eslint-disable react-refresh/only-export-components */
 // This module deliberately exports the pet registry and lookup helpers alongside
 // the presentational SVG components, so Fast Refresh's "components only" rule

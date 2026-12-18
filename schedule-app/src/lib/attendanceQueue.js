@@ -56,18 +56,19 @@ export function queuedCount(storage = defaultStorage()) {
  * Replay queued ops through `send(userId, ops)` → resolves true if the cloud
  * accepted them. Ops that changed while the request was in flight are kept.
  */
-let flushing = null;
+const flushing = new Map();
 export function flushQueue(userId, send, storage = defaultStorage()) {
   if (!storage || !userId) return Promise.resolve(false);
-  if (flushing) return flushing;
+  if (flushing.has(userId)) return flushing.get(userId);
   const snapshot = pendingMarks(userId, storage);
   const keys = Object.keys(snapshot);
   if (!keys.length) return Promise.resolve(true);
-  flushing = (async () => {
+  const request = (async () => {
     let ok;
     try { ok = await send(userId, snapshot); } catch { ok = false; }
     if (ok) {
       const q = read(storage);
+      if (q.userId !== userId) return ok;
       const rest = {};
       for (const [k, v] of Object.entries(q.ops)) {
         if (!(k in snapshot) || snapshot[k] !== v) rest[k] = v; // changed since snapshot → keep
@@ -78,8 +79,9 @@ export function flushQueue(userId, send, storage = defaultStorage()) {
       if (Object.keys(rest).length) setTimeout(() => flushQueue(userId, send, storage), 0);
     }
     return ok;
-  })().finally(() => { flushing = null; });
-  return flushing;
+  })().finally(() => { flushing.delete(userId); });
+  flushing.set(userId, request);
+  return request;
 }
 
 /** Apply still-pending ops over a freshly pulled cloud map so a pull can't revert them. */

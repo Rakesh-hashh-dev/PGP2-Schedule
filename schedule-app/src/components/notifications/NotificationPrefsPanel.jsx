@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Bell, Sunrise, CalendarX, ArrowRightLeft, Users, Moon, Check, BellRing, Settings2, ChevronDown, Vibrate, Sparkles } from "lucide-react";
+import { Bell, Sunrise, CalendarX, ArrowRightLeft, Users, Moon, Check, BellRing, Settings2, ChevronDown, Vibrate, Sparkles, ClipboardCheck, CalendarDays } from "lucide-react";
 import { getFullPrefs, setFullPrefs, showTestNotification } from "../../lib/push.js";
 import { hapticsSupported, hapticsEnabled, setHapticsEnabled, haptic } from "../../lib/haptics.js";
 
@@ -29,6 +29,20 @@ const TYPES = [
     hint: (p) =>
       p.push ? `Your day's classes at ${p.time || "07:20"}` : "No morning digest",
     hasTime: true,
+  },
+  {
+    key: "weekly_digest",
+    Icon: CalendarDays,
+    label: "Your week ahead",
+    hint: (p) =>
+      p.push ? "Sundays at 7 PM: classes per day, exams and assignments due" : "No weekly digest",
+  },
+  {
+    key: "attendance_check",
+    Icon: ClipboardCheck,
+    label: "After-class check-in",
+    hint: (p) =>
+      p.push ? "When a class ends: tap Present or Absent right from the notification" : "No attendance check-ins",
   },
   {
     key: "schedule_change",
@@ -77,6 +91,8 @@ export function NotificationPrefsPanel({ userId, openSignal }) {
           class_reminder:  { push: true,  inapp: true, lead: 30 },
           class_cancelled: { push: true,  inapp: true },
           daily_summary:   { push: false, inapp: false, time: "07:20" },
+          attendance_check: { push: false, inapp: false },
+          weekly_digest:   { push: false, inapp: false },
           schedule_change: { push: true,  inapp: true },
           friend_request:  { push: true,  inapp: true },
           quiet_start: null, quiet_end: null,

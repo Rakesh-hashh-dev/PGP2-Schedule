@@ -21,6 +21,15 @@
 .pl-item.stage-rejected { border-left-color: var(--border); }
 .pl-item.is-closed { opacity: 0.75; }
 .pl-item-main { min-width: 0; display: grid; gap: 4px; color: var(--text); }
+.pl-backup-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px; }
+.pl-backup p { margin: 5px 0 0; color: var(--muted); font-size: 0.85rem; }
+.pl-backup p[role="alert"] { color: var(--danger); }
+.pl-backup-conflicts { display: grid; gap: 8px; padding: 0; margin: 12px 0 0; list-style: none; }
+.pl-backup-conflicts li { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
+.pl-backup-conflicts span { overflow-wrap: anywhere; font-size: 0.85rem; }
+.pl-backup-conflicts summary { cursor: pointer; }
+.pl-backup-version { display: grid; gap: 4px; margin: 4px 0 8px; padding-inline-start: 14px; overflow-wrap: anywhere; }
+.pl-backup .pl-actions { flex-wrap: wrap; }
 .pl-role { color: var(--muted); }
 .pl-meta { font-size: 0.8rem; color: var(--muted); }
 .pl-notes { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }

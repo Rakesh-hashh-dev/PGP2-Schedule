@@ -20,7 +20,7 @@ function fmtCr(n) {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
-export default function Onboarding({ legend, sectionsByCode, onDone, initialPicked, onCancel, termLabel, onPullFromSheet, prefill, cloudChecked, waitingForAllocation, needsName, reonboardFromTerm, newTermLabel, liveTerm, priorTerm, priorLegend, priorPicked, userId, studentName, bidflowActive, onOpenBidFlow, onBackFromBidFlow }) {
+export default function Onboarding({ legend, sectionsByCode, onDone, initialPicked, onCancel, termLabel, onPullFromSheet, prefill, cloudChecked, waitingForAllocation, needsName, reonboardFromTerm, newTermLabel, liveTerm, priorTerm, priorLegend, priorPicked, userId, studentName, bidflowActive, onOpenBidFlow, onBackFromBidFlow, bidflowClasses }) {
   const isEditing = !!initialPicked;
   const [picked, setPicked] = useState(() => initialPicked || {});
   const [name, setName] = useState("");
@@ -102,10 +102,11 @@ export default function Onboarding({ legend, sectionsByCode, onDone, initialPick
 
   const handleBidflowApply = (allocatedPicks) => {
     setPicked((prev) => ({ ...prev, ...allocatedPicks }));
+    onBackFromBidFlow();
   };
 
   if (bidflowActive) return <BidFlowPage userId={userId} studentName={name || studentName}
-    timetable={{ term: liveTerm, cohort: "PGP2", legend, sectionsByCode, picked }}
+    timetable={{ term: liveTerm, cohort: "PGP2", legend, sectionsByCode, picked, classes: bidflowClasses }}
     onApply={handleBidflowApply} onBack={onBackFromBidFlow} backLabel="Back to timetable setup" />;
 
   return (

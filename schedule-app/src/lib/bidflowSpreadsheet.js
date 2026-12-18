@@ -70,7 +70,7 @@ export async function generateBidFlowWorkbook({ plan, courseMap, cohort, student
     const background = start === 'G' ? colors.amber : colors.lilac;
     banner(start + '5:' + end + '5', label, background, font(colors.muted, 10, true));
     const metric = banner(start + '6:' + end + '6', value, background, font(colors.ink, 18, true));
-    if (start === 'A') metric.numFmt = '0.0#';
+    if (start === 'A') metric.numFmt = '0.0#####';
   }
   sheet.getRow(6).height = 27;
   banner('A7:I7', 'Ranks are shown within each choice group. Only primary choices count toward the credit total.', colors.paper, font(colors.muted, 10));
@@ -103,7 +103,7 @@ export async function generateBidFlowWorkbook({ plan, courseMap, cohort, student
     if (Object.hasOwn(termFills, term)) row.getCell(3).fill = fill(termFills[term]);
     const areaFill = Object.hasOwn(areaFills, area) ? areaFills[area] : null;
     if (areaFill) row.getCell(5).fill = fill(areaFill);
-    row.getCell(6).numFmt = '0.0#';
+    row.getCell(6).numFmt = '0.0#####';
     row.getCell(6).alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
     const facultyFill = facultyType === 'Internal' ? areaFill :
       Object.hasOwn(facultyFills, facultyType) ? facultyFills[facultyType] : null;

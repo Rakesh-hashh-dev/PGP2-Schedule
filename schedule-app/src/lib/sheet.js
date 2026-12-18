@@ -1,7 +1,8 @@
 import { AREA } from "../data/areas.js";
-import { normalizeClasses, cleanRoom, normalizeEndTermExam } from "../../supabase/functions/_shared/scheduleNormalize.js";
+import { backfillScheduleRooms, normalizeClasses, cleanRoom, normalizeEndTermExam } from "../../supabase/functions/_shared/scheduleNormalize.js";
+import { allocationMetadata } from "../../supabase/functions/_shared/allocationMetadata.js";
 // Eager import — snapshot is bundled, no network round-trip needed for fallback
-import { TERM, LEGEND, CLASSES, STUDENTS } from "../data/schedule.js";
+import { TERM, LEGEND, CLASSES, COMBINED_SECTIONS, ROSTER_SUMMARY } from "../data/schedule.js";
 
 export const FEED_URL = "https://script.google.com/macros/s/AKfycbwOCmpZAbzN7hRkb-xx6-SDejt3c45E5NBZ0NHuJW8CBRYO4ROJfwE_MI_g4aODwo08Gg/exec";
 
@@ -18,41 +19,80 @@ export async function sha256hex(str) {
 
 const CACHE_KEY = "pgp2-feed-cache";
 
+function readScheduleCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (cached?.data && Object.hasOwn(cached.data, "STUDENTS")) {
+      cached.data = publicSchedule(cached.data);
+      localStorage.removeItem(CACHE_KEY);
+      writeScheduleCache(cached.data, cached.ts);
+    }
+    return cached?.data?.CLASSES?.length ? cached : null;
+  } catch { return null; }
+}
+
+function writeScheduleCache(data, verifiedAt) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: verifiedAt, data })); } catch { /* cache is optional */ }
+}
+
 // Normalisation lives in supabase/functions/_shared so the class-reminders edge
 // function runs exactly the same rules as the app (see that file for details).
 export { cleanRoom, normalizeEndTermExam };
 
+function publicSchedule(data) {
+  const { STUDENTS: legacyRoster, ...timetable } = data;
+  const { combined, summary } = allocationMetadata(data);
+  const hasMetadata = Array.isArray(data.COMBINED_SECTIONS) || Boolean(legacyRoster);
+  const currentTerm = !data.TERM?.start || data.TERM.start === TERM.start;
+  return {
+    ...timetable,
+    COMBINED_SECTIONS: !hasMetadata && currentTerm ? COMBINED_SECTIONS : combined,
+    ROSTER_SUMMARY: !data.ROSTER_SUMMARY && !legacyRoster && currentTerm ? ROSTER_SUMMARY : summary,
+  };
+}
+
 function withAreas(data) {
+  const timetable = publicSchedule(data);
   const legend = {};
   for (const code in data.LEGEND) {
     legend[code] = { ...data.LEGEND[code], area: AREA[code] || "Other" };
   }
   const classes = normalizeClasses(data.CLASSES || [], {
     legend: data.LEGEND || {},
-    allocations: Object.values(data.STUDENTS || STUDENTS),
+    combinedSections: timetable.COMBINED_SECTIONS,
     decorate: (c) => ({ ...c, area: c.code ? (AREA[c.code] || "Other") : "" }),
   });
   // Preserve static fields (like number) that the live feed may omit
   const term = data.TERM ? { number: TERM.number, ...data.TERM } : data.TERM;
-  return { ...data, TERM: term, LEGEND: legend, CLASSES: classes };
+  return { ...timetable, TERM: term, LEGEND: legend, CLASSES: classes };
 }
 
-// `_source` marks how fresh a payload is. Onboarding's auto-allocation needs it:
-// a student missing from a stale bundled STUDENTS map must not be written off as
-// "no allocation" — it has to wait for the live feed before giving up. Anything
-// restored from the cache came from a live fetch, so it keeps its own marker.
-const STATIC_SNAPSHOT = withAreas({ TERM, LEGEND, CLASSES, STUDENTS, CHANGES: [], _source: "snapshot" });
+const STATIC_SNAPSHOT = withAreas({ TERM, LEGEND, CLASSES, COMBINED_SECTIONS, ROSTER_SUMMARY, CHANGES: [], _source: "snapshot" });
 
 // Synchronous — returns localStorage cache if present, otherwise the static snapshot.
 // Called before any async work so the UI renders immediately.
 export function getSnapshot() {
   try {
-    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    const cached = readScheduleCache();
     // Re-normalize: cached payloads were processed by an older withAreas and
     // may predate fixes (e.g. the guest-session code repair).
-    if (cached?.data) return withAreas(cached.data);
+    if (cached) return { ...withAreas(cached.data), _source: "cache", _verifiedAt: Number.isFinite(cached.ts) ? cached.ts : null };
   } catch {}
   return STATIC_SNAPSHOT;
+}
+
+export function scheduleSyncStatus(data, { now = Date.now(), syncing, isOffline, error } = {}) {
+  const verifiedAt = data?._verifiedAt;
+  const minutes = Number.isFinite(verifiedAt) ? Math.max(0, Math.floor((now - verifiedAt) / 60000)) : null;
+  const lastVerified = minutes === null ? null : `Last checked ${minutes < 1 ? "just now" : minutes < 60 ? `${minutes}m ago` : new Date(verifiedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+  const cached = data?._source === "cache" || data?._source === "live";
+  const timetable = cached ? "Saved timetable" : "Bundled timetable";
+  const detail = lastVerified || "Awaiting a successful feed check.";
+  if (isOffline) return { label: `Offline · ${timetable.toLowerCase()}`, detail, live: false };
+  if (syncing) return { label: "Checking timetable…", detail, live: false };
+  if (error) return { label: `Refresh failed · ${timetable.toLowerCase()}`, detail: `${error} ${detail}`, live: false, failed: true };
+  if (data?._source === "live" && minutes !== null && minutes < 15) return { label: lastVerified, detail, live: true };
+  return { label: timetable, detail, live: false };
 }
 
 // Async — always hits the live feed and updates localStorage.
@@ -60,9 +100,9 @@ export function getSnapshot() {
 export async function fetchSchedule(force = false) {
   if (!FEED_URL || FEED_URL.startsWith("PASTE_")) return STATIC_SNAPSHOT;
 
-  let step = "Read browser cache";
+  let step = "Request schedule feed";
   try {
-    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    const cached = readScheduleCache();
     let url = FEED_URL;
     if (force) {
       url += "?force=admin_force_123";
@@ -73,13 +113,12 @@ export async function fetchSchedule(force = false) {
     let data;
     step = "Request schedule feed";
     // Consume the eager fetch promise from index.html if it exists and matches this request
-    if (!force && window.__schedulePromise) {
-      data = await window.__schedulePromise;
-      window.__schedulePromise = null; // Clear it so subsequent fetches hit the network
-      if (data == null) throw new Error("Preloaded feed request failed");
-    } else {
+    const preload = globalThis.window?.__schedulePromise;
+    if (preload) window.__schedulePromise = null;
+    if (!force && preload) data = await preload.catch(() => null);
+    if (data == null) {
       const getFeed = async (u) => {
-        const res = await fetch(u, { redirect: "follow" });
+        const res = await fetch(u, { redirect: "follow", cache: "no-store", signal: AbortSignal.timeout(15000) });
         if (!res.ok) throw new Error("HTTP " + res.status);
         step = "Read feed JSON";
         return res.json();
@@ -102,39 +141,28 @@ export async function fetchSchedule(force = false) {
       // The server just confirmed the cache is current, so this counts as live
       // even if the cached payload predates _source being written.
       step = "Process cached schedule";
-      return { ...withAreas(cached.data), _source: "live", _meta: { status: "success", source: "Google Apps Script schedule feed", step: "Feed unchanged", message: "No changes from live sheet (using cache)", ts: new Date().toISOString() } };
+      const verifiedAt = Date.now();
+      const result = { ...withAreas(cached.data), _source: "live", _verifiedAt: verifiedAt };
+      writeScheduleCache(result, verifiedAt);
+      return { ...result, _meta: { status: "success", source: "Google Apps Script schedule feed", step: "Feed unchanged", message: "No changes from live sheet (using cache)", ts: new Date(verifiedAt).toISOString() } };
     }
 
     if (!data?.CLASSES?.length) throw new Error("empty feed");
 
     step = "Process schedule in app";
-    // Backfill room from snapshot when the live feed omits it
-    let classes = data.CLASSES;
-    if (classes.some((c) => !c.room)) {
-      const snapIdx = new Map();
-      for (const c of STATIC_SNAPSHOT.CLASSES) {
-        if (c.room) snapIdx.set(`${c.date}|${c.code}|${c.section}|${c.slot}`, c.room);
-      }
-      classes = data.CLASSES.map((c) => {
-        if (c.room) return c;
-        const room = snapIdx.get(`${c.date}|${c.code}|${c.section}|${c.slot}`);
-        return room ? { ...c, room } : c;
-      });
-    }
+    const classes = backfillScheduleRooms(data.CLASSES, STATIC_SNAPSHOT.CLASSES);
 
-    // STUDENTS ahead of the spread so the live map wins when present and the
-    // bundled one only fills a gap; _source after it so the feed can't spoof it.
-    const result = withAreas({ CHANGES: [], STUDENTS, ...data, CLASSES: classes, _source: "live" });
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: result })); } catch {}
-    result._meta = { status: "success", source: "Google Apps Script schedule feed", step: "Feed updated", message: `Successfully fetched ${classes.length} classes from live sheet.`, ts: new Date().toISOString() };
-    return result;
+    const verifiedAt = Date.now();
+    const result = withAreas({ CHANGES: [], ...data, CLASSES: classes, _source: "live", _verifiedAt: verifiedAt });
+    writeScheduleCache(result, verifiedAt);
+    return { ...result, _meta: { status: "success", source: "Google Apps Script schedule feed", step: "Feed updated", message: `Successfully fetched ${classes.length} classes from live sheet.`, ts: new Date(verifiedAt).toISOString() } };
   } catch (err) {
-    console.warn("[sheet] live feed failed, using snapshot:", err.message);
-    const source = step === "Read browser cache" ? "Browser cache" : step === "Process schedule in app" || step === "Process cached schedule" ? "App schedule processing" : "Google Apps Script schedule feed";
+    console.warn("[sheet] live feed failed:", err.message);
+    const source = step === "Process schedule in app" || step === "Process cached schedule" ? "App schedule processing" : "Google Apps Script schedule feed";
     // Network-level failures surface as raw browser/service-worker text
     // ("Failed to fetch", "no-response :: [...]") — show students something readable.
-    const offlineish = err instanceof TypeError || /no-response|failed to fetch|network/i.test(err.message);
+    const offlineish = err instanceof TypeError || err.name === "TimeoutError" || /no-response|failed to fetch|network/i.test(err.message);
     const message = offlineish ? "Couldn't reach the schedule server. Check your connection and tap Retry." : err.message;
-    return { ...STATIC_SNAPSHOT, _meta: { status: "error", source, step, message, detail: err.message, ts: new Date().toISOString() } };
+    return { ...getSnapshot(), _meta: { status: "error", source, step, message, detail: err.message, ts: new Date().toISOString() } };
   }
 }

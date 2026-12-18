@@ -1,38 +1,52 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import "../styles/calendarExport.css";
 import {
   Check,
   X,
-  Sparkles,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Layers,
   GraduationCap,
   Copy,
-  CheckCheck,
   Download,
   Share2,
+  CalendarClock,
+  Link2,
+  RefreshCw,
+  CircleCheck,
+  TriangleAlert,
+  Pencil,
 } from "lucide-react";
 import {
   filterEventsForExport,
   buildICS,
   shareOrDownloadICS,
   downloadICS,
+  canShareICSFile,
   detectPlatform,
+  collectDeadlines,
 } from "../lib/calendarExport.js";
+import { loadAssignments } from "../lib/assignments.js";
+import { loadPlacements } from "../lib/placements.js";
 import { subjectClass } from "../lib/subjectColors.js";
-import { fmtTime12 } from "../lib/datetime.js";
+import { fmtTime12, ymd } from "../lib/datetime.js";
 import { recordFeatureUse } from "../lib/featureUsage.js";
 import {
   AppleCalendarSVG,
   GoogleCalendarSVG,
   OutlookCalendarSVG,
   Calendar3DGlowSVG,
-  AppleDeviceGuideSVG,
-  AndroidDeviceGuideSVG,
   CalendarEventBadgeSVG,
   GlowingAlarmBellSVG,
 } from "./CalendarSVGs.jsx";
-import { googleSubscribeLinkFor } from "../lib/googleCalendarSubscribe.js";
+import {
+  subscribeLinkFor,
+  feedUrlFor,
+  loadCalendarPrefs,
+  saveCalendarPrefs,
+  FEED_CALENDAR_NAME,
+} from "../lib/calendarSubscribe.js";
 import { useBackClose } from "../lib/backClose.js";
 import { useDialog, dialogProps } from "../hooks/useDialog.js";
 
@@ -44,6 +58,119 @@ const AREA_LABELS = {
   "OPS": "Operations",
   "STM": "Strategy",
 };
+
+const PLATFORMS = {
+  apple: { name: "Apple Calendar", sub: "iPhone / iPad / Mac", Icon: AppleCalendarSVG },
+  google: { name: "Google Calendar", sub: "Android & Google Web", Icon: GoogleCalendarSVG },
+  outlook: { name: "Outlook", sub: "Outlook.com & Microsoft 365", Icon: OutlookCalendarSVG },
+};
+
+const REMINDERS = [
+  { value: 0, short: "Off", long: "No alert" },
+  { value: 10, short: "10m", long: "10 minutes before" },
+  { value: 15, short: "15m", long: "15 minutes before (recommended)" },
+  { value: 30, short: "30m", long: "30 minutes before" },
+  { value: 60, short: "1h", long: "1 hour before" },
+];
+
+const LAPTOP_QUERY = "(min-width: 1024px)";
+
+function useIsLaptop() {
+  const get = () => typeof window !== "undefined" && !!window.matchMedia?.(LAPTOP_QUERY).matches;
+  const [is, setIs] = useState(get);
+  useEffect(() => {
+    const mq = window.matchMedia?.(LAPTOP_QUERY);
+    if (!mq) return undefined;
+    const on = () => setIs(mq.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
+  return is;
+}
+
+function fmtEventDay(iso) {
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  const today = ymd(new Date());
+  const tomorrow = ymd(new Date(Date.now() + 86_400_000));
+  if (iso === today) return "Today";
+  if (iso === tomorrow) return "Tomorrow";
+  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+}
+
+function fmtShortDate(ts) {
+  const d = new Date(ts);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+/** Honest, platform-specific "what happens next" copy for the done state. */
+function doneSteps(platform, isAndroid) {
+  if (platform === "apple") {
+    return [
+      <>Confirm with <strong>Subscribe</strong> in the dialog Calendar opens.</>,
+      <>It shows up as <strong>{FEED_CALENDAR_NAME}</strong> under Calendars.</>,
+      <>Changes sync automatically, usually within a few hours.</>,
+    ];
+  }
+  if (platform === "outlook") {
+    return [
+      <>Sign in if asked, then confirm <strong>Import</strong>.</>,
+      <>It appears under <strong>Other calendars</strong>.</>,
+      <>Outlook refreshes subscribed calendars every few hours.</>,
+    ];
+  }
+  return [
+    <>Confirm <strong>Add</strong> on the Google Calendar page that opened.</>,
+    isAndroid
+      ? <>Then in the Google Calendar app: <strong>Settings → {FEED_CALENDAR_NAME} → Sync</strong> on. Without this it only shows on the web.</>
+      : <>On Android, also turn on <strong>Sync</strong> for {FEED_CALENDAR_NAME} in the app's Settings.</>,
+    <>Google refreshes subscriptions on its own schedule (a few hours up to a day).</>,
+  ];
+}
+
+/** Hands the feed to the calendar app and remembers the subscription. */
+function openSubscription(which, url) {
+  if (which === "apple") window.location.assign(url); // webcal:// opens Calendar's Subscribe dialog
+  else window.open(url, "_blank", "noopener,noreferrer");
+  return saveCalendarPrefs({ platform: which, subscribedAt: Date.now(), subscribedPlatform: which });
+}
+
+function Switch({ on }) {
+  return (
+    <div className={`cal-switch ${on ? "on" : ""}`} aria-hidden="true">
+      <div className="cal-switch-thumb" />
+    </div>
+  );
+}
+
+function ToggleRow({ checked, onChange, icon, title, desc }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} className="cal-toggle-row" onClick={() => onChange(!checked)}>
+      <div className="cal-toggle-left">
+        <div className="cal-toggle-icon-wrap">{icon}</div>
+        <div>
+          <div className="cal-toggle-title">{title}</div>
+          {desc && <div className="cal-toggle-desc">{desc}</div>}
+        </div>
+      </div>
+      <Switch on={checked} />
+    </button>
+  );
+}
+
+function NextEventLine({ event }) {
+  if (!event) return <span className="cal-next cal-next-empty">No upcoming classes for this selection.</span>;
+  return (
+    <span className="cal-next">
+      <span className={`cal-next-dot ${subjectClass(event.code)}`} aria-hidden="true" />
+      <span className="cal-next-label">Next</span>
+      <span className="cal-next-text">
+        <strong>{event.code}</strong> · {fmtEventDay(event.date)} {fmtTime12(event.start)}
+        {event.room ? ` · ${event.room}` : ""}
+      </span>
+    </span>
+  );
+}
 
 export default function CalendarExportModal({
   isOpen,
@@ -58,84 +185,149 @@ export default function CalendarExportModal({
 }) {
   useBackClose(onClose, isOpen);
   const dialogRef = useDialog(isOpen, onClose);
+  const isLaptop = useIsLaptop();
   const detectedPlatform = useMemo(() => detectPlatform(), []);
+  const isAndroid = detectedPlatform === "android";
   const enrolledCodes = useMemo(() => Object.keys(enrolled || {}), [enrolled]);
+  const [saved, setSaved] = useState(() => loadCalendarPrefs());
 
-  // Active platform tab: 'apple' | 'google' | 'outlook'
-  const [activePlatformTab, setActivePlatformTab] = useState(() => {
-    if (detectedPlatform === "ios" || detectedPlatform === "mac") return "apple";
-    if (detectedPlatform === "android") return "google";
-    return "google";
-  });
-
-  const [timeframe, setTimeframe] = useState("upcoming"); // 'upcoming' | 'all'
+  const devicePlatform = detectedPlatform === "ios" || detectedPlatform === "mac" ? "apple" : "google";
+  const [platform, setPlatform] = useState(() => saved.platform || devicePlatform);
+  const [timeframe, setTimeframe] = useState("upcoming"); // download only
   const [customCodes, setCustomCodes] = useState(null);
-  const [includeExams, setIncludeExams] = useState(initialIncludeExams);
-  const [reminderMinutes, setReminderMinutes] = useState(15);
+  const [includeExams, setIncludeExams] = useState(() => saved.includeExams ?? initialIncludeExams);
+  const [reminderMinutes, setReminderMinutes] = useState(() => (Number.isFinite(saved.reminder) ? saved.reminder : 15));
+  const [includeDeadlines, setIncludeDeadlines] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [exportSuccess, setExportSuccess] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(true);
+  const [copied, setCopied] = useState(false);
+  // { kind: "subscribe" | "download", platform } once an action has run.
+  const [done, setDone] = useState(null);
+  // Mobile: "main" | "customize" | "download" | "done". Laptop ignores it.
+  const [step, setStep] = useState("main");
+  // Laptop: one-time-copy panel in the side column.
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(() => !saved.subscribedAt);
+  const downloadPanelRef = useRef(null);
+  const copyTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+
+  // Browser/device Back from a mobile sub-step returns to the main step.
+  useBackClose(() => { setStep("main"); setDone(null); }, isOpen && !isLaptop && step !== "main");
+
+  // Read once per open: personal deadlines live on this device (localStorage).
+  const [deadlineSource] = useState(() => ({ assignments: loadAssignments(), placements: loadPlacements() }));
 
   const selectedCodes = useMemo(() => {
     if (customCodes !== null) return customCodes;
     return new Set(initialSelectedCodes || enrolledCodes);
   }, [customCodes, initialSelectedCodes, enrolledCodes]);
+  const selectedList = useMemo(() => Array.from(selectedCodes), [selectedCodes]);
 
   const toggleCode = (code) => {
     setCustomCodes((prev) => {
-      const current = prev !== null ? prev : new Set(initialSelectedCodes || enrolledCodes);
-      const next = new Set(current);
+      const next = new Set(prev !== null ? prev : new Set(initialSelectedCodes || enrolledCodes));
       if (next.has(code)) next.delete(code);
       else next.add(code);
       return next;
     });
   };
-
   const selectAll = () => setCustomCodes(new Set(enrolledCodes));
   const clearAll = () => setCustomCodes(new Set());
 
-  // Filter events based on current user options
-  const matchingEvents = useMemo(() => {
-    return filterEventsForExport(allClasses, enrolled, {
-      selectedCodes: Array.from(selectedCodes),
-      includeExams,
-      includeClasses: true,
-      timeframe,
-      legend,
-    });
-  }, [allClasses, enrolled, selectedCodes, includeExams, timeframe, legend]);
+  // What the live feed will carry from now on (used for counts + "Next").
+  const upcomingEvents = useMemo(() => filterEventsForExport(allClasses, enrolled, {
+    selectedCodes: selectedList, includeExams, includeClasses: true, timeframe: "upcoming", legend,
+  }), [allClasses, enrolled, selectedList, includeExams, legend]);
 
-  const classCount = useMemo(
-    () => matchingEvents.filter((e) => e.type === "class").length,
-    [matchingEvents]
-  );
-  const examCount = useMemo(
-    () => matchingEvents.filter((e) => e.type === "exam").length,
-    [matchingEvents]
-  );
+  // What a one-time download would contain.
+  const downloadEvents = useMemo(() => (timeframe === "upcoming" ? upcomingEvents : filterEventsForExport(allClasses, enrolled, {
+    selectedCodes: selectedList, includeExams, includeClasses: true, timeframe, legend,
+  })), [timeframe, upcomingEvents, allClasses, enrolled, selectedList, includeExams, legend]);
 
-  // Sample event for the Live Preview Card
-  const previewEvent = useMemo(() => {
-    return matchingEvents[0] || allClasses.find((c) => c.type === "class") || null;
-  }, [matchingEvents, allClasses]);
+  // Personal deadlines go into the downloaded file only — the live
+  // subscription URL is anonymous (course codes only), so it can't carry them.
+  const deadlines = useMemo(() => collectDeadlines({
+    ...deadlineSource,
+    selectedCodes: selectedList,
+    fromISO: timeframe === "upcoming" ? ymd(new Date()) : null,
+    legend,
+  }), [deadlineSource, selectedList, timeframe, legend]);
+  const exportDeadlines = includeDeadlines ? deadlines : [];
+  const downloadCount = downloadEvents.length + exportDeadlines.length;
 
-  const handlePrimaryAdd = async () => {
-    if (matchingEvents.length === 0) return;
+  const nextEvent = useMemo(() => {
+    const now = new Date();
+    const today = ymd(now);
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    return upcomingEvents.find((e) => e.date > today || (e.date === today && String(e.start) >= hhmm)) || null;
+  }, [upcomingEvents]);
+
+  const classCount = upcomingEvents.filter((e) => e.type === "class").length;
+  const examCount = upcomingEvents.filter((e) => e.type === "exam").length;
+  const nothingSelected = selectedCodes.size === 0;
+  const reminderLabel = reminderMinutes ? `${REMINDERS.find((r) => r.value === reminderMinutes)?.short || `${reminderMinutes}m`} alert` : "no alert";
+  const summaryText = `${selectedCodes.size} course${selectedCodes.size === 1 ? "" : "s"}${includeExams ? " · exams" : ""} · ${reminderLabel}`;
+
+  // Remember the user's picks for next time.
+  useEffect(() => {
+    if (!isOpen) return;
+    saveCalendarPrefs({ includeExams, reminder: reminderMinutes });
+  }, [isOpen, includeExams, reminderMinutes]);
+
+  const feedOpts = () => ({
+    origin: typeof window !== "undefined" ? window.location.origin : undefined,
+    enrolled,
+    selectedCodes: selectedList,
+    includeExams,
+    reminderMinutes: Number(reminderMinutes),
+  });
+
+  const handleSubscribe = (which = platform) => {
+    if (nothingSelected) return;
+    setSaved(openSubscription(which, subscribeLinkFor(which, feedOpts())) || saved);
+    recordFeatureUse(userId, "calendar_subscribe");
+    setPlatform(which);
+    setDone({ kind: "subscribe", platform: which });
+    setGuideOpen(true);
+    if (!isLaptop) setStep("done");
+  };
+
+  const handleCopyFeed = async () => {
+    if (nothingSelected) return;
+    try {
+      await navigator.clipboard.writeText(feedUrlFor(feedOpts()));
+      setCopied(true);
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2500);
+      recordFeatureUse(userId, "calendar_copy_feed");
+    } catch (err) {
+      console.warn("Copy feed link failed:", err);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (downloadCount === 0) return;
     setIsExporting(true);
     try {
-      const ics = buildICS(matchingEvents, {
+      const ics = buildICS(downloadEvents, {
         calendarName: `TermFlow ${termLabel} Timetable`,
         reminderMinutes: Number(reminderMinutes),
         termLabel,
         legend,
+        deadlines: exportDeadlines,
       });
-
       const filename = `termflow_${termLabel.toLowerCase().replace(/\s+/g, "_")}_schedule.ics`;
-      const result = await shareOrDownloadICS(ics, filename, `TermFlow ${termLabel} Schedule`);
-      if (result.shared || result.downloaded) recordFeatureUse(userId, "calendar_export");
-      setExportSuccess(true);
-      setTimeout(() => setExportSuccess(false), 3500);
+      let ok = true;
+      if (isLaptop) downloadICS(ics, filename);
+      else {
+        const result = await shareOrDownloadICS(ics, filename, `TermFlow ${termLabel} Schedule`);
+        ok = !!(result.shared || result.downloaded); // cancelled share sheet = no success state
+      }
+      if (ok) {
+        recordFeatureUse(userId, "calendar_export");
+        setDone({ kind: "download", platform });
+        if (!isLaptop) setStep("done");
+      }
     } catch (err) {
       console.error("Calendar export error:", err);
     } finally {
@@ -143,446 +335,438 @@ export default function CalendarExportModal({
     }
   };
 
-  const handleDownloadFile = () => {
-    if (matchingEvents.length === 0) return;
-    const ics = buildICS(matchingEvents, {
-      calendarName: `TermFlow ${termLabel} Timetable`,
-      reminderMinutes: Number(reminderMinutes),
-      termLabel,
-      legend,
-    });
-    const filename = `termflow_${termLabel.toLowerCase().replace(/\s+/g, "_")}_schedule.ics`;
-    downloadICS(ics, filename);
-    recordFeatureUse(userId, "calendar_export");
-  };
-
-  const handleSubscribeGoogle = () => {
-    if (selectedCodes.size === 0) return;
-    const url = googleSubscribeLinkFor({
-      origin: typeof window !== "undefined" ? window.location.origin : undefined,
-      enrolled,
-      selectedCodes: Array.from(selectedCodes),
-      includeExams,
-      reminderMinutes: Number(reminderMinutes),
-    });
-    window.open(url, "_blank", "noopener,noreferrer");
-    recordFeatureUse(userId, "calendar_subscribe");
-  };
-
-  const handleCopyInstructions = () => {
-    navigator.clipboard.writeText(
-      "To import TermFlow timetable into Google Calendar Web:\n1. Download the .ics file from TermFlow.\n2. Open https://calendar.google.com/calendar/r/settings/export\n3. Click 'Import' and upload your downloaded .ics file."
-    );
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
+  const openDownloadPanel = () => {
+    setDownloadOpen(true);
+    requestAnimationFrame(() => downloadPanelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
 
   if (!isOpen) return null;
 
-  return (
-    <div className="cal-modal-backdrop" onClick={onClose}>
-      <div className="cal-modal" ref={dialogRef} {...dialogProps(null, { labelledBy: "cal-modal-title" })} onClick={(e) => e.stopPropagation()}>
-        {/* ── Modal Header with Ambient Glow ── */}
-        <div className="cal-modal-header">
-          <div className="cal-header-left">
-            <div className="cal-glow-icon-wrap">
-              <div className="cal-glow-pulse" aria-hidden="true" />
-              <Calendar3DGlowSVG size={44} />
-            </div>
-            <div>
-              <div className="cal-header-tag-row">
-                <span className="cal-term-tag">{termLabel} · IIM Sambalpur</span>
-                {detectedPlatform === "ios" && (
-                  <span className="cal-platform-pill">
-                    <span className="cal-pill-dot" /> iPhone Detected
-                  </span>
-                )}
-                {detectedPlatform === "android" && (
-                  <span className="cal-platform-pill">
-                    <span className="cal-pill-dot" /> Android Detected
-                  </span>
-                )}
+  const subscribedNote = saved.subscribedAt ? (
+    <div className="cal-subscribed-note">
+      <CircleCheck size={16} aria-hidden="true" />
+      <div>
+        <strong>Subscribed{saved.subscribedPlatform ? ` in ${PLATFORMS[saved.subscribedPlatform]?.name}` : ""}</strong>
+        <span> since {fmtShortDate(saved.subscribedAt)}. Changed your courses? Subscribe again, then remove the old {FEED_CALENDAR_NAME} calendar.</span>
+      </div>
+    </div>
+  ) : null;
+
+  const duplicateWarning = saved.subscribedAt ? (
+    <div className="cal-warn" role="note">
+      <TriangleAlert size={15} aria-hidden="true" />
+      <span>You're already subscribed on this device. Importing a copy as well will show every class twice.</span>
+    </div>
+  ) : null;
+
+  const deadlinesToggle = deadlines.length > 0 && (
+    <ToggleRow
+      checked={includeDeadlines}
+      onChange={setIncludeDeadlines}
+      icon={<CalendarClock size={17} color="var(--violet, #6D5BD0)" />}
+      title={`Include my deadlines (${deadlines.length})`}
+      desc="Assignments & placement dates as all-day events, reminder at 9 AM the day before."
+    />
+  );
+
+  const scopeSeg = (
+    <div className="cal-seg" role="radiogroup" aria-label="Which classes">
+      {[["upcoming", "Upcoming only"], ["all", "Entire term"]].map(([v, label]) => (
+        <button key={v} type="button" role="radio" aria-checked={timeframe === v}
+          className={`cal-seg-btn ${timeframe === v ? "on" : ""}`} onClick={() => setTimeframe(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  /* ══════════════════════════ LAPTOP (≥1024px) ══════════════════════════
+     Layout approved 2026-12-07 — keep the structure; only the flow changed. */
+  if (isLaptop) {
+    const P = PLATFORMS[platform];
+    const justSubscribed = done?.kind === "subscribe";
+    return (
+      <div className="cal-modal-backdrop" onClick={onClose}>
+        <div className="cal-modal" ref={dialogRef} {...dialogProps(null, { labelledBy: "cal-modal-title" })} onClick={(e) => e.stopPropagation()}>
+          <div className="cal-modal-header">
+            <div className="cal-header-left">
+              <div className="cal-glow-icon-wrap">
+                <div className="cal-glow-pulse" aria-hidden="true" />
+                <Calendar3DGlowSVG size={44} />
               </div>
-              <h2 className="cal-modal-title" id="cal-modal-title">Sync Timetable to Calendar</h2>
-            </div>
-          </div>
-          <button className="cal-modal-close" onClick={onClose} aria-label="Close calendar sync">
-            <X size={16} />
-          </button>
-        </div>
-
-        {/* ── Platform Switcher Bar ── */}
-        <div className="cal-platforms-bar">
-          <button
-            type="button"
-            className={`cal-platform-tab ${activePlatformTab === "apple" ? "on" : ""}`}
-            onClick={() => setActivePlatformTab("apple")}
-          >
-            <AppleCalendarSVG size={22} />
-            <div className="cal-platform-tab-text">
-              <span className="cal-tab-name">Apple Calendar</span>
-              <span className="cal-tab-sub">iPhone / iPad / Mac</span>
-            </div>
-            {activePlatformTab === "apple" && <span className="cal-tab-active-indicator" />}
-          </button>
-
-          <button
-            type="button"
-            className={`cal-platform-tab ${activePlatformTab === "google" ? "on" : ""}`}
-            onClick={() => setActivePlatformTab("google")}
-          >
-            <GoogleCalendarSVG size={22} />
-            <div className="cal-platform-tab-text">
-              <span className="cal-tab-name">Google Calendar</span>
-              <span className="cal-tab-sub">Android &amp; Google Web</span>
-            </div>
-            {activePlatformTab === "google" && <span className="cal-tab-active-indicator" />}
-          </button>
-
-          <button
-            type="button"
-            className={`cal-platform-tab ${activePlatformTab === "outlook" ? "on" : ""}`}
-            onClick={() => setActivePlatformTab("outlook")}
-          >
-            <OutlookCalendarSVG size={22} />
-            <div className="cal-platform-tab-text">
-              <span className="cal-tab-name">Outlook / iCal</span>
-              <span className="cal-tab-sub">Universal .ics file</span>
-            </div>
-            {activePlatformTab === "outlook" && <span className="cal-tab-active-indicator" />}
-          </button>
-        </div>
-
-        {/* ── Scrollable Body ── */}
-        <div className="cal-modal-body">
-          {/* 1. Timeframe Selection */}
-          <div className="cal-section">
-            <div className="cal-section-header">
-              <span className="cal-section-label">
-                <CalendarEventBadgeSVG size={14} /> Schedule Scope
-              </span>
-            </div>
-            <div className="cal-seg">
-              <button
-                type="button"
-                className={`cal-seg-btn ${timeframe === "upcoming" ? "on" : ""}`}
-                onClick={() => setTimeframe("upcoming")}
-              >
-                <Sparkles size={14} color="#8B5CF6" />
-                <span>Upcoming Classes Only</span>
-              </button>
-              <button
-                type="button"
-                className={`cal-seg-btn ${timeframe === "all" ? "on" : ""}`}
-                onClick={() => setTimeframe("all")}
-              >
-                <Layers size={14} />
-                <span>Entire Term (All)</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 2. Enrolled Subjects Selection */}
-          <div className="cal-section">
-            <div className="cal-section-header">
-              <span className="cal-section-label">
-                <Layers size={13} /> Selected Courses ({selectedCodes.size} of {enrolledCodes.length})
-              </span>
-              <div className="cal-section-actions">
-                <button type="button" className="cal-text-btn" onClick={selectAll}>
-                  Select all
-                </button>
-                <button type="button" className="cal-text-btn" onClick={clearAll}>
-                  Clear all
-                </button>
+              <div>
+                <div className="cal-header-tag-row">
+                  <span className="cal-term-tag">{termLabel} · IIM Sambalpur</span>
+                </div>
+                <h2 className="cal-modal-title" id="cal-modal-title">Sync Timetable to Calendar</h2>
+                <p className="cal-modal-sub">A live calendar: cancellations and room changes update on their own.</p>
               </div>
             </div>
-            <div className="cal-chips-grid">
-              {enrolledCodes.map((code) => {
-                const isSelected = selectedCodes.has(code);
-                const info = legend[code] || {};
-                const section = enrolled[code];
-                const area = info.area || "Other";
-                return (
-                  <button
-                    key={code}
-                    className={`cal-chip-card ${isSelected ? "on" : ""}`}
-                    onClick={() => toggleCode(code)}
-                    type="button"
-                  >
-                    <div className="cal-chip-head">
-                      <span className={`cal-chip-badge ${subjectClass(code)}`}>{code}</span>
-                      {section && section !== "Single" && (
-                        <span className="cal-chip-sec-tag">Sec {section}</span>
-                      )}
-                      <div className={`cal-chip-checkbox ${isSelected ? "on" : ""}`}>
-                        {isSelected && <Check size={11} strokeWidth={3} />}
+            <button type="button" className="cal-modal-close" onClick={onClose} aria-label="Close calendar sync">
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="cal-platforms-bar" role="group" aria-label="Calendar app">
+            {Object.entries(PLATFORMS).map(([key, { name, sub, Icon }]) => (
+              <button key={key} type="button" className={`cal-platform-tab ${platform === key ? "on" : ""}`}
+                aria-pressed={platform === key} onClick={() => { setPlatform(key); setDone(null); }}>
+                <Icon size={22} />
+                <div className="cal-platform-tab-text">
+                  <span className="cal-tab-name">{name}</span>
+                  <span className="cal-tab-sub">{key === devicePlatform ? "This device" : sub}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          <div className="cal-modal-body">
+            <div className="cal-col cal-col-main">
+              <div className="cal-section">
+                <div className="cal-section-header">
+                  <span className="cal-section-label">
+                    <Layers size={13} /> Courses ({selectedCodes.size} of {enrolledCodes.length})
+                  </span>
+                  <div className="cal-section-actions">
+                    <button type="button" className="cal-text-btn" onClick={selectAll}>Select all</button>
+                    <button type="button" className="cal-text-btn" onClick={clearAll}>Clear all</button>
+                  </div>
+                </div>
+                <div className="cal-chips-grid">
+                  {enrolledCodes.map((code) => {
+                    const isSelected = selectedCodes.has(code);
+                    const info = legend[code] || {};
+                    const section = enrolled[code];
+                    const area = info.area || "Other";
+                    return (
+                      <button key={code} type="button" className={`cal-chip-card ${isSelected ? "on" : ""}`}
+                        aria-pressed={isSelected} onClick={() => toggleCode(code)}>
+                        <div className="cal-chip-head">
+                          <span className={`cal-chip-badge ${subjectClass(code)}`}>{code}</span>
+                          {section && section !== "Single" && <span className="cal-chip-sec-tag">Sec {section}</span>}
+                          <div className={`cal-chip-checkbox ${isSelected ? "on" : ""}`} aria-hidden="true">
+                            {isSelected && <Check size={11} strokeWidth={3} />}
+                          </div>
+                        </div>
+                        <div className="cal-chip-name">{info.name || code}</div>
+                        <div className="cal-chip-meta">
+                          <span className="cal-chip-area">{AREA_LABELS[area] || area}</span>
+                          {info.credits && <span className="cal-chip-credit">{info.credits} cr</span>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="cal-col cal-col-side">
+              {justSubscribed ? (
+                <div className="cal-done-banner" role="status">
+                  <div className="cal-done-banner-head">
+                    <CircleCheck size={18} aria-hidden="true" />
+                    <strong>Opened {PLATFORMS[done.platform].name}</strong>
+                    <button type="button" className="cal-icon-btn" onClick={() => setDone(null)} aria-label="Dismiss">
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <ol className="cal-guide-steps">
+                    {doneSteps(done.platform, isAndroid).map((s, i) => (
+                      <li key={i} className="cal-guide-step"><span className="cal-step-num">{i + 1}</span><div>{s}</div></li>
+                    ))}
+                  </ol>
+                </div>
+              ) : subscribedNote}
+
+              <div className="cal-section">
+                <div className="cal-section-header">
+                  <span className="cal-section-label">
+                    <GlowingAlarmBellSVG size={14} /> Exams &amp; reminders
+                  </span>
+                </div>
+                <ToggleRow
+                  checked={includeExams}
+                  onChange={setIncludeExams}
+                  icon={<GraduationCap size={17} color="var(--violet, #6D5BD0)" />}
+                  title="Include exams & quizzes"
+                  desc="Mid-terms, end-terms and quizzes with rooms"
+                />
+                <div className="cal-alarm-picker-card">
+                  <label className="cal-alarm-left" htmlFor="cal-reminder-select">
+                    <GlowingAlarmBellSVG size={16} /> Alert before each class
+                  </label>
+                  <select id="cal-reminder-select" className="cal-select-fancy" value={reminderMinutes}
+                    onChange={(e) => setReminderMinutes(Number(e.target.value))}>
+                    {REMINDERS.map((r) => <option key={r.value} value={r.value}>{r.long}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="cal-preview-section">
+                <div className="cal-preview-header">
+                  <span className="cal-preview-label">
+                    <CalendarEventBadgeSVG size={13} /> Your next event
+                  </span>
+                  <span className="cal-preview-count-badge">
+                    {classCount} classes{includeExams && examCount > 0 ? ` · ${examCount} exams` : ""} ahead
+                  </span>
+                </div>
+                {nextEvent ? (
+                  <div className="cal-preview-card">
+                    <div className="cal-preview-accent-line" />
+                    <div className="cal-preview-card-body">
+                      <div className="cal-preview-title">
+                        {nextEvent.code} · {nextEvent.name || "Session"}
+                        {nextEvent.session ? ` · Session ${nextEvent.session}` : ""}
+                      </div>
+                      <div className="cal-preview-details">
+                        <span>{fmtEventDay(nextEvent.date)}, {fmtTime12(nextEvent.start)} – {fmtTime12(nextEvent.end)}</span>
+                        {nextEvent.room && <span>Room {nextEvent.room}</span>}
+                        {reminderMinutes > 0 && <span className="cal-preview-alarm">Alert {reminderMinutes}m before</span>}
                       </div>
                     </div>
-                    <div className="cal-chip-name">{info.name || code}</div>
-                    <div className="cal-chip-meta">
-                      <span className="cal-chip-area">{AREA_LABELS[area] || area}</span>
-                      {info.credits && <span className="cal-chip-credit">{info.credits} cr</span>}
+                  </div>
+                ) : (
+                  <div className="cal-next cal-next-empty">No upcoming classes for this selection.</div>
+                )}
+              </div>
+
+              {!justSubscribed && (
+                <div className="cal-guide-card">
+                  <button type="button" className="cal-guide-toggle" aria-expanded={guideOpen} onClick={() => setGuideOpen((p) => !p)}>
+                    <div className="cal-guide-toggle-left">
+                      <P.Icon size={18} />
+                      <span>How subscribing works in {P.name}</span>
                     </div>
+                    <ChevronDown size={14} className={`cal-chevron ${guideOpen ? "open" : ""}`} />
                   </button>
-                );
-              })}
+                  {guideOpen && (
+                    <div className="cal-guide-body">
+                      <ol className="cal-guide-steps">
+                        <li className="cal-guide-step"><span className="cal-step-num">1</span><div>Click <strong>Subscribe in {P.name}</strong> below.</div></li>
+                        {doneSteps(platform, isAndroid).map((s, i) => (
+                          <li key={i} className="cal-guide-step"><span className="cal-step-num">{i + 2}</span><div>{s}</div></li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {downloadOpen && (
+                <div className="cal-download-card" ref={downloadPanelRef}>
+                  <div className="cal-download-head">
+                    <span className="cal-section-label"><Download size={13} /> One-time copy (.ics)</span>
+                    <button type="button" className="cal-icon-btn" onClick={() => setDownloadOpen(false)} aria-label="Close one-time copy options">
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <p className="cal-download-desc">A snapshot file. It won't pick up later cancellations or room changes.</p>
+                  {scopeSeg}
+                  {deadlinesToggle}
+                  {duplicateWarning}
+                  <button type="button" className="cal-btn-sec cal-btn-download" onClick={handleDownload}
+                    disabled={downloadCount === 0 || isExporting}>
+                    {done?.kind === "download" ? <Check size={15} /> : <Download size={15} />}
+                    <span>{done?.kind === "download" ? "Downloaded — open the file to import" : `Download ${downloadCount} events`}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* 3. Include Exams & Alarm Reminders */}
-          <div className="cal-section">
-            <div className="cal-section-header">
-              <span className="cal-section-label">
-                <GlowingAlarmBellSVG size={14} /> Notification &amp; Exam Settings
-              </span>
-            </div>
-
-            <div
-              className="cal-toggle-row"
-              onClick={() => setIncludeExams((prev) => !prev)}
-            >
-              <div className="cal-toggle-left">
-                <div className="cal-toggle-icon-wrap">
-                  <GraduationCap size={17} color="#8B5CF6" />
-                </div>
-                <div>
-                  <div className="cal-toggle-title">Include Exams &amp; Quizzes</div>
-                  <div className="cal-toggle-desc">
-                    Auto-syncs Mid-term, End-term, and Quiz dates with room assignments
-                  </div>
-                </div>
-              </div>
-              <div className={`cal-switch ${includeExams ? "on" : ""}`}>
-                <div className="cal-switch-thumb" />
-              </div>
-            </div>
-
-            <div className="cal-alarm-picker-card">
-              <div className="cal-alarm-left">
-                <GlowingAlarmBellSVG size={16} />
-                <span className="cal-alarm-label">Calendar Event Reminder:</span>
-              </div>
-              <select
-                className="cal-select-fancy"
-                value={reminderMinutes}
-                onChange={(e) => setReminderMinutes(Number(e.target.value))}
-              >
-                <option value={0}>No notification</option>
-                <option value={10}>🔔 10 minutes before</option>
-                <option value={15}>🔔 15 minutes before (Recommended)</option>
-                <option value={30}>🔔 30 minutes before</option>
-                <option value={60}>🔔 1 hour before</option>
-              </select>
+          <div className="cal-modal-footer">
+            <button type="button" className="cal-btn-hero" onClick={() => handleSubscribe(platform)} disabled={nothingSelected}>
+              <P.Icon size={22} />
+              <span>Subscribe in {P.name}</span>
+              <span className="cal-btn-badge"><RefreshCw size={11} aria-hidden="true" /> Live</span>
+            </button>
+            <div className="cal-footer-secondary">
+              <button type="button" className="cal-btn-sec" onClick={handleCopyFeed} disabled={nothingSelected}
+                title="For any other calendar app: paste this link into its 'subscribe by URL' option">
+                {copied ? <Check size={15} color="#10B981" /> : <Link2 size={15} />}
+                <span aria-live="polite">{copied ? "Link copied" : "Copy feed link"}</span>
+              </button>
+              <button type="button" className="cal-btn-sec" onClick={openDownloadPanel} aria-expanded={downloadOpen}>
+                <Download size={15} />
+                <span>Download one-time copy</span>
+              </button>
             </div>
           </div>
+        </div>
+      </div>
+    );
+  }
 
-          {/* 4. Live Calendar Card Preview */}
-          {previewEvent && (
-            <div className="cal-preview-section">
-              <div className="cal-preview-header">
-                <span className="cal-preview-label">
-                  <Sparkles size={12} color="#8B5CF6" /> Calendar Event Preview
+  /* ══════════════════════════ MOBILE (<1024px) ══════════════════════════ */
+  const platformOrder = [devicePlatform, ...Object.keys(PLATFORMS).filter((k) => k !== devicePlatform)];
+  const stepTitle = { main: "Add timetable to your calendar", customize: "What's included", download: "One-time copy", done: done?.kind === "download" ? "File ready" : "Almost done" }[step];
+
+  return (
+    <div className="cal-modal-backdrop cal-sheet-backdrop" onClick={onClose}>
+      <div className="cal-modal cal-sheet" ref={dialogRef} {...dialogProps(null, { labelledBy: "cal-modal-title" })} onClick={(e) => e.stopPropagation()}>
+        <div className="cal-sheet-handle" aria-hidden="true" />
+        <div className="cal-sheet-header">
+          {step !== "main" && step !== "done" ? (
+            <button type="button" className="cal-icon-btn" onClick={() => setStep("main")} aria-label="Back">
+              <ChevronLeft size={20} />
+            </button>
+          ) : null}
+          <h2 className="cal-sheet-title" id="cal-modal-title">{stepTitle}</h2>
+          <button type="button" className="cal-icon-btn cal-sheet-close" onClick={onClose} aria-label="Close calendar sync">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="cal-sheet-body" key={step}>
+          {step === "main" && (
+            <>
+              <p className="cal-sheet-lede">Stays up to date: cancellations and room changes sync on their own.</p>
+
+              <button type="button" className="cal-summary" onClick={() => setStep("customize")}>
+                <span className="cal-summary-main">
+                  <span className="cal-summary-text">{nothingSelected ? "No courses selected" : summaryText}</span>
+                  <span className="cal-summary-edit"><Pencil size={13} aria-hidden="true" /> Edit</span>
                 </span>
-                <span className="cal-preview-count-badge">
-                  {classCount} classes {includeExams && examCount > 0 && `· ${examCount} exams`}
-                </span>
+                {!nothingSelected && <NextEventLine event={nextEvent} />}
+              </button>
+
+              {subscribedNote}
+
+              <div className="cal-app-list" role="group" aria-label="Subscribe in">
+                {platformOrder.map((key) => {
+                  const { name, Icon } = PLATFORMS[key];
+                  return (
+                    <button key={key} type="button" className="cal-app-btn" onClick={() => handleSubscribe(key)} disabled={nothingSelected}>
+                      <Icon size={26} />
+                      <span className="cal-app-name">{name}</span>
+                      {key === devicePlatform && <span className="cal-app-tag">This device</span>}
+                      <ChevronRight size={16} className="cal-app-chev" aria-hidden="true" />
+                    </button>
+                  );
+                })}
               </div>
-              <div className="cal-preview-card">
-                <div className="cal-preview-accent-line" />
-                <div className="cal-preview-card-body">
-                  <div className="cal-preview-title">
-                    [{previewEvent.code || "COURSE"}] {previewEvent.name || "Subject Session"}{" "}
-                    {previewEvent.session ? `· Session ${previewEvent.session}` : ""}
-                  </div>
-                  <div className="cal-preview-details">
-                    <span>
-                      🕒 {fmtTime12(previewEvent.start || "14:30")} – {fmtTime12(previewEvent.end || "16:00")} IST
-                    </span>
-                    <span>📍 {previewEvent.room ? `Room ${previewEvent.room}` : "IIM Sambalpur"}</span>
-                    {reminderMinutes > 0 && (
-                      <span className="cal-preview-alarm">
-                        🔔 Alarm: {reminderMinutes}m before
-                      </span>
-                    )}
-                  </div>
-                </div>
+
+              <div className="cal-sheet-links">
+                <button type="button" className="cal-link-btn" onClick={handleCopyFeed} disabled={nothingSelected}>
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  <span aria-live="polite">{copied ? "Link copied" : "Copy feed link"}</span>
+                </button>
+                <span className="cal-dot-sep" aria-hidden="true">·</span>
+                <button type="button" className="cal-link-btn" onClick={() => setStep("download")}>
+                  <Download size={14} /> <span>One-time copy</span>
+                </button>
               </div>
-            </div>
+            </>
           )}
 
-          {/* 5. Visual Platform Walkthrough */}
-          <div className="cal-guide-card">
-            <button
-              className="cal-guide-toggle"
-              onClick={() => setGuideOpen((p) => !p)}
-              type="button"
-            >
-              <div className="cal-guide-toggle-left">
-                {activePlatformTab === "apple" ? (
-                  <AppleCalendarSVG size={18} />
-                ) : activePlatformTab === "google" ? (
-                  <GoogleCalendarSVG size={18} />
-                ) : (
-                  <OutlookCalendarSVG size={18} />
-                )}
-                <span>
-                  {activePlatformTab === "apple"
-                    ? "Apple Calendar (iOS / Mac) Import Guide"
-                    : activePlatformTab === "google"
-                    ? "Google Calendar (Android / Web) Import Guide"
-                    : "Outlook & Universal iCal Instructions"}
-                </span>
+          {step === "customize" && (
+            <>
+              <div className="cal-section">
+                <div className="cal-section-header">
+                  <span className="cal-section-label">Courses · {selectedCodes.size} of {enrolledCodes.length}</span>
+                  <div className="cal-section-actions">
+                    <button type="button" className="cal-text-btn" onClick={selectAll}>All</button>
+                    <button type="button" className="cal-text-btn" onClick={clearAll}>None</button>
+                  </div>
+                </div>
+                <ul className="cal-course-list">
+                  {enrolledCodes.map((code) => {
+                    const on = selectedCodes.has(code);
+                    const info = legend[code] || {};
+                    const section = enrolled[code];
+                    return (
+                      <li key={code}>
+                        <button type="button" role="checkbox" aria-checked={on} className={`cal-course-row ${on ? "on" : ""}`} onClick={() => toggleCode(code)}>
+                          <span className={`cal-chip-badge ${subjectClass(code)}`}>{code}</span>
+                          <span className="cal-course-name">{info.name || code}</span>
+                          {section && section !== "Single" && <span className="cal-chip-sec-tag">{section}</span>}
+                          <span className={`cal-chip-checkbox ${on ? "on" : ""}`} aria-hidden="true">
+                            {on && <Check size={11} strokeWidth={3} />}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <ChevronDown
-                size={14}
-                style={{
-                  transform: guideOpen ? "rotate(180deg)" : "none",
-                  transition: "transform 0.2s ease",
-                }}
+
+              <ToggleRow
+                checked={includeExams}
+                onChange={setIncludeExams}
+                icon={<GraduationCap size={17} color="var(--violet, #6D5BD0)" />}
+                title="Exams & quizzes"
+                desc="Mid-terms, end-terms and quizzes with rooms"
               />
-            </button>
 
-            {guideOpen && (
-              <div className="cal-guide-body">
-                {activePlatformTab === "apple" ? (
-                  <div className="cal-guide-split">
-                    <div className="cal-guide-illustration">
-                      <AppleDeviceGuideSVG size={72} />
-                    </div>
-                    <ol className="cal-guide-steps">
-                      <li className="cal-guide-step">
-                        <span className="cal-step-num">1</span>
-                        <div>
-                          Tap <strong>"Add to Apple Calendar"</strong> below.
-                        </div>
-                      </li>
-                      <li className="cal-guide-step">
-                        <span className="cal-step-num">2</span>
-                        <div>
-                          iOS Safari / Apple Calendar automatically opens the native import sheet.
-                        </div>
-                      </li>
-                      <li className="cal-guide-step">
-                        <span className="cal-step-num">3</span>
-                        <div>
-                          Tap <strong>"Add All"</strong> in the top right to sync to iCloud / phone calendar.
-                        </div>
-                      </li>
-                    </ol>
-                  </div>
-                ) : activePlatformTab === "google" ? (
-                  <div className="cal-guide-split">
-                    <div className="cal-guide-illustration">
-                      <AndroidDeviceGuideSVG size={72} />
-                    </div>
-                    <ol className="cal-guide-steps">
-                      <li className="cal-guide-step">
-                        <span className="cal-step-num">1</span>
-                        <div>
-                          Tap <strong>"Add to Google Calendar"</strong> or download the file.
-                        </div>
-                      </li>
-                      <li className="cal-guide-step">
-                        <span className="cal-step-num">2</span>
-                        <div>
-                          On Android, tap the downloaded file to open in <strong>Google Calendar</strong>.
-                        </div>
-                      </li>
-                      <li className="cal-guide-step">
-                        <span className="cal-step-num">3</span>
-                        <div>
-                          Tap <strong>"Add All"</strong> or <strong>"Save"</strong> to populate your schedule.
-                        </div>
-                      </li>
-                    </ol>
-                  </div>
-                ) : (
-                  <ol className="cal-guide-steps">
-                    <li className="cal-guide-step">
-                      <span className="cal-step-num">1</span>
-                      <div>
-                        Click <strong>"Download .ics File"</strong> below.
-                      </div>
-                    </li>
-                    <li className="cal-guide-step">
-                      <span className="cal-step-num">2</span>
-                      <div>
-                        Open Microsoft Outlook, Apple Calendar on Mac, or Google Calendar Web.
-                      </div>
-                    </li>
-                    <li className="cal-guide-step">
-                      <span className="cal-step-num">3</span>
-                      <div>
-                        Go to <strong>Settings &gt; Import &amp; Export</strong> and select the downloaded file.
-                      </div>
-                    </li>
-                  </ol>
-                )}
+              <div className="cal-section">
+                <span className="cal-section-label" id="cal-rem-label">Alert before each class</span>
+                <div className="cal-seg cal-seg-tight" role="radiogroup" aria-labelledby="cal-rem-label">
+                  {REMINDERS.map((r) => (
+                    <button key={r.value} type="button" role="radio" aria-checked={reminderMinutes === r.value}
+                      aria-label={r.long} className={`cal-seg-btn ${reminderMinutes === r.value ? "on" : ""}`}
+                      onClick={() => setReminderMinutes(r.value)}>
+                      {r.short}
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-          </div>
+            </>
+          )}
+
+          {step === "download" && (
+            <>
+              <p className="cal-sheet-lede">A snapshot file. It won't pick up later cancellations or room changes. Subscribing is better for most people.</p>
+              <div className="cal-section">
+                <span className="cal-section-label">Which classes</span>
+                {scopeSeg}
+              </div>
+              {deadlinesToggle}
+              {duplicateWarning}
+            </>
+          )}
+
+          {step === "done" && done && (
+            <div className="cal-done">
+              <div className="cal-done-icon" aria-hidden="true"><CircleCheck size={30} /></div>
+              {done.kind === "subscribe" ? (
+                <>
+                  <p className="cal-done-title">Finish in {PLATFORMS[done.platform].name}</p>
+                  <ol className="cal-guide-steps">
+                    {doneSteps(done.platform, isAndroid).map((s, i) => (
+                      <li key={i} className="cal-guide-step"><span className="cal-step-num">{i + 1}</span><div>{s}</div></li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <p className="cal-done-title">Open the file to import it</p>
+                  <p className="cal-sheet-lede">
+                    {canShareICSFile()
+                      ? "Pick your calendar app from the share sheet, then tap Add All."
+                      : "Tap the downloaded .ics file and choose your calendar app."}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* ── Modal Footer with Shimmer Button ── */}
-        <div className="cal-modal-footer">
-          <button
-            className="cal-btn-hero"
-            onClick={handlePrimaryAdd}
-            disabled={matchingEvents.length === 0 || isExporting}
-            type="button"
-          >
-            {exportSuccess ? (
-              <>
-                <CheckCheck size={20} color="#34D399" />
-                <span>Successfully Synced to Calendar!</span>
-              </>
-            ) : activePlatformTab === "apple" ? (
-              <>
-                <AppleCalendarSVG size={22} />
-                <span>Add to Apple Calendar</span>
-                <span className="cal-btn-badge">{matchingEvents.length} events</span>
-              </>
-            ) : activePlatformTab === "google" ? (
-              <>
-                <GoogleCalendarSVG size={22} />
-                <span>Add to Google Calendar</span>
-                <span className="cal-btn-badge">{matchingEvents.length} events</span>
-              </>
-            ) : (
-              <>
-                <OutlookCalendarSVG size={22} />
-                <span>Download for Outlook / iCal</span>
-                <span className="cal-btn-badge">{matchingEvents.length} events</span>
-              </>
-            )}
-          </button>
-
-          <div className="cal-footer-secondary">
-            <button
-              className="cal-btn-sec"
-              onClick={handleSubscribeGoogle}
-              disabled={selectedCodes.size === 0}
-              type="button"
-              title="Adds a live calendar that updates automatically when the timetable changes"
-            >
-              <GoogleCalendarSVG size={15} />
-              <span>Subscribe (live)</span>
-            </button>
-            <button className="cal-btn-sec" onClick={handleDownloadFile} type="button">
-              <Download size={15} />
-              <span>Download .ics</span>
-            </button>
-            <button className="cal-btn-sec" onClick={handlePrimaryAdd} type="button">
-              <Share2 size={15} />
-              <span>Share Sheet</span>
-            </button>
-            <button className="cal-btn-sec" onClick={handleCopyInstructions} type="button">
-              {copiedLink ? <Check size={15} color="#10B981" /> : <Copy size={15} />}
-              <span>{copiedLink ? "Copied!" : "Web Guide"}</span>
+        {(step === "customize" || step === "done") && (
+          <div className="cal-sheet-footer">
+            <button type="button" className="cal-btn-hero" onClick={() => (step === "done" ? onClose() : setStep("main"))}>
+              Done
             </button>
           </div>
-        </div>
+        )}
+        {step === "download" && (
+          <div className="cal-sheet-footer">
+            <button type="button" className="cal-btn-hero" onClick={handleDownload} disabled={downloadCount === 0 || isExporting}>
+              <Share2 size={18} aria-hidden="true" />
+              <span>Save {downloadCount} events</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

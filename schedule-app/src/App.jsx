@@ -8,7 +8,7 @@ import { myAdminRole } from "./lib/adminRoles.js";
 import { watchAdminRole } from "./lib/adminRoleWatcher.js";
 import {mayLeaveAdmin} from './lib/adminNavigationGuard.js';
 import { memoryEvent } from "./lib/companionMemory.js";
-import { Children, cloneElement, isValidElement, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, Suspense, lazy, startTransition } from "react";
+import { Children, cloneElement, isValidElement, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, useSyncExternalStore, useEffectEvent, Suspense, lazy, startTransition } from "react";
 import { createPortal } from "react-dom";
 import { setNavView, useNavView, URL_VIEWS, urlWithView, scrollViewToTop } from "./lib/navView.js";
 import { useBackClose } from "./lib/backClose.js";
@@ -17,43 +17,38 @@ import { announce } from "./lib/announce.js";
 import BnavLens from "./components/BnavLens.jsx";
 import SbFloatTip from "./components/SbFloatTip.jsx";
 import { startPetMotionWatcher } from "./lib/petMotion.js";
-import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, ClipboardList, GraduationCap, MoreHorizontal, Users, Megaphone, Shield, ShieldAlert, User, CloudOff, MessageSquare, X, SlidersHorizontal, BookOpenCheck, Sparkles, Wand2, BellRing, CalendarDays, ExternalLink, Download, Share, WifiOff, Zap, PanelBottom, PanelTop, PanelsTopLeft, Check, ChevronDown, Sun, Moon, Monitor, CalendarOff, Camera, Loader2, Radio, History } from "lucide-react";
+import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, ClipboardList, GraduationCap, MoreHorizontal, Users, Megaphone, Shield, ShieldAlert, User, CloudOff, MessageSquare, X, SlidersHorizontal, BookOpenCheck, Sparkles, Wand2, BellRing, CalendarDays, ExternalLink, Download, Share, WifiOff, Zap, PanelBottom, PanelTop, PanelsTopLeft, Check, ChevronDown, Sun, Moon, Monitor, CalendarOff, Camera, Loader2, Radio, History, SendHorizontal } from "lucide-react";
 import { useUser, useClerk } from "@clerk/clerk-react";
 import Hero from "./components/Hero.jsx";
-import DayGreeting from "./components/DayGreeting.jsx";
-import DiwaliCelebration from './components/DiwaliCelebration.jsx';
-import DiwaliFireworks from './components/DiwaliFireworks.jsx';
-import DiwaliAmbience from './components/DiwaliAmbience.jsx';
 import { useDiwali } from './hooks/useDiwali.js';
 import SemSummary from "./components/SemSummary.jsx";
 import Timeline from "./components/Timeline.jsx";
 import WeekAgenda from "./components/WeekAgenda.jsx";
-import ClassPrepSheet from "./components/ClassPrepSheet.jsx";
+const ClassPrepSheet = lazy(() => import("./components/ClassPrepSheet.jsx"));
 import TodayCommandCenter from "./components/TodayCommandCenter.jsx";
 import TodayDashboard from "./components/TodayDashboard.jsx";
 import { DashboardCustomize, ScheduleStatus } from "./components/DashboardExtras.jsx";
-import { DEFAULT_DASHBOARD, dashboardCardVisible, readDashboardPrefs, saveDashboardPrefs } from "./lib/dashboardPrefs.js";
-import ScheduleModal from "./components/ScheduleModal.jsx";
-import { pushSessionFromParams } from "./lib/pushDeepLink.js";
+import { dashboardCardVisible, readDashboardPrefs, saveDashboardPrefs } from "./lib/dashboardPrefs.js";
+const ScheduleModal = lazy(() => import("./components/ScheduleModal.jsx"));
+import { notificationFocusFromParams, pushSessionFromParams, scheduleAnnouncementFocus, scheduleNotificationSession } from "./lib/pushDeepLink.js";
 import { socialNotificationCopy } from '../supabase/functions/_shared/notificationCopy.js';
 import WeekGlance from "./components/WeekGlance.jsx";
 import SubjectFilter from "./components/SubjectFilter.jsx";
-import Login from "./components/Login.jsx";
-import Onboarding from "./components/Onboarding.jsx";
+const Login = lazy(() => import("./components/Login.jsx"));
+const Onboarding = lazy(() => import("./components/Onboarding.jsx"));
 import BidFlowPage from "./components/BidFlowPage.jsx";
 import WeatherWidget from "./components/WeatherWidget.jsx";
 import TomorrowSummary from "./components/TomorrowSummary.jsx";
 import FreeDayIllustration from "./components/FreeDayIllustration.jsx";
 import MessCard from "./components/MessCard.jsx";
-import PetCameo from "./components/PetCameo.jsx";
-import XpToast from "./components/XpToast.jsx";
-import GlanceView from "./components/GlanceView.jsx";
-import "./styles/wrapped.css"; // Wrapped entry-banner styles must exist on Today before the lazy view loads
+const GlanceView = lazy(() => import("./components/GlanceView.jsx"));
+import "./styles/wrapped-banner.css"; // Today's Wrapped entry banner only; the full wrapped.css loads with WrappedView
 import "./styles/pet.css"; // Pet toast & cameo styles must exist before the lazy view loads
 import { MessMenuStandalone } from "./components/MessMenuModal.jsx";
 import { setMessMenuOverrides } from "./data/messMenu.js";
 import { fetchMessMenu } from "./lib/messFeed.js";
-import { getSnapshot, fetchSchedule, sha256hex } from "./lib/sheet.js";
+import { getSnapshot, fetchSchedule, scheduleSyncStatus } from "./lib/sheet.js";
+import { useStudentAllocation } from "./hooks/useStudentAllocation.js";
 import { taughtSectionsByCode, provisionalSectionCodes, applyRosterAllocation, manualSectionCodes, unscheduledCodes } from "./lib/sections.js";
 import { feedbackFlashAudience } from "./lib/feedbackFlash.js";
 import { applyClassOverrides } from "./lib/overrides.js";
@@ -75,6 +70,12 @@ import { ARCHIVED_TERMS } from "./data/archive/index.js";
 
 import ViewErrorBoundary from "./components/ViewErrorBoundary.jsx";
 const AttendancePanel = lazy(() => import("./components/AttendancePanel.jsx"));
+const DayGreeting = lazy(() => import("./components/DayGreeting.jsx"));
+const PetCameo = lazy(() => import("./components/PetCameo.jsx"));
+const XpToast = lazy(() => import("./components/XpToast.jsx"));
+const DiwaliCelebration = lazy(() => import("./components/DiwaliCelebration.jsx"));
+const DiwaliFireworks = lazy(() => import("./components/DiwaliFireworks.jsx"));
+const DiwaliAmbience = lazy(() => import("./components/DiwaliAmbience.jsx"));
 const LeavePlanner = lazy(() => import("./components/LeavePlanner.jsx"));
 const FriendsPanel = lazy(() => import("./components/FriendsPanel.jsx"));
 const CompareView = lazy(() => import("./components/CompareView.jsx"));
@@ -122,7 +123,9 @@ import CancellationAlert from "./components/CancellationAlert.jsx";
 import FeedbackAlert from "./components/FeedbackAlert.jsx";
 import ProvisionalSectionNotice from "./components/ProvisionalSectionNotice.jsx";
 import { loadMyAway, isAwayNow, fmtAwayEnd } from "./lib/status.js";
-import { loadAttendance, saveAttendance, sessionKey, syncAttendanceFromCloud, pushMark, pushMarksBatch, courseSkipStats, startAttendanceQueueSync } from "./lib/attendance.js";
+import { loadAttendance, saveAttendance, sessionKey, syncAttendanceFromCloud, pushMark, pushMarksBatch, courseSkipStats } from "./lib/attendance.js";
+import { useCourseHubSync } from "./hooks/useCourseHubSync.js";
+import { useAttendanceWriteSync, useSplitWriteSync } from "./hooks/useStudentWriteSync.js";
 import { withPushCleanup } from "./lib/signOutCleanup.js";
 import {
   loadRegistroSync, pushRegistroSync, mergeRegistroSyncData, getPendingFeedbackCourses,
@@ -236,6 +239,7 @@ function getLegacyToolItems(config, companion, wrapped) {
 
 function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const appControls = useAppControls();
+  const [, setMessMenuRev] = useState(0);
   useEffect(() => {
     let alive = true;
     if (appControls.loaded) fetchMessMenu().then(menu => { if (alive) { setMessMenuOverrides(menu || {}); setMessMenuRev(r => r + 1); } });
@@ -282,39 +286,6 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const setTodayFocusMode = useCallback((focusMode) => setDashboardPrefs((prefs) => ({ ...prefs, focusMode })), [setDashboardPrefs]);
   const closePrepSheet = useCallback(() => setClassPrepSession(null), []);
   useEffect(() => { if (dashboardHydrated || dashboardTouched.current) saveDashboardPrefs(dashboardPrefs); }, [dashboardPrefs, dashboardHydrated]);
-
-  // ── User-switch guard ──────────────────────────────────────────
-  // When a different account logs in on the same browser, wipe stale
-  // per-user localStorage and reset all user-scoped state.
-  const userSwitchHandled = useRef(false);
-  useEffect(() => {
-    if (!userId || userSwitchHandled.current) return;
-    userSwitchHandled.current = true;
-    const lastId = localStorage.getItem(LAST_USER_KEY);
-    if (lastId && lastId !== userId) {
-      USER_SCOPED_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch { } });
-      setFriends([]);
-      setGroups([]);
-      setEnrolled(null);
-      setMine(null);
-      setSetup(null);
-      setPings([]);
-      setSeenRecvGroupIds(new Set());
-      setSeenRecvCount(0);
-      setLastSeenTs(0);
-      setReadPingIds(new Set());
-      setReadChangeKeys(new Set());
-      setAttendance({});
-      setRegistroSync(null);
-      setDismissedFeedbackKeys(new Set());
-      setCloudChecked(false);
-      setClearedGroupIds(new Set());
-      setDashboardPrefs(DEFAULT_DASHBOARD);
-      setClassPrepSession(null);
-    }
-    try { localStorage.setItem(LAST_USER_KEY, userId); } catch { }
-  }, [userId, setDashboardPrefs]);
-  // ──────────────────────────────────────────────────────────────
 
   // Stamp the signed-in email onto the profile (the dev→prod migration-map
   // sync that used to run here was retired with the sync-map function).
@@ -427,9 +398,34 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // -------------------------------
 
   const [scheduleData, setScheduleData] = useState(() => isSignedIn ? getSnapshot() : null);
-  // Bumped when the live mess-menu feed applies, to re-render menu consumers.
-  const [, setMessMenuRev] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const [scheduleError, setScheduleError] = useState(null);
+  const pendingScheduleRefresh = useRef(null);
   const [syncLogs, setSyncLogs] = useState([]);
+  const refreshSchedule = useCallback(trigger => {
+    if (pendingScheduleRefresh.current) return pendingScheduleRefresh.current;
+    setSyncing(true);
+    const request = (async () => {
+      let data;
+      let meta;
+      try {
+        data = await fetchSchedule();
+        meta = data?._meta;
+        if (meta?.status === "success") setScheduleData(data);
+        else if (data) setScheduleData(current => current ?? data);
+      } catch (error) {
+        meta = { ts: Date.now(), status: "error", source: "App refresh", step: trigger, message: error.message || "Unexpected error" };
+      }
+      if (meta) setSyncLogs(prev => [{ ...meta, trigger }, ...prev].slice(0, 1000));
+      setScheduleError(meta?.status === "success" ? null : meta?.message || "The schedule feed is unavailable.");
+      return meta?.status === "success";
+    })().finally(() => {
+      pendingScheduleRefresh.current = null;
+      setSyncing(false);
+    });
+    pendingScheduleRefresh.current = request;
+    return request;
+  }, []);
   const [realNow, setRealNow] = useState(new Date());
   const [timeOverride, setTimeOverride] = useState(null);
   // Memoized so `now` keeps a stable identity between renders when neither the
@@ -589,29 +585,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // Which term's schedule is being browsed — defaults to the live term; can be
   // switched to an archived term for read-only browsing (see `activeTerm` etc.
   // below, derived once `sd`/TERM are known).
-  const TERM_KEY = "pgp2.selected-term";
-  const TERM_LIVE_KEY = "pgp2.selected-term-live"; // live term at time of selection
-  const [selectedTerm, setSelectedTerm] = useState(() => {
-    try {
-      // A stored selection is only honored if (a) the live term hasn't rolled
-      // over since it was made, and (b) it names a currently-archived term.
-      // Otherwise fall back to null → the live term. This keeps the live term
-      // the default and stops a returning user whose old selection pointed at
-      // the previous (then-live) term from landing on that term's archive.
-      const storedLive = localStorage.getItem(TERM_LIVE_KEY);
-      if (storedLive !== (TERM?.number ?? null)) return null;
-      const stored = localStorage.getItem(TERM_KEY);
-      if (!stored || stored === TERM?.number) return null;
-      return ARCHIVED_TERMS.some(t => t.number === stored) ? stored : null;
-    } catch { return null; }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(TERM_LIVE_KEY, TERM?.number ?? "");
-      if (selectedTerm) localStorage.setItem(TERM_KEY, selectedTerm);
-      else localStorage.removeItem(TERM_KEY);
-    } catch { }
-  }, [selectedTerm]);
+  // Always opens on the live term. (The old initializer tried to restore a
+  // stored archive selection, but it read TERM before its declaration further
+  // down; the ReferenceError was swallowed by its try/catch, so it has always
+  // returned null. Made explicit, and the now-unread persistence effect for
+  // pgp2.selected-term / pgp2.selected-term-live was removed.)
+  const [selectedTerm, setSelectedTerm] = useState(null);
   useEffect(() => {
     // Without the guard this fires on first paint of a refresh, sending the
     // admin back to Today and overwriting the stored view before Clerk has
@@ -650,13 +629,11 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // setup screen.
   const [reonboardFromTerm, setReonboardFromTerm] = useState(null);
   const [cloudEnrolledTerm, setCloudEnrolledTerm] = useState(null);
-  const [allocationApplied, setAllocationApplied] = useState(false);
-  const [prefillPicked, setPrefillPicked] = useState(null);
   const [showSetupEdit, setShowSetupEdit] = useState(() => view === "bidflow" && Boolean(window.history.state?.tfBidflowSetup));
+  const [bidflowSetupDraft, setBidflowSetupDraft] = useState(null);
   // Edit-enrollment is a live-only action — guarded below (after isArchivedView
   // is known) via openEditSetup(), used at every "Edit setup" entry point instead
   // of calling setShowSetupEdit(true) directly.
-  const [syncedAt, setSyncedAt] = useState(new Date());
   const notifOpenedAt = useRef(0);
   const notifLastTriggerRef = useRef(null);
   const [notifSurface, setNotifSurface] = useState('topbar');
@@ -727,7 +704,6 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // Pet companion. Local copy paints immediately; the hook reconciles with the
   // `pet_state` row and merges anything earned offline. See lib/pet.js.
   const { pet: myPet, actions: petActions, moment: petMoment, gained: petGained, memory: companionMemory, XP: petXP, keyFor: petKeyFor } = usePet(userId, { xpRate: sysConfig?.flags?.greetingPets?.xpRate });
-  const [syncing, setSyncing] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const { mobileUiVersion, setMobileUiVersion, supportsV2: compactViewport, v2Active } = useMobileUiVersion();
   const [mobileV2MoreOpen, setMobileV2MoreOpen] = useState(false);
@@ -805,17 +781,20 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // too so the user sees their own on-leave state, not just friends.
   const [myAway, setMyAway] = useState(() => loadMyAway());
   const [friendToast, setFriendToast] = useState(null);
+  const [pendingPushMark, setPendingPushMark] = useState(null); // { key, status } from a check-in push
   useEffect(() => { if (typeof friendToast === "string") announce(friendToast); }, [friendToast]);
   // XP toast queue: each item is { id, xp, label, firstOfDay }. The head of the
   // queue is shown; when it calls onDone the head is shifted off and the next
   // item (if any) mounts. This keeps toasts sequential even when several
   // attendance rows are marked quickly.
   const [xpToastQueue, setXpToastQueue] = useState([]);
-  if (import.meta.env.DEV && typeof window !== "undefined") {
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
     window.__triggerXpToast = (xp = 32, label = "attendance", firstOfDay = true) => {
       setXpToastQueue(q => [...q, { id: Date.now(), xp, label, firstOfDay }]);
     };
-  }
+    return () => { delete window.__triggerXpToast; };
+  }, []);
   // A companion unlocked while the student was here (level OR devotion) joins
   // the same queue, so it waits its turn behind the XP pill that earned it.
   useEffect(() => {
@@ -830,7 +809,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const [pendingInvite, setPendingInvite] = useState(null);
   const [pendingGroupInvite, setPendingGroupInvite] = useState(null);
   const [jumpToDate, setJumpToDate] = useState(null);
-  const [jumpToSession, setJumpToSession] = useState(null); // { date, code, start } — highlights the specific class row
+  const [jumpToSession, setJumpToSession] = useState(null);
+  const [notificationFocus, setNotificationFocus] = useState(null);
 
   // Bumped when "Notification settings" is chosen from the menu → auto-opens the
   // prefs dropdown on the Announcements page.
@@ -915,6 +895,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const [messMenuOpen, setMessMenuOpen] = useState(false);
   // Split deep-link: a group id from a notification URL (?view=split&g=…)
   const [splitDeepLink, setSplitDeepLink] = useState(null);
+  const [splitExpenseDraft, setSplitExpenseDraft] = useState(null);
+  const openSplitExpenseDraft = (draft) => {
+    setSplitExpenseDraft({ ...draft, userId });
+    setCompareTarget(null);
+    setView("split");
+  };
   // Split invite: a group id to join from a shared link (?view=split&join=…)
   const [splitJoinLink, setSplitJoinLink] = useState(null);
   const [showFriendsAgenda, setShowFriendsAgenda] = useState(false);
@@ -1004,14 +990,27 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       const params = new URLSearchParams(window.location.search);
       const code = params.get("f");
       const groupToken = params.get("group_invite");
+      if (!isSignedIn && !code && !groupToken && !params.get("join")) return;
       // ?view= now mirrors the current view on every entry, so on back/forward
       // it's the popstate handler's job, and a URL naming the view already
       // shown (focus, visibility, launch) is not a deep link to act on.
       const rawView = event?.type === "popstate" ? null : params.get("view");
       const wanted = rawView && URL_VIEWS.has(rawView) ? rawView : null;
       const session = pushSessionFromParams(params);
+      const focus = notificationFocusFromParams(params);
+      const markKey = params.get("mark");
+      const markStatus = params.get("status");
+      const pushMarkReq = markKey && /^\d{4}-\d{2}-\d{2}_[^_]+_[^_]+_[^_]+$/.test(markKey) && (markStatus === "present" || markStatus === "absent")
+        ? { key: markKey, status: markStatus } : null;
+      if (pushMarkReq) {
+        const rest = new URLSearchParams(window.location.search);
+        rest.delete("mark"); rest.delete("status");
+        const qs = rest.toString();
+        window.history.replaceState(window.history.state, "", window.location.pathname + (qs ? `?${qs}` : ""));
+        setPendingPushMark(pushMarkReq);
+      }
       const newView = wanted && wanted !== currentViewRef.current && !(wanted === "leave" && currentViewRef.current === "planner");
-      if (!code && !groupToken && !newView && !session && !(wanted === "split" && (params.get("g") || params.get("join")))) return;
+      if (!code && !groupToken && !newView && !session && !focus && !(wanted === "split" && (params.get("g") || params.get("join")))) return;
 
       // Strip the consumed params, preserving anything else on the URL. Done
       // before any setView so the entry it pushes (and the one back returns
@@ -1022,9 +1021,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       if (!wanted) rest.delete("view");
       rest.delete("g");
       rest.delete("join");
-      if (wanted === "fullSchedule") {
-        rest.delete("date"); rest.delete("code"); rest.delete("start");
-      }
+      if (session || focus) for (const key of ["date", "code", "start", "section", "originalStart", "notice", "change"]) rest.delete(key);
       const qs = rest.toString();
       window.history.replaceState(window.history.state, "", window.location.pathname + (qs ? `?${qs}` : ""));
 
@@ -1039,6 +1036,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       }
       if (wanted) setView(wanted);
       if (session) setJumpToSession(session);
+      if (focus) setNotificationFocus(focus);
       if (wanted === "split") {
         const g = params.get("g");
         if (g) setSplitDeepLink(g);
@@ -1069,7 +1067,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       window.removeEventListener("focus", captureFromUrl);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [setView]);
+  }, [isSignedIn, setView]);
 
   // Consume a captured invite once signed in, through the same friend-request
   // flow as manual code entry (request + accept), instead of the old silent
@@ -1294,7 +1292,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     let alive = true;
 
     // UI unblocks instantly: use local snapshot while live data fetches in background
-    setScheduleData(getSnapshot());
+    setScheduleData(current => current ?? getSnapshot());
 
     // Background-fetch live data
     const load = () => {
@@ -1305,24 +1303,14 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
         setMessMenuOverrides(menu);
         setMessMenuRev(r => r + 1);
       });
-      return fetchSchedule().then((data) => {
-        if (!alive) return;
-        // A failed fetch resolves with the bundled snapshot. Keep whatever we
-        // already have instead — it is never worse, and it stops a flaky feed
-        // from downgrading live data (STUDENTS included) mid-session.
-        const failed = data._meta?.status === "error";
-        setScheduleData(prev => (failed && prev ? prev : data));
-        if (!failed) setSyncedAt(new Date());
-        if (data._meta) setSyncLogs(prev => [{ ...data._meta, trigger: "Automatic refresh" }, ...prev].slice(0, 1000));
-      }).catch(e => {
-        if (!alive) return;
-        setSyncLogs(prev => [{ ts: Date.now(), status: "error", source: "App refresh", step: "Automatic refresh", trigger: "Automatic refresh", message: e.message || "Unexpected error" }, ...prev].slice(0, 1000));
-      });
+      if (navigator.onLine !== false) void refreshSchedule("Automatic refresh");
     };
+    const reconnect = () => void refreshSchedule("Connection restored");
     load();
     const id = setInterval(load, 10 * 60 * 1000);
-    return () => { alive = false; clearInterval(id); };
-  }, [isSignedIn]);
+    window.addEventListener("online", reconnect);
+    return () => { alive = false; clearInterval(id); window.removeEventListener("online", reconnect); };
+  }, [isSignedIn, refreshSchedule]);
 
   useEffect(() => {
     let t = null;
@@ -1660,20 +1648,17 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // and always re-fetch pings (catches anything missed while tab was hidden)
   useEffect(() => {
     if (!isSignedIn) return;
-    const syncedAtRef = { current: syncedAt };
-    const updateRef = () => { syncedAtRef.current = syncedAt; };
-    updateRef();
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         if (userId) loadNotifications(userId);
         checkAppVersion(triggerHardRefresh);
-        const elapsed = Date.now() - syncedAtRef.current.getTime();
-        if (elapsed > 5 * 60 * 1000) handleSync("Tab return");
+        const elapsed = Date.now() - (scheduleData?._verifiedAt ?? 0);
+        if (navigator.onLine !== false && (scheduleError || elapsed > 5 * 60 * 1000)) void refreshSchedule("Tab return");
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [isSignedIn, syncedAt, userId, loadNotifications]);
+  }, [isSignedIn, scheduleData?._verifiedAt, scheduleError, userId, loadNotifications, refreshSchedule]);
 
   useEffect(() => {
     const hour = now.getHours();
@@ -1701,118 +1686,44 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     document.body.classList.toggle("theme-tricolor", !!specialDay);
   }, [specialDay]);
 
-  // Auto-sync section allocations from the live sheet.
-  // Adds new courses from the sheet's STUDENTS roster that the user wasn't
-  // enrolled in yet (e.g. WAI added after initial onboarding), and corrects the
-  // section of courses they already hold — see the section-drift note below.
+  const { allocation, status: allocationStatus, retry: retryAllocation } = useStudentAllocation(
+    isSignedIn && !impersonatedUser ? userId : null,
+    scheduleData?.TERM?.start,
+    scheduleData?.buildTs,
+    isOffline,
+    scheduleData?.ALLOCATION_VERSION,
+  );
+  const allocationClasses = scheduleData?.CLASSES;
+  const allocationTerm = scheduleData?.TERM?.number;
+  const prefillPicked = useMemo(() => {
+    if (!allocation) return null;
+    return Object.fromEntries(Object.entries(allocation).map(([code, section]) => [code, section === "A" || section === "B" ? section : "Single"]));
+  }, [allocation]);
+
+  // Reconcile only the current, signed-in student's verified allocation.
   useEffect(() => {
-    const students = scheduleData?.STUDENTS;
-    const email = user?.primaryEmailAddress?.emailAddress?.toLowerCase();
-
-    if (students && email && enrolled && setup && userId) {
-      (async () => {
-        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email));
-        const hash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-        const allocation = students[hash];
-        const droppedCodes = setup?.droppedCodes || [];
-        const manualSections = setup?.manualSections || [];
-        if (allocation) {
-          const { courses: nextEnrolled, added, changed } = applyRosterAllocation(enrolled, allocation, {
-            droppedCodes,
-            manualSections,
-            taught: taughtSectionsByCode(scheduleData?.CLASSES),
-          });
-          if (changed) {
-            setEnrolled(nextEnrolled);
-            // Only a genuinely new course touches the subject filter — a section
-            // correction must not silently un-hide subjects the student filtered out.
-            if (added) setMine(new Set(Object.keys(nextEnrolled)));
-            const newSetup = { ...setup, courses: nextEnrolled };
-            setSetup(newSetup);
-            saveSetup(newSetup);
-            pushProfile(userId, nextEnrolled, user?.firstName || user?.username || "Student", undefined, user?.imageUrl, droppedCodes, manualSections);
-          }
-        }
-      })();
-    }
-  }, [scheduleData, user, enrolled, setup, userId]);
-
-  // Auto-fill onboarding from the feed's STUDENTS map for brand-new users.
-  // Returning users keep their saved setup (localStorage or cloud) — the guards
-  // below bail out the moment any existing setup is detected.
-  useEffect(() => {
-    if (!scheduleData || !isSignedIn || allocationApplied) return;
-    // Wait for the cloud profile lookup so we don't race a cloud-restored setup.
-    if (userId && !cloudChecked) return;
-    if (setup || readSetup()) {
-      setAllocationApplied(true);
-      return;
-    }
-    const email = user?.primaryEmailAddress?.emailAddress;
-    if (!email) return;
-    // A bundled STUDENTS map ships with the snapshot so onboarding still works
-    // when the feed is down; only a totally absent map is worth waiting for.
-    if (!scheduleData.STUDENTS) return;
-
-    let cancelled = false;
-    sha256hex(email.trim().toLowerCase()).then((hash) => {
-      if (cancelled) return;
-      const allocation = scheduleData.STUDENTS?.[hash];
-      if (!allocation || Object.keys(allocation).length === 0) {
-        // Not in the map. If that map is the bundled snapshot it may simply
-        // predate this student, so hold out for the live feed rather than
-        // concluding they have no allocation and dropping them into a manual pick.
-        if (scheduleData._source === "live") setAllocationApplied(true);
-        return;
-      }
-      // Build the same shape handleOnboardingDone expects: { code: "A" | "B" | "Single" }
-      // Normalise any section value the sheet uses — anything other than A/B maps to Single.
-      const courses = {};
-      Object.entries(allocation).forEach(([code, rawSection]) => {
-        const s = String(rawSection).trim();
-        courses[code] = s === "A" || s === "B" ? s : "Single";
-      });
-      if (Object.keys(courses).length > 0) {
-        setPrefillPicked(courses);
-      }
-      setAllocationApplied(true);
+    if (allocationStatus !== "verified" || !allocation || !enrolled || !setup || !userId || !cloudChecked) return;
+    if (cloudEnrolledTerm && cloudEnrolledTerm !== allocationTerm) return;
+    const droppedCodes = setup.droppedCodes || [];
+    const manualSections = setup.manualSections || [];
+    const { courses, added, changed } = applyRosterAllocation(enrolled, allocation, {
+      droppedCodes, manualSections, taught: taughtSectionsByCode(allocationClasses),
     });
-    return () => { cancelled = true; };
-  }, [scheduleData, isSignedIn, allocationApplied, cloudChecked, setup, userId, user]);
+    if (!changed) return;
+    const next = { ...setup, courses };
+    // Defer state updates from the reconciliation so real edits and term
+    // changes can invalidate this pass before it writes.
+    const timer = window.setTimeout(() => {
+      setEnrolled(courses);
+      if (added) setMine(new Set(Object.keys(courses)));
+      setSetup(next);
+      saveSetup(next);
+      pushProfile(userId, courses, user?.firstName || user?.username || "Student", undefined, user?.imageUrl, droppedCodes, manualSections);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [allocation, allocationStatus, enrolled, setup, userId, user, cloudChecked, cloudEnrolledTerm, allocationTerm, allocationClasses]);
 
-  // True while a new user's allocation is still unresolved — either the live
-  // feed hasn't landed, or it has but the bundled map didn't list them yet.
-  // Drives the "Fetching timetable allocation…" notice in Onboarding, and the
-  // retry below.
-  const waitingForAllocation =
-    cloudChecked && !setup && !readSetup() && !allocationApplied && scheduleData?._source !== "live";
-
-  // The 10-minute background poll is far too slow to sit through on the
-  // onboarding screen, and the Apps Script feed fails often enough that the
-  // first attempt regularly misses. Retry on a short backoff for as long as the
-  // allocation is unresolved; the poll above remains the long-run safety net.
-  useEffect(() => {
-    if (!isSignedIn || !waitingForAllocation) return;
-    const DELAYS = [15000, 30000, 60000, 120000];
-    let alive = true;
-    let attempt = 0;
-    let timer;
-    function scheduleRetry() {
-      if (!alive || attempt >= DELAYS.length) return;
-      timer = window.setTimeout(runRetry, DELAYS[attempt++]);
-    }
-    function runRetry() {
-      fetchSchedule()
-        .then(data => {
-          if (!alive) return;
-          if (data?._source === "live") setScheduleData(data);
-          else scheduleRetry();
-        })
-        .catch(() => { if (alive) scheduleRetry(); });
-    }
-    scheduleRetry();
-    return () => { alive = false; window.clearTimeout(timer); };
-  }, [isSignedIn, waitingForAllocation]);
+  const waitingForAllocation = !setup && Boolean(userId) && allocationStatus === "checking";
 
   // Apply Admin Overrides (Term data & Cancellations)
   const sd = useMemo(() => {
@@ -1821,7 +1732,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     if (sysConfig?.flags) {
 
       if (sysConfig.flags.classOverrides) {
-        data.CLASSES = applyClassOverrides(scheduleData.CLASSES, sysConfig.flags.classOverrides);
+        data.CLASSES = applyClassOverrides(scheduleData.CLASSES, sysConfig.flags.classOverrides, { includeOriginalStart: true });
       }
     }
     return data;
@@ -1846,7 +1757,6 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     setEnrolled({});
     setMine(new Set());
     setReonboardFromTerm(cloudEnrolledTerm);
-    setAllocationApplied(false); // re-arm the auto-fill for the new term's allocation
   }, [TERM?.number, cloudEnrolledTerm]);
 
   // Term switcher: when browsing an archived term, shadow the live TERM/LEGEND/
@@ -1857,23 +1767,21 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     ? ARCHIVED_TERMS.find(t => t.number === selectedTerm) || null
     : null;
   const [archivedClassesMap, setArchivedClassesMap] = useState({});
+  const [archiveLoadErrors, setArchiveLoadErrors] = useState({});
+  const activeTerm = archivedEntry ? archivedEntry.TERM : TERM;
+  const previousWrappedTerm = ARCHIVED_TERMS.findLast((term) =>
+    activeTerm?.start && term.TERM?.end < activeTerm.start && Object.keys(archivedCourses[term.number] || {}).length > 0
+  );
 
   useEffect(() => {
-    if (archivedEntry && !archivedClassesMap[archivedEntry.number] && archivedEntry.loadClasses) {
-      archivedEntry.loadClasses().then((cls) => {
-        setArchivedClassesMap((prev) => ({ ...prev, [archivedEntry.number]: cls }));
-      });
+    for (const term of [archivedEntry, previousWrappedTerm]) {
+      if (!term?.loadClasses || archivedClassesMap[term.number] || archiveLoadErrors[term.number]) continue;
+      term.loadClasses()
+        .then((cls) => setArchivedClassesMap((prev) => ({ ...prev, [term.number]: cls })))
+        .catch(() => setArchiveLoadErrors((prev) => ({ ...prev, [term.number]: true })));
     }
-    // Also load previous term classes if user has saved courses for it (for Wrapped comparison)
-    const prevTerm = ARCHIVED_TERMS.find((t) => archivedCourses[t.number] && !archivedClassesMap[t.number]);
-    if (prevTerm && prevTerm.loadClasses) {
-      prevTerm.loadClasses().then((cls) => {
-        setArchivedClassesMap((prev) => ({ ...prev, [prevTerm.number]: cls }));
-      });
-    }
-  }, [archivedEntry, archivedClassesMap, archivedCourses]);
+  }, [archivedEntry, archivedClassesMap, archiveLoadErrors, previousWrappedTerm]);
 
-  const activeTerm = archivedEntry ? archivedEntry.TERM : TERM;
   const activeLegend = archivedEntry ? archivedEntry.LEGEND : LEGEND;
   const activeClasses = archivedEntry ? (archivedClassesMap[archivedEntry.number] || archivedEntry.CLASSES || []) : CLASSES;
   const activeChanges = archivedEntry ? [] : CHANGES;
@@ -1995,14 +1903,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // snapshot; without it, comparing against the whole cohort timetable would
   // produce a misleading personal recap.
   const previousWrappedInput = useMemo(() => {
-    let previous = null;
-    if (isArchivedView) {
-      const index = ARCHIVED_TERMS.findIndex((term) => term.number === activeTerm?.number);
-      if (index > 0) previous = ARCHIVED_TERMS[index - 1];
-    } else {
-      const eligible = ARCHIVED_TERMS.filter((term) => !activeTerm?.start || term.TERM?.end < activeTerm.start);
-      previous = eligible[eligible.length - 1] || null;
-    }
+    const previous = previousWrappedTerm;
     if (!previous) return null;
     const previousClasses = archivedClassesMap[previous.number] || previous.CLASSES;
     if (!previousClasses || !Array.isArray(previousClasses)) return null;
@@ -2027,21 +1928,14 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     });
     const previousLegend = {};
     previousMine.forEach((code) => { if (previous.LEGEND[code]) previousLegend[code] = previous.LEGEND[code]; });
-    const currentEnd = activeTerm?.end ? new Date(`${activeTerm.end}T23:59:00`) : null;
-    const compareAtSamePoint = Boolean(!isArchivedView && activeTerm?.start && previous.TERM?.start && currentEnd && now < currentEnd);
-    let previousNow = new Date(`${previous.TERM.end}T23:59:00`);
-    if (compareAtSamePoint) {
-      const currentStart = new Date(`${activeTerm.start}T00:00:00`);
-      const previousStart = new Date(`${previous.TERM.start}T00:00:00`);
-      previousNow = new Date(Math.min(previousNow.getTime(), previousStart.getTime() + Math.max(0, now.getTime() - currentStart.getTime())));
-    }
     return {
       visible: previousVisible,
       legend: previousLegend,
-      termLabel: `Term ${previous.number}${compareAtSamePoint ? " at the same point" : ""}`,
-      now: previousNow,
+      termLabel: `Term ${previous.number}`,
+      start: previous.TERM.start,
+      now: new Date(`${previous.TERM.end}T23:59:00`),
     };
-  }, [isArchivedView, activeTerm?.number, activeTerm?.start, activeTerm?.end, archivedCourses, now]);
+  }, [previousWrappedTerm, archivedClassesMap, archivedCourses]);
 
   // Assign stable subject colors before any child renders: enrolled courses
   // first (max hue separation for the user's own subjects), rest of the term
@@ -2099,7 +1993,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
 
   const WRAPPED_MIN_DATE = "2026-12-14";
   const wrappedRelease = sysConfig?.flags?.wrappedReleaseDate;
-  const wrappedActive = isTermVLastWeek || (!!wrappedRelease && todayISO >= wrappedRelease && todayISO >= WRAPPED_MIN_DATE);
+  const launchedTerm = TERM?.number === "V" ? TERM : ARCHIVED_TERMS.find((term) => term.number === "V")?.TERM;
+  const wrappedActive = isTermVLastWeek || (launchedTerm?.end && todayISO > launchedTerm.end)
+    || (!!wrappedRelease && todayISO >= wrappedRelease && todayISO >= WRAPPED_MIN_DATE);
 
   const weekRangeLabel = useMemo(() => {
     const monday = new Date(now);
@@ -2184,21 +2080,15 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     if (memoryReady && classMemoryPetKey) recordCompanionVisit(memoryEvent("visit", { petKey: classMemoryPetKey, petName: myPet?.name, context: "class" }, new Date()));
   }, [memoryReady, classMemoryPetKey, myPet?.name, recordCompanionVisit]);
 
-  const syncedAgo = Math.max(0, Math.round((now - syncedAt) / 60000));
+  const scheduleStatus = scheduleSyncStatus(scheduleData, { now: realNow, syncing, isOffline, error: scheduleError });
+  const scheduleStatusPill = <span className="live" title={scheduleStatus.detail}>{scheduleStatus.live && <span className="pulse" />}{scheduleStatus.label}</span>;
 
   async function buildAllocationFromSheet() {
-    const students = scheduleData?.STUDENTS;
-    const email = user?.primaryEmailAddress?.emailAddress;
-    if (!students || !email) return null;
-    const hash = await sha256hex(email.trim().toLowerCase());
-    const allocation = students[hash];
-    if (!allocation || Object.keys(allocation).length === 0) return null;
-    const courses = {};
-    Object.entries(allocation).forEach(([code, section]) => {
-      const s = String(section).trim();
-      if (s === "A" || s === "B" || s === "Single") courses[code] = s;
-    });
-    return Object.keys(courses).length > 0 ? courses : null;
+    if (prefillPicked && Object.keys(prefillPicked).length) return prefillPicked;
+    const refreshed = await retryAllocation();
+    return refreshed && Object.keys(refreshed).length
+      ? Object.fromEntries(Object.entries(refreshed).map(([code, section]) => [code, section === "A" || section === "B" ? section : "Single"]))
+      : null;
   }
 
   async function handleOnboardingDone(courses, enteredName) {
@@ -2215,7 +2105,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     // no allocation for yet is only a guess, so it stays sheet-owned and gets
     // corrected the moment the admin fills the course tab's Section column.
     // Recomputed from scratch each time: re-aligning with the sheet clears it.
-    const manualSections = manualSectionCodes(courses, (await buildAllocationFromSheet()) || {});
+    const manualSections = allocation
+      ? manualSectionCodes(courses, allocation)
+      : (setup?.manualSections || []).filter(code => code in courses);
     const s = { courses, droppedCodes, manualSections };
     saveSetup(s);
     const trimmed = (enteredName || "").trim();
@@ -2231,6 +2123,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     setMine(new Set(Object.keys(courses)));
     setSetup(s);
     setShowSetupEdit(false);
+    setBidflowSetupDraft(null);
     setReonboardFromTerm(null);
     setCloudEnrolledTerm(TERM?.number ?? null);
   }
@@ -2255,7 +2148,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
 
   const newRecvGroups = groups.filter(g => g.isReceived && !seenRecvGroupIds.has(g.id)); // used for badge count only
   const allRecvGroups = groups.filter(g => g.isReceived);
-  const TWO_DAYS_AGO = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  const TWO_DAYS_AGO = realNow.getTime() - 2 * 24 * 60 * 60 * 1000;
   const changeKey = c => `${c.ts}-${c.code || ""}`;
   const friendNotifItems = [
     ...pings
@@ -2282,10 +2175,6 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   ];
   const unreadFriendCount = friendNotifItems.filter(item => !item.isRead).length;
   const unreadChangeCount = filteredChanges.filter(c => !readChangeKeys.has(changeKey(c))).length;
-  // Schedule moves (schedule_change) are shown by the "Changes" section (client
-  // CHANGES, same source the Announcements page uses), so keep them OUT of the
-  // Alerts section to avoid showing the same event twice in the bell. The rows
-  // still exist in `notifications` for opt-in push.
   const enableRegistroSync = sysConfig?.flags?.enableAttendance !== false && sysConfig?.flags?.enableRegistroSync !== false;
   const enableRegistroFeedbackAlerts = enableRegistroSync && sysConfig?.flags?.enableRegistroFeedbackAlerts !== false;
   const registroAttendanceUrl = safeUrl(sysConfig?.flags?.registroAttendanceUrl) || REGISTRO_ATTENDANCE_URL;
@@ -2298,7 +2187,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     return raw.filter((c) => !dismissedFeedbackKeys.has(`${c.code}:${stamp}`));
   }, [enableRegistroFeedbackAlerts, registroSync, dismissedFeedbackKeys]);
 
-  const alertItems = alerts.filter(a => a.type !== "schedule_change");
+  // Feed changes already have a dedicated bell section. Published notices only
+  // enter the bell through alerts.
+  const alertItems = alerts.filter(a => a.type !== "schedule_change" || a.data?.publication_revision != null);
   const unreadAlertCount = alertItems.filter(a => !a.read_at).length + (pendingFeedbackCourses.length > 0 ? 1 : 0);
   const unreadTotal = unreadChangeCount + unreadFriendCount + unreadAlertCount;
   const hasUnread = unreadTotal > 0;
@@ -2417,11 +2308,14 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }, [userId]);
 
   // Replay attendance marks queued offline: on start and whenever we come back online.
-  useEffect(() => startAttendanceQueueSync(userId), [userId]);
+  const notesSync = useCourseHubSync(userId);
+  const attendanceSync = useAttendanceWriteSync(userId);
+  const splitSync = useSplitWriteSync(userId);
 
-  const markAttendance = async (c, status) => {
+  const markAttendance = (c, status) => markAttendanceByKey(sessionKey(c), status);
+  // Key-based so a push action (?mark=<sessionKey>&status=…) shares this path.
+  const markAttendanceByKey = async (key, status) => {
     haptic([10]);
-    const key = sessionKey(c);
     setAttendance(prev => {
       const next = { ...prev };
       if (status === null) delete next[key]; else next[key] = status;
@@ -2449,6 +2343,21 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       }
     }
   }
+
+  // Present/Absent tapped on an after-class check-in push. Applied once signed
+  // in; the mark goes through the offline queue like any in-app mark.
+  const applyPushMark = useEffectEvent(({ key, status }) => {
+    setPendingPushMark(null);
+    markAttendanceByKey(key, status);
+    const [, , code] = key.split("_");
+    setFriendToast(`Marked ${status === "present" ? "present" : "absent"}${code ? ` for ${code}` : ""}`);
+    setTimeout(() => setFriendToast(null), 3500);
+  });
+  useEffect(() => {
+    if (!userId || !pendingPushMark) return;
+    const t = setTimeout(() => applyPushMark(pendingPushMark), 0);
+    return () => clearTimeout(t);
+  }, [userId, pendingPushMark]);
 
   const pendingRegistroPreview = useMemo(() => {
     if (!pendingRegistroEncoded) return null;
@@ -2527,23 +2436,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     const trigger = typeof eventOrTrigger === "string" ? eventOrTrigger : "Manual refresh";
     adminRoleRefresh.current?.();
     haptic([10]);
-    setSyncing(true);
-    try {
-      const data = await fetchSchedule(true);
-      const failed = data._meta?.status === "error";
-      if (!failed) {
-        setScheduleData(data);
-        setSyncedAt(new Date());
-      }
-      setRealNow(new Date());
-      if (data._meta) setSyncLogs(prev => [{ ...data._meta, trigger }, ...prev].slice(0, 1000));
-      haptic(failed ? [50, 100, 50] : [10, 40, 10]);
-    } catch (e) {
-      haptic([50, 100, 50]);
-      setSyncLogs(prev => [{ ts: Date.now(), status: "error", source: "App refresh", step: trigger, trigger, message: e.message || "Unexpected error" }, ...prev].slice(0, 1000));
-    } finally {
-      setSyncing(false);
-    }
+    const confirmed = await refreshSchedule(trigger);
+    setRealNow(new Date());
+    haptic(confirmed ? [10, 40, 10] : [50, 100, 50]);
   };
 
   const mostRecentArchivedTerm = ARCHIVED_TERMS.length > 0 ? ARCHIVED_TERMS[ARCHIVED_TERMS.length - 1] : null;
@@ -2637,7 +2532,11 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       <p className="loading-label">Starting up…</p>
     </main>
   );
-  if (!isSignedIn) return <Login />;
+  if (!isSignedIn) return (
+    <Suspense fallback={<main className="loading-screen"><TermFlowLoader variant="splash" size={96} /></main>}>
+      <Login />
+    </Suspense>
+  );
   if (!scheduleData) return (
     <main className="loading-screen">
       <TermFlowLoader size={72} />
@@ -2659,13 +2558,16 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     if (window.history.state?.tfBidflowFrom) window.history.back();
     else setView("planner");
   };
+  const bidflowStaged = bidflowSetupDraft && bidflowSetupDraft.account === userId && bidflowSetupDraft.term === TERM?.number
+    ? bidflowSetupDraft.picks : null;
   const setupBidFlow = {
-    bidflowActive: view === "bidflow",
+    bidflowActive: view === "bidflow" && (!bidflowStaged || Boolean(window.history.state?.tfBidflowSetup)),
+    bidflowClasses: CLASSES,
     onOpenBidFlow: () => openBidFlow(true),
     onBackFromBidFlow: exitBidFlow,
   };
-  if (!setup) return <Onboarding {...setupBidFlow} userId={userId} studentName={user?.fullName || user?.firstName} legend={LEGEND} sectionsByCode={sectionsByCode} onDone={handleOnboardingDone} termLabel={termLabel} onPullFromSheet={buildAllocationFromSheet} prefill={prefillPicked} cloudChecked={cloudChecked} waitingForAllocation={waitingForAllocation} needsName={needsName} reonboardFromTerm={reonboardFromTerm} newTermLabel={TERM?.number} liveTerm={TERM?.number} priorTerm={mostRecentArchivedTerm?.number} priorLegend={mostRecentArchivedTerm?.LEGEND} priorPicked={mostRecentArchivedTerm ? archivedCourses[mostRecentArchivedTerm.number] : null} />;
-  if (showSetupEdit) return <Onboarding {...setupBidFlow} userId={userId} studentName={user?.fullName || user?.firstName} legend={LEGEND} sectionsByCode={sectionsByCode} onDone={handleOnboardingDone} initialPicked={enrolled} onCancel={() => setShowSetupEdit(false)} termLabel={termLabel} onPullFromSheet={buildAllocationFromSheet} needsName={needsName} liveTerm={TERM?.number} priorTerm={mostRecentArchivedTerm?.number} priorLegend={mostRecentArchivedTerm?.LEGEND} priorPicked={mostRecentArchivedTerm ? archivedCourses[mostRecentArchivedTerm.number] : null} />;
+  if (!setup) return <Suspense fallback={<main className="loading-screen"><TermFlowLoader size={72} /></main>}><Onboarding {...setupBidFlow} userId={userId} studentName={user?.fullName || user?.firstName} legend={LEGEND} sectionsByCode={sectionsByCode} onDone={handleOnboardingDone} termLabel={termLabel} onPullFromSheet={buildAllocationFromSheet} prefill={prefillPicked} cloudChecked={cloudChecked} waitingForAllocation={waitingForAllocation} needsName={needsName} reonboardFromTerm={reonboardFromTerm} newTermLabel={TERM?.number} liveTerm={TERM?.number} priorTerm={mostRecentArchivedTerm?.number} priorLegend={mostRecentArchivedTerm?.LEGEND} priorPicked={mostRecentArchivedTerm ? archivedCourses[mostRecentArchivedTerm.number] : null} /></Suspense>;
+  if (showSetupEdit) return <Suspense fallback={<main className="loading-screen"><TermFlowLoader size={72} /></main>}><Onboarding {...setupBidFlow} userId={userId} studentName={user?.fullName || user?.firstName} legend={LEGEND} sectionsByCode={sectionsByCode} onDone={handleOnboardingDone} initialPicked={bidflowStaged ?? enrolled} onCancel={() => { setBidflowSetupDraft(null); setShowSetupEdit(false); }} termLabel={termLabel} onPullFromSheet={buildAllocationFromSheet} needsName={needsName} liveTerm={TERM?.number} priorTerm={mostRecentArchivedTerm?.number} priorLegend={mostRecentArchivedTerm?.LEGEND} priorPicked={mostRecentArchivedTerm ? archivedCourses[mostRecentArchivedTerm.number] : null} /></Suspense>;
 
   // Banned User Lockout
   if (sysConfig?.flags?.bannedUsers?.includes(userId) && !isAdmin) {
@@ -2696,6 +2598,13 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }
 
   if (view === "bidflow") return <BidFlowPage userId={userId} studentName={user?.fullName || user?.firstName}
+    theme={theme} onThemeChange={pickTheme}
+    timetable={{ term: TERM?.number, cohort: "PGP2", legend: LEGEND, sectionsByCode, picked: enrolled, classes: CLASSES }}
+    onApply={picks => {
+      setBidflowSetupDraft({ account: userId, term: TERM?.number, picks: { ...enrolled, ...picks } });
+      setShowSetupEdit(true);
+      exitBidFlow();
+    }}
     onBack={exitBidFlow} backLabel={window.history.state?.tfBidflowFrom === "courseHub" ? "Back to Courses" : "Back to Planner"} />;
 
 
@@ -2719,6 +2628,21 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     && sysConfig?.flags?.greetingPets?.companion !== false
     && greetingPetsEnabled
     && myPet?.companionEnabled !== false;
+  // Focus timer (Planner) finished a session: companion XP for the first
+  // FOCUS_DAILY_CAP sessions of the day, keyed per day + session so it can't
+  // pay twice (awardXp ignores a key it already paid).
+  const handleFocusComplete = ({ day, session }) => {
+    recordFeatureUse(userId, "focus_session");
+    if (session && enableCompanion && isAdopted(myPet)) {
+      const key = petKeyFor.focus(day, session);
+      if (petActions.awardXp(key, petXP.focus, new Date())) {
+        setXpToastQueue(q => [...q, { id: key, xp: petXP.focus, label: "Focus session", firstOfDay: session === 1 }]);
+        return;
+      }
+    }
+    setFriendToast("Focus session complete. Nice work!");
+    setTimeout(() => setFriendToast(null), 3500);
+  };
 
   const announcementTargetMatches = (target) => {
     if (!target || target === "global") return true;
@@ -2801,6 +2725,31 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // What's New feature announcements (admin flags.whatsNew, newest first)
   const whatsNewItems = (sysConfig?.flags?.whatsNew || []).filter(w => w?.id && w.title);
   const unseenWhatsNew = whatsNewItems.filter(w => !seenWhatsNewIds.has(w.id));
+
+  function openScheduleNotice(alert) {
+    markAlertRead(alert.id);
+    if (!["schedule_change", "class_cancelled", "class_reminder"].includes(alert.type)) return;
+    setNotifOpen(false);
+    const session = scheduleNotificationSession(alert.type, alert.data, alert.id, alert.dedup_key);
+    if (session) {
+      setJumpToSession(session);
+      setView("fullSchedule");
+      return;
+    }
+    setNotificationFocus(scheduleAnnouncementFocus(alert.data, alert.id, alert.dedup_key));
+    setView("notifications");
+  }
+
+  function openAnnouncementSession(change) {
+    if (!change.date) return;
+    if (change.code && change.start) setJumpToSession({
+      date: change.date, code: change.code, start: change.start,
+      section: change.section, originalStart: change.originalStart,
+      noticeId: change.noticeId, changeId: change.changeId || change.id,
+    });
+    else setJumpToDate(change.date);
+    setView("fullSchedule");
+  }
 
   const renderNotificationBell = (variant = "topbar") => (
     <div className="tb-wrap notif-wrap">
@@ -2935,7 +2884,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                           const code = a.data?.code;
                           const titleText = code ? a.title.replace(code, "").replace(/\s{2,}/g, " ").trim() : a.title;
                           return (
-                          <li key={a.id} className={`rc-item rc-item-clickable${a.read_at ? " rc-item-read" : ""}`} role="button" tabIndex={0} onClick={() => markAlertRead(a.id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); markAlertRead(a.id); } }}>
+                          <li key={a.id} className={`rc-item rc-item-clickable${a.read_at ? " rc-item-read" : ""}`} role="button" tabIndex={0} onClick={() => openScheduleNotice(a)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openScheduleNotice(a); } }}>
                             <span className={`rc-dot ${ALERT_DOT[a.type] || "rc-alert"}`} />
                             <span className="rc-text">
                               <span className="rc-alert-title">
@@ -3091,7 +3040,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
             </div>
             {/* The companion has a mood for exactly this day — "relaxed"
                 before three, "cozy" after — and nowhere to show it until now. */}
-            {enableCompanion && (
+            {enableCompanion && <Suspense fallback={null}>
               <PetCameo
                 pet={myPet}
                 now={now}
@@ -3100,10 +3049,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                 size={52}
                 className="tmrw-free-pet"
               />
-            )}
+            </Suspense>}
           </div>
       : <>
-            <Timeline list={todayList} current={current} now={now} dateLabel={prettyDate(todayISO)} attendance={attendance} markAttendance={markAttendance} skipInfo={skipInfo} syncStatus={<span className="live"><span className="pulse" /> {scheduleData?._source === "live" ? `Live · synced ${syncedAgo === 0 ? "just now" : `${syncedAgo}m ago`}` : "Saved schedule"}</span>} onRefresh={handleSync} isSyncing={syncing} premiumMode={premiumMode} onOpenSession={setClassPrepSession} focusMode={todayFocusMode} notesEnabled={!isArchivedView} termNumber={activeTerm?.number} userId={userId} />
+            <Timeline list={todayList} current={current} now={now} dateLabel={prettyDate(todayISO)} attendance={attendance} markAttendance={markAttendance} skipInfo={skipInfo} syncStatus={scheduleStatusPill} onRefresh={handleSync} isSyncing={syncing} premiumMode={premiumMode} onOpenSession={setClassPrepSession} focusMode={todayFocusMode} notesEnabled={!isArchivedView} termNumber={activeTerm?.number} userId={userId} />
           </>
   );
   const todayCards = view === "today" && !compareTarget ? {
@@ -3123,6 +3072,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
         changeCount={todayChangeCount}
         onNavigate={(target) => { setView(target); setCompareTarget(null); }}
         onOpenSession={setClassPrepSession}
+        enrolled={activeEnrolled}
+        examSessions={activeVisible}
+        onOpenAssignment={(code, task) => { setAssignmentOpenTarget({ code, task }); setView("assignments"); }}
+        onOpenExam={setClassPrepSession}
+        attendanceEnabled={enableAttendance}
+        examsEnabled={enableExams}
         onOpenCourse={(code) => { setCourseHubCode(code); setView("courseHub"); setCompareTarget(null); }}
         onMarkAttendance={markAttendance}
         focusMode={todayFocusMode}
@@ -3141,8 +3096,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
 
   return (
     <div className={`app-shell${v2Active ? " mobile-ui-v2" : " mobile-ui-v1"}`}>
-      <DiwaliAmbience enabled={diwali.enabled} motion={sysConfig?.flags?.greetingPets?.motion !== false} />
-      <DiwaliFireworks enabled={diwali.enabled && diwali.prefs.fireworks} motion={sysConfig?.flags?.greetingPets?.motion !== false} />
+      {diwali.enabled && <Suspense fallback={null}>
+        <DiwaliAmbience enabled motion={sysConfig?.flags?.greetingPets?.motion !== false} />
+        {diwali.prefs.fireworks && <DiwaliFireworks enabled motion={sysConfig?.flags?.greetingPets?.motion !== false} />}
+      </Suspense>}
       {/* Skip link: first tab stop, jumps past the sidebar/top bar. Focus is
           moved by hand so the URL hash (used by back-button history) stays. */}
       <a
@@ -3216,7 +3173,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       )}
 
       {/* ── XP gain toast (pet earns XP from attendance / assignments) ── */}
-      {xpToastQueue.length > 0 && (
+      {xpToastQueue.length > 0 && <Suspense fallback={null}>
         <XpToast
           key={xpToastQueue[0].id}
           pet={myPet}
@@ -3228,7 +3185,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
           unlock={xpToastQueue[0].unlock}
           onDone={() => setXpToastQueue(q => q.slice(1))}
         />
-      )}
+      </Suspense>}
 
       {/* ── Install App banner ── */}
       {(installPromptEvent || showIOSInstallHint) && (
@@ -3302,7 +3259,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
         setSbToolsOpen={setSbToolsOpen}
         setMessMenuOpen={setMessMenuOpen} activeQuickLinks={activeQuickLinks} showAdminUI={showAdminUI}
         renderSbUtilStrip={renderSbUtilStrip} renderSbAvatarWrap={renderSbAvatarWrap} syncing={syncing}
-        syncedAgo={syncedAgo} isTablet={isTablet} sidebarCollapsed={sidebarCollapsed} toggleSidebar={toggleSidebar}
+        scheduleStatus={scheduleStatus} isTablet={isTablet} sidebarCollapsed={sidebarCollapsed} toggleSidebar={toggleSidebar}
         tabletControls={isTablet} tabletSidebarOpen={tabletSidebarOpen} onCloseTabletSidebar={closeTabletSidebar}
       />
 
@@ -3622,9 +3579,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
         </header>
 
         <div className="livebar mobile-only">
-          <span className="live">
-            <span className="pulse" /> Live · synced {syncedAgo === 0 ? "just now" : `${syncedAgo}m ago`}
-          </span>
+          {scheduleStatusPill}
         </div>
 
         <div data-view={compareTarget ? "compare" : view} className={`desk-layout${view === "today" && todayFocusMode ? " today-focus-mode" : ""}`} style={view === "friends" || view === "admin" || view === "wrapped" || view === "planner" || view === "courseHub" || view === "fullSchedule" || (view === "today" && (!dashboardPrefs.weekPanel || todayFocusMode)) ? { gridTemplateColumns: "minmax(0, 1fr)" } : {}}>
@@ -3719,8 +3674,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                     ))}
                   </div>
                 )}
-                {view === "today" && <DayGreeting now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} />}
-                {view === 'today' && <DiwaliCelebration festival={diwali} name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} onOpenBoard={navVisible('board', appControls.payload.navigation) ? () => { setBoardInitialKind('celebrate'); setView('board'); } : undefined} />}
+                {view === "today" && <Suspense fallback={null}><DayGreeting now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} /></Suspense>}
+                {view === "today" && diwali.campaign && <Suspense fallback={null}><DiwaliCelebration festival={diwali} name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} onOpenBoard={navVisible("board", appControls.payload.navigation) ? () => { setBoardInitialKind("celebrate"); setView("board"); } : undefined} /></Suspense>}
                 <div className="view-date-header">
                   <span className="vdh-label">
                     {view === "notifications" ? `${filteredChanges.length} update${filteredChanges.length !== 1 ? "s" : ""}`
@@ -3750,11 +3705,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                   </div>
                 </div>
                 {(view === "today" || view === "tomorrow" || view === "week") && <ScheduleStatus
-                  source={scheduleData?._source}
+                  status={scheduleStatus}
                   isOffline={isOffline}
                   syncing={syncing}
-                  syncedAt={syncedAt}
-                  error={syncLogs[0]?.status === "error" ? syncLogs[0].message : null}
                   onRetry={handleSync}
                 />}
               </>
@@ -3809,7 +3762,24 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
             )}
             {view === "today" && !compareTarget && !isArchivedView && isTermVLastWeek && (
               <button type="button" className="wrapped-banner" onClick={() => { setView("wrapped"); setCompareTarget(null); }}>
-                <Sparkles size={18} />
+                <span className="wrapped-banner-mark" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" width="22" height="22">
+                    <defs>
+                      <linearGradient id="wbStar" x1="6" y1="4" x2="24" y2="28" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" stopColor="#F5F0FF" />
+                        <stop offset=".45" stopColor="#C4B5FD" />
+                        <stop offset="1" stopColor="#F0ABFC" />
+                      </linearGradient>
+                      <linearGradient id="wbSpark" x1="22" y1="3" x2="29" y2="11" gradientUnits="userSpaceOnUse">
+                        <stop offset="0" stopColor="#FDE68A" />
+                        <stop offset="1" stopColor="#F9A8D4" />
+                      </linearGradient>
+                    </defs>
+                    <path className="wb-star" fill="url(#wbStar)" d="M14 9c.6 4.9 3.1 7.4 8 8-4.9.6-7.4 3.1-8 8-.6-4.9-3.1-7.4-8-8 4.9-.6 7.4-3.1 8-8Z" />
+                    <path className="wb-spark" fill="url(#wbSpark)" d="M25 3c.3 2.2 1.3 3.2 3.5 3.5-2.2.3-3.2 1.3-3.5 3.5-.3-2.2-1.3-3.2-3.5-3.5 2.2-.3 3.2-1.3 3.5-3.5Z" />
+                    <circle className="wb-dot" cx="25.5" cy="24" r="1.4" fill="#C4B5FD" />
+                  </svg>
+                </span>
                 <span>
                   <strong>Your Term, Wrapped</strong>
                   <span>Your semester in numbers — see your recap</span>
@@ -3925,6 +3895,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                   />
                   : view === "friends"
                     ? <FriendsPanel
+                      onSplitDraft={navVisible("split", appControls.payload.navigation) ? openSplitExpenseDraft : undefined}
                       groupInviteToken={pendingGroupInvite}
                       onGroupInviteConsumed={() => { setPendingGroupInvite(null); try { localStorage.removeItem("pgp2.pending-group-invite"); } catch { } }}
                                             userId={user?.id}
@@ -3978,7 +3949,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                           attendance={attendance}
                           now={now}
                           termNumber={activeTerm?.number}
-                          userId={userId}
+                          notesSync={notesSync}
                           isOffline={isOffline}
                           isArchived={isArchivedView}
                           selectedCode={courseHubCode}
@@ -3989,11 +3960,16 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                         />
                     : view === "planner"
                       ? <StudentPlanner
+                          onSplitDraft={navVisible("split", appControls.payload.navigation) ? openSplitExpenseDraft : undefined}
+                          onOpenAssignment={(code, task) => { setAssignmentOpenTarget({ code, task }); setView("assignments"); }}
+                          placementsEnabled={navVisible("placements", appControls.payload.navigation)}
                           onOpenBidFlow={() => openBidFlow()}
                           section={plannerSection}
                           onSectionChange={setPlannerSection}
                           userId={userId}
                           userName={user?.firstName || user?.username || "Student"}
+                          onFocusComplete={handleFocusComplete}
+                          focusXp={enableCompanion && isAdopted(myPet) ? petXP.focus : 0}
                           leavePlanner={<LeavePlanner
                             allClasses={CLASSES}
                             enrolled={enrolled}
@@ -4019,7 +3995,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                           changeKeyOf={changeKey}
                           isOffline={isOffline}
                           syncing={syncing}
-                          syncedAgo={syncedAgo}
+                          scheduleStatus={scheduleStatus}
+                          writeSync={{ attendance: attendanceSync, courses: notesSync, split: splitSync }}
                           onSync={handleSync}
                           onNavigate={(nextView) => { setView(nextView); setCompareTarget(null); }}
                           onOpenChange={(c) => { setJumpToSession({ date: c.date, code: c.code, start: c.start }); setView("fullSchedule"); }}
@@ -4043,6 +4020,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                           allClasses={activeClasses}
                           now={now}
                           attendance={attendance}
+                          attendanceSync={!isArchivedView ? attendanceSync : undefined}
+                          isOffline={isOffline}
                           enrolled={activeEnrolled}
                           legend={activeEnrolledLegend}
                           markAttendance={isArchivedView ? undefined : markAttendance}
@@ -4073,14 +4052,17 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                               changeKeyOf={changeKey}
                               onMarkReadMany={markChangesRead}
                               onMarkAllRead={markAllChangesRead}
-                              onOpenDate={(c) => { setJumpToSession({ date: c.date, code: c.code, start: c.start }); setView("fullSchedule"); }}
+                              onOpenDate={openAnnouncementSession}
+                              notificationFocus={notificationFocus}
+                              notificationAlerts={alerts}
+                              onMarkAlertRead={markAlertRead}
                               openPrefsSignal={notifPrefsSignal}
                               onOpenCalendarExport={isArchivedView ? undefined : openCalendarExport}
                             />
                           : view === "admin" && isAdmin
                             ? <AdminDashboard user={user} initialRole={adminRoleState.userId === userId ? adminRoleState.role : undefined} startImpersonation={startImpersonation} syncLogs={syncLogs} timeOverride={timeOverride} setTimeOverride={setTimeOverride} allChanges={CHANGES} onConfigSaved={flags => setSysConfig(current => ({ ...(current || {}), flags }))} />
                             : view === "fullSchedule"
-                              ? <FullSchedulePage allClasses={activeClasses} enrolled={activeEnrolled} legend={activeEnrolledLegend} termLabel={termLabel} onBack={() => setView("today")} jumpToDate={jumpToDate} setJumpToDate={setJumpToDate} jumpToSession={jumpToSession} setJumpToSession={setJumpToSession} onOpenCalendarExport={isArchivedView ? undefined : openCalendarExport} onOpenCourse={(code) => { setCourseHubCode(code); setView("courseHub"); }} onOpenSession={setClassPrepSession} provisionalSections={isArchivedView ? undefined : provisionalSections} todayISO={todayISO} />
+                              ? <FullSchedulePage allClasses={activeClasses} enrolled={activeEnrolled} legend={activeEnrolledLegend} termLabel={termLabel} onBack={() => setView("today")} jumpToDate={jumpToDate} setJumpToDate={setJumpToDate} jumpToSession={jumpToSession} setJumpToSession={setJumpToSession} onSessionUnavailable={session => { setNotificationFocus({ noticeId: session.noticeId, changeId: session.changeId, sessionUnavailable: true }); setView("notifications"); }} onOpenCalendarExport={isArchivedView ? undefined : openCalendarExport} onOpenCourse={(code) => { setCourseHubCode(code); setView("courseHub"); }} onOpenSession={setClassPrepSession} provisionalSections={isArchivedView ? undefined : provisionalSections} todayISO={todayISO} />
                               : view === "assignments"
                                 ? <AssignmentsPanel
                                     enrolled={enrolled}
@@ -4110,6 +4092,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                                   />
                               : view === "board"
                                 ? <BoardPage
+                                    onOpenTravel={navVisible("planner", appControls.payload.navigation) ? () => { setPlannerSection("travel"); setView("planner"); } : undefined}
                                     initialKind={boardInitialKind}
                                     userId={userId}
                                     userName={user?.firstName || user?.username || "Student"}
@@ -4123,22 +4106,35 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                                     friends={friends}
                                     initialGroupId={splitDeepLink}
                                     initialJoinId={splitJoinLink}
+                                    expenseDraft={splitExpenseDraft?.userId === userId ? splitExpenseDraft : null}
+                                    onConsumeExpenseDraft={() => setSplitExpenseDraft(null)}
                                     onConsumeDeepLink={() => { setSplitDeepLink(null); setSplitJoinLink(null); clearSplitInvite(); }}
                                   />
                               : view === "placements"
-                                ? <PlacementsPage />
+                                ? <PlacementsPage key={userId || "local"} userId={userId} />
                               : view === "wrapped"
                                 ? <WrappedView
+                                    key={activeTerm?.number}
                                     visible={activeVisible}
                                     legend={activeEnrolledLegend}
                                     attendance={attendance}
                                     now={now}
                                     termLabel={termLabel}
+                                    termStart={activeTerm?.start}
+                                    termEnd={activeTerm?.end}
+                                    termNumber={activeTerm?.number}
+                                    termOptions={[...(TERM?.number ? [{ number: TERM.number }] : []), ...ARCHIVED_TERMS.filter((term) => term === archivedEntry || Object.keys(archivedCourses[term.number] || {}).length > 0)]}
+                                    onSelectTerm={(number) => { setSelectedTerm(number === TERM?.number ? null : number); setCompareTarget(null); }}
+                                    archiveLoading={!!(archivedEntry?.loadClasses && !archivedClassesMap[archivedEntry.number])}
+                                    archiveLoadFailed={!!archiveLoadErrors[archivedEntry?.number]}
+                                    onRetryArchive={() => setArchiveLoadErrors((prev) => ({ ...prev, [archivedEntry.number]: false }))}
                                     userName={user?.firstName || user?.username || "Student"}
                                     isArchived={isArchivedView}
                                     previousTerm={previousWrappedInput}
-                                    previousTermNumber={!isArchivedView ? mostRecentArchivedTerm?.number : null}
-                                    onViewPrevious={!isArchivedView && mostRecentArchivedTerm ? () => { setSelectedTerm(mostRecentArchivedTerm.number); setCompareTarget(null); } : null}
+                                    previousTermNumber={previousWrappedTerm?.number}
+                                    pet={enableCompanion ? myPet : null}
+                                    petContext={petContext}
+                                    petSettings={sysConfig?.flags?.greetingPets}
                                     onBack={() => { setView("today"); setCompareTarget(null); }}
                                   />
                               : view === "glance"
@@ -4163,7 +4159,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                                   )
                                   : tomorrowList.length === 0
                                     ? null
-                                    : <Timeline list={tomorrowList} current={null} now={now} showNowLine={false} label="Tomorrow" attendance={attendance} markAttendance={markAttendance} skipInfo={skipInfo} syncStatus={<span className="live"><span className="pulse" /> {scheduleData?._source === "live" ? `Live · synced ${syncedAgo === 0 ? "just now" : `${syncedAgo}m ago`}` : "Saved schedule"}</span>} onRefresh={handleSync} isSyncing={syncing} premiumMode={premiumMode} onOpenSession={setClassPrepSession} />
+                                    : <Timeline list={tomorrowList} current={null} now={now} showNowLine={false} label="Tomorrow" attendance={attendance} markAttendance={markAttendance} skipInfo={skipInfo} syncStatus={scheduleStatusPill} onRefresh={handleSync} isSyncing={syncing} premiumMode={premiumMode} onOpenSession={setClassPrepSession} />
                               : view === "today"
                                 ? <TodayDashboard prefs={dashboardPrefs} cards={todayCards} onExitFocus={() => setTodayFocusMode(false)} />
                                 : todayTimeline}
@@ -4184,7 +4180,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
             <WeekAgenda visible={visible} now={now} offset={weekOffset} setOffset={setWeekOffset} todayISO={todayISO} onViewFullSchedule={(iso) => { setJumpToDate(iso); setView("fullSchedule"); }} onOpenSession={setClassPrepSession} />
           </aside>
 
-          {classPrepSession && <ClassPrepSheet session={classPrepSession} termNumber={activeTerm?.number} attendance={attendance} onClose={closePrepSheet} onOpenCourse={(code) => { closePrepSheet(); setCourseHubCode(code); setView("courseHub"); }} onOpenTask={(code, task) => { closePrepSheet(); setAssignmentOpenTarget({ code, task }); setView("assignments"); }} onOpenSchedule={(session) => { closePrepSheet(); setJumpToSession({ date: session.date, code: session.code, start: session.start }); setView("fullSchedule"); }} />}
+          {classPrepSession && <Suspense fallback={null}><ClassPrepSheet session={classPrepSession} termNumber={activeTerm?.number} attendance={attendance} onClose={closePrepSheet} onOpenCourse={(code) => { closePrepSheet(); setCourseHubCode(code); setView("courseHub"); }} onOpenTask={(code, task) => { closePrepSheet(); setAssignmentOpenTarget({ code, task }); setView("assignments"); }} onOpenSchedule={(session) => { closePrepSheet(); setJumpToSession({ date: session.date, code: session.code, start: session.start }); setView("fullSchedule"); }} /></Suspense>}
 
           {/* Floating Schedule button & Modal for wide-content views —
               the docked agenda is hidden there so the wide content gets the full
@@ -4195,7 +4191,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                 <Calendar size={22} />
               </button>
               {showFriendsAgenda && (
-                <ScheduleModal
+                <Suspense fallback={null}><ScheduleModal
                   visible={visible}
                   now={now}
                   offset={weekOffset}
@@ -4203,7 +4199,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                   todayISO={todayISO}
                   onClose={() => setShowFriendsAgenda(false)}
                   onViewFullSchedule={(iso) => { setShowFriendsAgenda(false); setJumpToDate(iso); setView("fullSchedule"); }}
-                />
+                /></Suspense>
               )}
             </>
           )}
@@ -4337,6 +4333,16 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
           </div>
         )}
 
+        <button
+          type="button"
+          className="tf-feedback-fab"
+          aria-label="Give feedback"
+          onClick={() => setFeedbackOpen(true)}
+        >
+          <SendHorizontal size={15} strokeWidth={1.85} aria-hidden="true" />
+          <span>Give feedback</span>
+        </button>
+
         {feedbackOpen && (
           <Suspense fallback={null}>
             <FeedbackWidget user={user} onClose={() => setFeedbackOpen(false)} />
@@ -4424,9 +4430,27 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
 }
 
 const DOMAIN_BLOCKED_KEY = "pgp2.domain-blocked";
+const STORAGE_OWNER_EVENT = "pgp2:storage-owner";
+let inMemoryOwner = null;
+
+function storageOwner() {
+  try { return localStorage.getItem(LAST_USER_KEY) || inMemoryOwner; }
+  catch { return inMemoryOwner; }
+}
+
+function subscribeStorageOwner(listener) {
+  window.addEventListener(STORAGE_OWNER_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(STORAGE_OWNER_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
 
 export default function App() {
   const { isSignedIn, isLoaded, user } = useUser();
+  const userId = isSignedIn ? user?.id : null;
+  const owner = useSyncExternalStore(subscribeStorageOwner, storageOwner, () => null);
   const { signOut: clerkSignOut } = useClerk();
   // Unsubscribe this device from push (and delete its row) before the session ends.
   const signOut = useMemo(() => withPushCleanup(clerkSignOut), [clerkSignOut]);
@@ -4435,7 +4459,7 @@ export default function App() {
   // assume the user is signed in to render the UI instantly. If Clerk finishes
   // verifying and they are actually signed out, it will correctly flip to <Login />.
   const hasCache = !!localStorage.getItem("pgp2-feed-cache");
-  const optimisticSignIn = !isLoaded && hasCache;
+  const optimisticSignIn = !isLoaded && hasCache && navigator.onLine === false;
   const effectiveIsSignedIn = isLoaded ? isSignedIn : optimisticSignIn;
 
   // Read flag set before the signOut redirect, then clear it immediately
@@ -4455,6 +4479,15 @@ export default function App() {
     }
   }, [isLoaded, isSignedIn, user, signOut]);
 
+  useLayoutEffect(() => {
+    const previous = storageOwner();
+    if (!userId || previous === userId) return;
+    if (previous) USER_SCOPED_KEYS.forEach(key => { try { localStorage.removeItem(key); } catch { } });
+    inMemoryOwner = userId;
+    try { localStorage.setItem(LAST_USER_KEY, userId); } catch { }
+    window.dispatchEvent(new Event(STORAGE_OWNER_EVENT));
+  }, [userId]);
+
   if (domainBlocked) return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100dvh", gap: 16, padding: 32, textAlign: "center" }}>
       <ShieldAlert size={48} style={{ color: "#e74c3c" }} />
@@ -4471,7 +4504,8 @@ export default function App() {
     </div>
   );
 
-  return <AppCore isSignedIn={effectiveIsSignedIn} isLoaded={isLoaded} signOut={signOut} userId={user?.id} user={user} />;
+  if ((!isLoaded && !optimisticSignIn) || (userId && owner !== userId)) return <main className="loading-screen" role="status"><TermFlowLoader variant="splash" size={72} /><p className="loading-label">Opening your workspace…</p></main>;
+  return <AppCore key={userId || "guest"} isSignedIn={effectiveIsSignedIn} isLoaded={isLoaded} signOut={signOut} userId={userId} user={user} />;
 }
 
 export function DevApp() {

@@ -53,7 +53,9 @@ export function calendarSubscriptionUrl(origin, enrolled = {}, prefs = DEFAULT_C
   if (sections.length) url.searchParams.set("sections", sections.join(","));
   url.searchParams.set("classes", prefs.includeClasses === false ? "0" : "1");
   url.searchParams.set("exams", prefs.includeExams === false ? "0" : "1");
-  url.searchParams.set("reminder", String(Number(prefs.reminderMinutes) || 15));
+  // 0 = "no alert" and must survive; only missing/invalid values fall back to 15.
+  const reminder = Number(prefs.reminderMinutes);
+  url.searchParams.set("reminder", String(Number.isFinite(reminder) && reminder >= 0 ? Math.round(reminder) : 15));
   return url.toString();
 }
 

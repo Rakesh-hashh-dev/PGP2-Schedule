@@ -33,7 +33,7 @@ export default function DesktopSidebar({
   enableFriends, markGroupsSeen, markBadgeSeen, showBadge, unreadFriendCount,
   showSbTools, wrappedActive, companionEnabled, setSbToolsOpen,
   setMessMenuOpen, activeQuickLinks, showAdminUI, renderSbUtilStrip,
-  renderSbAvatarWrap, syncing, syncedAgo, toggleSidebar, isTablet,
+  renderSbAvatarWrap, syncing, scheduleStatus = { label: "Saved timetable", live: false }, toggleSidebar, isTablet,
   tabletControls = false, tabletSidebarOpen = false, onCloseTabletSidebar,
 }) {
   const { payload: appControls } = useAppControls();
@@ -417,9 +417,9 @@ export default function DesktopSidebar({
               {renderSbAvatarWrap()}
               <div className="sb-foot-sep" />
               {renderSbUtilStrip()}
-              <div className="sb-sync-note">
-                <span className="sb-sync-dot" style={{ animationDuration: syncing ? "1s" : "3s" }} />
-                {syncing ? "Syncing…" : syncedAgo === 0 ? "Synced just now" : `Synced ${syncedAgo}m ago`}
+              <div className="sb-sync-note" title={scheduleStatus.detail}>
+                {(syncing || scheduleStatus.live) && <span className="sb-sync-dot" style={{ animationDuration: syncing ? "1s" : "3s" }} />}
+                {scheduleStatus.label}
               </div>
             </>
           )}

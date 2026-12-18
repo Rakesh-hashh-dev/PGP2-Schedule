@@ -10,6 +10,8 @@ import { EmptyState } from "./ui.jsx";
 import { notificationDateParts } from "../lib/notificationWorkspace.js";
 import { useBackClose } from "../lib/backClose.js";
 import { useDialog } from "../hooks/useDialog.js";
+import { fetchNotification } from "../lib/notifications.js";
+import { scheduleNotificationSession } from "../lib/pushDeepLink.js";
 
 const SWIPE_HINT_KEY = "pgp2.notif-swipe-hint-seen";
 const LOAD_TS = Date.now();
@@ -38,7 +40,7 @@ function relTime(iso) {
   return Math.floor(hrs / 24) + "d ago";
 }
 
-export default function NotificationsPage({ allChanges, myChanges, isAdmin, userId, userName, legend, readChangeKeys, changeKeyOf, onMarkReadMany, onMarkAllRead, onOpenDate, openPrefsSignal, onOpenCalendarExport }) {
+export default function NotificationsPage({ allChanges, myChanges, isAdmin, userId, userName, legend, readChangeKeys, changeKeyOf, onMarkReadMany, onMarkAllRead, onOpenDate, notificationFocus, notificationAlerts, onMarkAlertRead, openPrefsSignal, onOpenCalendarExport }) {
   const [pushStatus, setPushStatus] = useState("busy");
   const [activeView, setActiveView] = useState("mine");
   const [kindFilter, setKindFilter] = useState("all");
@@ -53,6 +55,21 @@ export default function NotificationsPage({ allChanges, myChanges, isAdmin, user
   const [nowTick, setNowTick] = useState(LOAD_TS);
   const [swipeHintSeen, setSwipeHintSeen] = useState(() => { try { return localStorage.getItem(SWIPE_HINT_KEY) === "1"; } catch { return true; } });
   const [olderOpen, setOlderOpen] = useState(false);
+  const [loadedAlert, setLoadedAlert] = useState(null);
+  const focusedNotice = notificationFocus?.noticeId;
+  const focusedChangeId = notificationFocus?.changeId;
+  const recentAlert = focusedNotice && notificationAlerts?.find(alert => alert.id === focusedNotice);
+  const focusedAlert = recentAlert || (loadedAlert?.id === focusedNotice && loadedAlert?.userId === userId ? loadedAlert.row : null);
+  const focusTitleRef = useRef(null);
+
+  useEffect(() => {
+    if (!userId || !focusedNotice || focusedChangeId || recentAlert) return undefined;
+    let active = true;
+    fetchNotification(userId, focusedNotice).then(row => {
+      if (active) setLoadedAlert({ id: focusedNotice, userId, row });
+    });
+    return () => { active = false; };
+  }, [focusedNotice, focusedChangeId, recentAlert, userId]);
 
   const syncTimer = useRef(null);
   useEffect(() => () => clearTimeout(syncTimer.current), []);
@@ -74,6 +91,12 @@ export default function NotificationsPage({ allChanges, myChanges, isAdmin, user
   const readKeys = readChangeKeys || new Set();
   const keyOf = changeKeyOf || (c => `${c.ts}-${c.code || ""}`);
   const showAll = activeView === "all";
+  const focusedChange = focusedChangeId && (allChanges || []).find(c => c.id === focusedChangeId && (isAdmin || !c.admin_only));
+  const focusedSession = focusedAlert && scheduleNotificationSession(focusedAlert.type, focusedAlert.data, focusedAlert.id, focusedAlert.dedup_key);
+  const hasFocusedRecord = Boolean(focusedChange || focusedAlert);
+  useEffect(() => {
+    if (hasFocusedRecord) focusTitleRef.current?.focus();
+  }, [hasFocusedRecord, focusedNotice, focusedChangeId]);
 
   const {
     dismissed,
@@ -87,8 +110,8 @@ export default function NotificationsPage({ allChanges, myChanges, isAdmin, user
   } = useNotificationState(userId);
 
   const feedProps = useNotificationFeed({
-    allChanges,
-    myChanges,
+    allChanges: focusedChange ? allChanges?.filter(c => c.id !== focusedChange.id) : allChanges,
+    myChanges: focusedChange ? myChanges?.filter(c => c.id !== focusedChange.id) : myChanges,
     isAdmin,
     showAll,
     kindFilter,
@@ -293,6 +316,27 @@ export default function NotificationsPage({ allChanges, myChanges, isAdmin, user
           </button>
         </div>
       </header>
+
+      {(focusedChange || focusedAlert) && (
+        <section className="notif-settings-note" aria-labelledby="focused-notification-title">
+          <Megaphone size={16} aria-hidden="true" />
+          <div>
+            <h2 id="focused-notification-title" ref={focusTitleRef} tabIndex={-1}>
+              {focusedChange ? "Timetable update" : focusedAlert.title}
+            </h2>
+            <p style={{ whiteSpace: "pre-line" }}>{focusedChange?.text || focusedAlert?.body}</p>
+            {focusedChange && !readKeys.has(keyOf(focusedChange)) && (
+              <button className="notif-markall" type="button" onClick={() => trackSync(onMarkReadMany?.([focusedChange]))}>Mark read</button>
+            )}
+            {focusedAlert && !focusedChange && !focusedAlert.read_at && (
+              <button className="notif-markall" type="button" onClick={() => trackSync(onMarkAlertRead?.(focusedAlert.id))}>Mark read</button>
+            )}
+            {focusedSession && !focusedChange && !notificationFocus?.sessionUnavailable && (
+              <button className="notif-markall" type="button" onClick={() => onOpenDate?.(focusedSession)}>View timetable</button>
+            )}
+          </div>
+        </section>
+      )}
 
       <nav className="notif-view-tabs" aria-label="Announcement sections">
         <button className={activeView === "mine" ? "is-active" : ""} onClick={() => setActiveView("mine")}><Inbox size={15} /> My subjects</button>

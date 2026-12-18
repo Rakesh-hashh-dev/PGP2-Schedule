@@ -20,6 +20,7 @@
 
 .wrapped-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   min-height: 44px;
   gap: 12px;
@@ -909,6 +910,211 @@
 
 .wrapped-share-actions p { margin: 0; color: var(--muted); font-size: 11px; }
 .wrapped-story-create:disabled { cursor: wait; opacity: .62; }
+
+.wrapped-term-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.wrapped-term-picker select,
+.wrapped-chart-controls select,
+.wrapped-comparison-modes button,
+.wrapped-share-options button,
+.wrapped-slide-order button {
+  min-height: 40px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wrapped-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #ece3ff;
+  color: #25124e;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.wrapped-unlock {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 280px);
+  margin: 18px auto 0;
+  font-size: 13px;
+}
+.wrapped-unlock progress { width: 100%; accent-color: var(--wrapped-purple); }
+
+.wrapped-chapters {
+  display: grid;
+  overflow: hidden;
+  justify-items: start;
+  gap: 10px;
+  background: linear-gradient(135deg, var(--wrapped-purple-soft), var(--card) 75%);
+}
+.wrapped-chapter-body {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+.wrapped-chapter-progress {
+  display: flex;
+  align-self: start;
+  justify-self: stretch;
+  gap: 6px;
+}
+.wrapped-chapter-progress span {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--border);
+}
+.wrapped-chapter-progress span::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--wrapped-purple);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.wrapped-chapter-progress .is-filled::after { transform: scaleX(1); }
+.wrapped-chapters h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(24px, 4vw, 40px);
+  overflow-wrap: anywhere;
+}
+.wrapped-chapters p { margin: 0; color: var(--muted); }
+.wrapped-chapters .wrapped-chapter-step { font-size: 12px; font-weight: 700; }
+.wrapped-chapter-actions,
+.wrapped-comparison-modes,
+.wrapped-export-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wrapped-chapter-actions { margin-top: 8px; }
+.wrapped-comparison-modes { margin-bottom: 12px; font-size: 12px; }
+.wrapped-comparison-modes button[aria-pressed="true"] {
+  background: var(--wrapped-purple-soft);
+  border-color: var(--wrapped-purple);
+  font-weight: 700;
+}
+
+.wrapped-peak-button { cursor: pointer; white-space: nowrap; }
+.wrapped-exam-marker {
+  fill: var(--wrapped-gold);
+  stroke: var(--card);
+  stroke-width: 1.5;
+}
+.wrapped-load-point .wrapped-week-highlight {
+  fill: none;
+  stroke: var(--wrapped-gold);
+  stroke-width: 3;
+  pointer-events: none;
+}
+.wrapped-chart-controls,
+.wrapped-chart-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.wrapped-chart-controls { justify-content: space-between; }
+.wrapped-chart-controls select { min-width: 0; }
+.wrapped-chart-key span { display: inline-flex; align-items: center; gap: 6px; }
+.wrapped-chart-key span::before {
+  content: "";
+  width: 11px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--wrapped-purple);
+}
+.wrapped-chart-key span + span::before {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--wrapped-gold);
+}
+
+.wrapped-share-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-inline-size: 0;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.wrapped-share-options label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+.wrapped-share-options input { accent-color: var(--wrapped-purple); }
+.wrapped-slide-order { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.wrapped-slide-order li { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.wrapped-slide-order li span { flex: 1; }
+.wrapped-slide-order button { display: grid; place-items: center; min-width: 40px; }
+.wrapped-slide-order button:disabled { opacity: .4; cursor: default; }
+.wrapped-export-actions > button { flex: 1 1 auto; width: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .wrapped-chapter-body {
+    --wrapped-chapter-offset: 14px;
+    animation: wrapped-chapter-enter 220ms ease-out both;
+  }
+  .wrapped-chapter-body[data-direction="backward"] { --wrapped-chapter-offset: -14px; }
+  .wrapped-chapter-progress span::after { transition: transform 240ms ease-out; }
+  .wrapped-chapter-progress[data-starting] .is-filled::after { animation: wrapped-progress-in 240ms ease-out; }
+  .wrapped-load-chart[data-reveal="waiting"] :is(.wrapped-load-line, .wrapped-exam-marker) { opacity: 0; }
+  .wrapped-load-chart[data-reveal="drawn"] .wrapped-load-line { animation: wrapped-chart-draw 480ms ease-out; }
+  .wrapped-load-chart[data-reveal="drawn"] .wrapped-exam-marker { animation: wrapped-fade-in 180ms 420ms ease-out backwards; }
+  .wrapped-week-highlight { animation: wrapped-week-pulse 420ms ease-out; }
+  .wrapped-comparison-item.is-value-changed { animation: wrapped-value-flash 520ms ease-out; }
+  .wrapped-slide-check svg { animation: wrapped-check-pop 180ms ease-out; }
+}
+
+@keyframes wrapped-chapter-enter {
+  from { opacity: 0; transform: translateX(var(--wrapped-chapter-offset)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes wrapped-progress-in { from { transform: scaleX(0); } }
+@keyframes wrapped-chart-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes wrapped-fade-in { from { opacity: 0; } }
+@keyframes wrapped-week-pulse {
+  from { r: 6px; opacity: .55; }
+  60% { r: 13px; opacity: 1; }
+  to { r: 9px; opacity: 1; }
+}
+@keyframes wrapped-value-flash {
+  from { background-color: var(--wrapped-purple-soft); }
+}
+@keyframes wrapped-check-pop {
+  from { opacity: 0; transform: scale(.72); }
+  65% { transform: scale(1.16); }
+  to { opacity: 1; transform: scale(1); }
+}
 
 /* Entry banner on Today while Wrapped is available */
 .wrapped-banner {

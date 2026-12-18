@@ -135,11 +135,10 @@ export function StudyPlanner({ enrolled = {} }) {
   </div>;
 }
 
-export function OfflineSyncCenter({ isOffline, syncing, syncedAgo, onSync }) {
+export function OfflineSyncCenter({ isOffline, syncing, scheduleStatus, writeSync, onSync }) {
   const [, setNonce] = useState(0);
   const inventory = offlineInventory();
   const present = inventory.filter(item => item.present);
-  const queued = inventory.find(item => item.key === "pgp2.split.queue")?.count || 0;
   const bytes = present.reduce((sum, item) => sum + item.bytes, 0);
   const download = () => {
     const backup = buildLocalBackup();
@@ -152,10 +151,18 @@ export function OfflineSyncCenter({ isOffline, syncing, syncedAgo, onSync }) {
   return <div className="toolkit-stack">
     <section className={`toolkit-sync-hero${isOffline ? " is-offline" : ""}`}>
       {isOffline ? <CloudOff size={28} /> : <Cloud size={28} />}
-      <div><span>{isOffline ? "Offline mode" : syncing ? "Refreshing" : "Connected"}</span><strong>{isOffline ? "Local academic data remains available." : `Last global refresh ${syncedAgo === 0 ? "just now" : `${syncedAgo}m ago`}.`}</strong></div>
-      <button disabled={isOffline || syncing} onClick={onSync}><RefreshCw className={syncing ? "spin-icon" : ""} size={15} /> Retry sync</button>
+      <div role="status"><span>Timetable</span><strong>{scheduleStatus?.label || "Saved timetable"}</strong><small>{scheduleStatus?.detail}</small></div>
+      <button disabled={isOffline || syncing} onClick={onSync}><RefreshCw className={syncing ? "spin-icon" : ""} size={15} /> Refresh timetable</button>
     </section>
-    <div className="toolkit-metrics"><div><span>Local stores</span><strong>{present.length}</strong></div><div><span>Queued writes</span><strong>{queued}</strong></div><div><span>Backup size</span><strong>{Math.max(1, Math.round(bytes / 1024))} KB</strong></div><div><span>Conflicts</span><strong>0 known</strong></div></div>
+    {writeSync && <section className="toolkit-card">
+      <div className="toolkit-card-head"><h2>Cloud saves</h2></div>
+      <div className="toolkit-list">{[["attendance", "Attendance"], ["courses", "Course Learning"], ["split", "Split"]].map(([key, label]) => {
+        const row = writeSync[key];
+        const state = row.busy ? "Syncing…" : row.error ? (row.count ? `${row.count} still queued after sync` : "Cloud check failed") : row.count ? `${row.count} saved on this device · waiting to sync` : "No queued changes";
+        return <div className="toolkit-row" key={key}><div className="toolkit-row-main"><strong>{label}</strong><small role="status">{state}</small></div>{(row.count > 0 || row.error) && <button type="button" disabled={isOffline || row.busy} onClick={row.retry}>Retry {label}</button>}</div>;
+      })}</div>
+    </section>}
+    <div className="toolkit-metrics"><div><span>Local stores</span><strong>{present.length}</strong></div><div><span>Backup size</span><strong>{Math.max(1, Math.round(bytes / 1024))} KB</strong></div></div>
     <section className="toolkit-card">
       <div className="toolkit-card-head"><div><span>DEVICE DATA</span><h2>Offline inventory</h2></div><button onClick={() => setNonce(value => value + 1)}><RefreshCw size={14} /> Rescan</button></div>
       <div className="toolkit-list">{inventory.map(item => <div className="toolkit-row" key={item.key}><span className={`toolkit-sync-dot${item.present ? " is-present" : ""}`} /><div className="toolkit-row-main"><strong>{item.key.replace("pgp2.", "")}</strong><small>{item.present ? `${item.count} record group${item.count === 1 ? "" : "s"} · ${item.bytes} bytes` : "No local data"}</small></div><span>{item.present ? "Available offline" : "Empty"}</span></div>)}</div>

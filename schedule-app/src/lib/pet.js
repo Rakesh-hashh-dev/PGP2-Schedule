@@ -59,6 +59,7 @@ export const XP = {
   deadline: 60,     // per assignment cleared
   streak: 10,       // per day of an unbroken open-the-app streak
   care: 3,          // per care tap, hard-capped below
+  focus: 20,        // per finished 25-min focus session, FOCUS_DAILY_CAP (4) a day
 };
 
 /** Care taps per local day, across ALL actions combined. */
@@ -845,6 +846,7 @@ export const keyFor = {
   deadline: id => `due:${id}`,
   streak: day => `stk:${day}`,
   care: (day, n) => `care:${day}:${n}`,
+  focus: (day, n) => `focus:${day}:${n}`,
 };
 
 // ── Care ────────────────────────────────────────────────────────

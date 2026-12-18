@@ -1,5 +1,5 @@
 import { useAppControls } from '../lib/appControls.js';
-import { istMinutes } from '../lib/messControls.js';
+import { istDate, istDay, istMinutes } from '../lib/messControls.js';
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { UtensilsCrossed, X, Star, ThumbsUp, ThumbsDown, Clock3, Heart, CalendarDays, ArrowUpRight, LayoutGrid } from "lucide-react";
@@ -81,12 +81,13 @@ export function MealRating({ mealId, stats, mine, onRate }) {
 
 // Full-week mess menu — day tabs across the top, one card per meal. Purely
 // presentational: favourites + ratings are passed in.
-export default function MessMenuModal({ now, onClose, favourites, onToggleFav, ratings }) {
+export default function MessMenuModal({ now, onClose, favourites, onToggleFav, ratings, initialFocus }) {
   useAppControls();
   useBackClose(onClose);
-  const todayIdx = (now.getDay() + 6) % 7; // Mon=0 ... Sun=6
-  const [dayIdx, setDayIdx] = useState(todayIdx);
-  const [mealFilter, setMealFilter] = useState("all");
+  const todayIdx = (istDay(now) + 6) % 7;
+  const [monday, setMonday] = useState(() => mondayOf(initialFocus?.date || now));
+  const [dayIdx, setDayIdx] = useState(() => initialFocus ? (istDay(initialFocus.date) + 6) % 7 : todayIdx);
+  const [mealFilter, setMealFilter] = useState(initialFocus?.meal.id || "all");
   const dialogRef = useRef(null);
   const panelId = useId();
   const nowMin = istMinutes(now);
@@ -128,16 +129,15 @@ export default function MessMenuModal({ now, onClose, favourites, onToggleFav, r
     return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus(); };
   }, []);
 
-  const monday = mondayOf(now);
+  const thisWeek = +monday === +mondayOf(now);
   const weekDays = WEEK_LABELS.map((label, i) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + i);
-    return { label, date, menu: getMenuForDay(date.getDay(), date) };
+    const date = new Date(+monday + i * 86400000);
+    return { label, date, menu: getMenuForDay(istDay(date), date) };
   });
-  const isToday = dayIdx === todayIdx;
+  const isToday = thisWeek && dayIdx === todayIdx;
   const selected = weekDays[dayIdx];
   const MEAL_TIMES = getMealTimes(selected.date);
-  const dayMenu = getMenuForDay(selected.date.getDay(), selected.date);
+  const dayMenu = selected.menu;
   const totalItems = MEAL_TIMES.reduce((n, m) => n + (dayMenu[m.id]?.length || 0), 0);
   const savedItems = new Set(
     MEAL_TIMES.flatMap((meal) => dayMenu[meal.id] || []).filter((item) => favourites?.has(item))
@@ -168,9 +168,9 @@ export default function MessMenuModal({ now, onClose, favourites, onToggleFav, r
         ? `${fmtIn(focusStart - nowMin)} · ${fmt12(focusMeal.start)}`
         : "See you at breakfast tomorrow";
   const dateSub = isToday
-    ? `Today · ${selected.date.toLocaleDateString([], { day: "numeric", month: "short" })}`
-    : selected.date.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" });
-  const weekRange = `${weekDays[0].date.toLocaleDateString([], { day: "numeric", month: "short" })} – ${weekDays[6].date.toLocaleDateString([], { day: "numeric", month: "short" })}`;
+    ? `Today · ${selected.date.toLocaleDateString([], { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}`
+    : selected.date.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const weekRange = `${weekDays[0].date.toLocaleDateString([], { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} – ${weekDays[6].date.toLocaleDateString([], { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}`;
 
   return createPortal(
     <div className={`fs-modal-overlay${isV2 ? " is-v2 mobile-ui-v2" : ""}`} onClick={onClose}>
@@ -185,7 +185,7 @@ export default function MessMenuModal({ now, onClose, favourites, onToggleFav, r
             </span>
           </div>
           <div className="mess-modal-header-actions">
-            {!isToday && <button type="button" className="mess-today-btn" onClick={() => setDayIdx(todayIdx)}><CalendarDays size={14} aria-hidden="true" /> Today</button>}
+            {!isToday && <button type="button" className="mess-today-btn" onClick={() => { setMonday(mondayOf(now)); setDayIdx(todayIdx); setMealFilter("all"); }}><CalendarDays size={14} aria-hidden="true" /> Today</button>}
             <button type="button" className="fs-modal-close" onClick={onClose} aria-label="Close"><X size={16} /></button>
           </div>
         </div>
@@ -199,8 +199,8 @@ export default function MessMenuModal({ now, onClose, favourites, onToggleFav, r
               aria-selected={i === dayIdx}
               aria-controls={panelId}
               id={`${panelId}-${i}`}
-              aria-label={`${d.label} ${d.date.getDate()}${i === todayIdx ? " (today)" : ""}`}
-              className={`mess-day${i === dayIdx ? " on" : ""}${i === todayIdx ? " is-today" : ""}`}
+              aria-label={`${d.label} ${istDate(d.date).slice(-2)}${thisWeek && i === todayIdx ? " (today)" : ""}`}
+              className={`mess-day${i === dayIdx ? " on" : ""}${thisWeek && i === todayIdx ? " is-today" : ""}`}
               onClick={() => setDayIdx(i)}
               onKeyDown={(event) => {
                 let next;
@@ -216,7 +216,7 @@ export default function MessMenuModal({ now, onClose, favourites, onToggleFav, r
               tabIndex={i === dayIdx ? 0 : -1}
             >
               <span className="mess-day-dow">{d.label}</span>
-              <span className="mess-day-num">{d.date.getDate()}</span>
+              <span className="mess-day-num">{Number(istDate(d.date).slice(-2))}</span>
               {i === todayIdx && <span className="mess-day-dot" aria-hidden="true" />}
             </button>
           ))}

@@ -1,4 +1,4 @@
-import { GENERATED_COURSE_PREFIX, termKey } from './bidflowPlan.js';
+import { generatedCourseCode, termKey } from './bidflowPlan.js';
 
 const CODE_HEADERS = ['code', 'course code', 'subject code', 'elective code', 'id'];
 const NAME_HEADERS = ['name', 'course name', 'course title', 'course', 'subject', 'subject name', 'subject title', 'elective', 'elective name', 'title'];
@@ -24,14 +24,6 @@ function rowsWithCourseHeaders(headers, rows) {
 
 function hasCourseCodes(headers) {
   return headers.some(label => CODE_HEADERS.includes(headerKey(label)));
-}
-
-function generatedCourseCode(name) {
-  const normalized = name.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
-  const slug = normalized.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20).toUpperCase();
-  let hash = 2166136261;
-  for (const char of normalized) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
-  return GENERATED_COURSE_PREFIX + (slug || 'COURSE') + '-' + (hash >>> 0).toString(36).toUpperCase();
 }
 
 export const AREA_MAP = {

@@ -7,6 +7,7 @@ import { loadAssignments } from "./assignments.js";
 import { loadMessLikes, loadMessFavourites } from "../data/messMenu.js";
 
 const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const WRAPPED_MIN_CLASSES = 10;
 const TIME_BANDS = [
   { id: "morning", label: "Morning", shortLabel: "AM", from: 0, to: 12 * 60 },
   { id: "afternoon", label: "Afternoon", shortLabel: "PM", from: 12 * 60, to: 17 * 60 },
@@ -73,6 +74,26 @@ function isHeld(c, todayISO, nowMin) {
   if (c.date !== todayISO) return false;
   const end = toMin(c.end);
   return end !== null && end <= nowMin;
+}
+
+export function wrappedClassCount(visible, now) {
+  const today = ymd(now);
+  const minute = now.getHours() * 60 + now.getMinutes();
+  return visible.filter((session) => isHeld(session, today, minute)).length;
+}
+
+export function wrappedComparisonWindow(currentStart, previousStart, now, previousEnd) {
+  // Measure elapsed calendar minutes so clock changes cannot shift a term window.
+  const day = (key) => Date.parse(key) / 86400000;
+  const elapsed = (day(ymd(now)) - day(currentStart)) * 1440 + now.getHours() * 60 + now.getMinutes();
+  const available = (day(ymd(previousEnd)) - day(previousStart)) * 1440 + previousEnd.getHours() * 60 + previousEnd.getMinutes();
+  const minutes = Math.min(elapsed, available);
+  const at = (start) => {
+    const date = localDate(start);
+    date.setMinutes(minutes);
+    return date;
+  };
+  return { current: at(currentStart), previous: at(previousStart) };
 }
 
 function attendanceStatus(attendance, c) {
@@ -292,7 +313,7 @@ export function buildWrapped(visible = [], legend = {}, attendance = {}, now = n
     .filter((c) => isHeld(c, todayISO, nowMin))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.start || "").localeCompare(b.start || "") || (a.code || "").localeCompare(b.code || ""));
 
-  if (held.length < 10) return null;
+  if (held.length < (options.minimumClasses ?? WRAPPED_MIN_CLASSES)) return null;
 
   let totalHours = 0;
   let present = 0;
@@ -354,10 +375,16 @@ export function buildWrapped(visible = [], legend = {}, attendance = {}, now = n
     .sort((a, b) => b.hours - a.hours || b.held - a.held || a.code.localeCompare(b.code));
 
   const pastExams = visible
-    .filter((c) => (c.type === "exam" || isExamSession(c)) && eventHasFinished(c, todayISO, nowMin))
+    .filter((c) => (c.type === "exam" || (c.type === "class" && isExamSession(c))) && eventHasFinished(c, todayISO, nowMin))
     .map((c) => sessionSummary({ ...c, type: "exam" }));
+  const examsByWeek = {};
+  for (const exam of pastExams) {
+    const monday = weekKey(exam.date);
+    (examsByWeek[monday] ??= []).push(exam);
+    perWeek[monday] ??= { sessions: 0, hours: 0, classes: [] };
+  }
   const weeklyLoad = buildWeeklyLoad(perWeek).map((week) => {
-    const exams = pastExams.filter((exam) => weekKey(exam.date) === week.startISO);
+    const exams = examsByWeek[week.startISO] || [];
     const dayTotals = {};
     for (const item of week.classes) {
       const day = (dayTotals[item.date] ??= { date: item.date, sessions: 0, hours: 0 });
@@ -368,6 +395,7 @@ export function buildWrapped(visible = [], legend = {}, attendance = {}, now = n
     return {
       ...week,
       exams,
+      classDays: Object.keys(dayTotals).length,
       events: [...week.classes, ...exams].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)),
       busiestDay: busiestDay ? { ...busiestDay, hours: round1(busiestDay.hours), label: prettyDate(busiestDay.date) } : null,
     };

@@ -112,12 +112,11 @@ export function DashboardCustomize({ prefs, onChange, compact = false }) {
   </div>;
 }
 
-export function ScheduleStatus({ source, isOffline, syncing, syncedAt, error, onRetry }) {
-  const needsAttention = isOffline || source !== "live" || Boolean(error);
-  if (!needsAttention && !syncing) return null;
-  return <div className={`schedule-status${error ? " is-error" : ""}`} role="status">
+export function ScheduleStatus({ status, isOffline, syncing, onRetry }) {
+  if (status.live && !syncing) return null;
+  return <div className={`schedule-status${status.failed ? " is-error" : ""}`} role="status">
     {isOffline ? <CloudOff size={16} /> : <RefreshCw size={16} className={syncing ? "spin-icon" : ""} />}
-    <span><strong>{isOffline ? "Offline schedule" : error ? "Refresh failed" : syncing ? "Checking schedule" : "Using saved schedule"}</strong><small>{error || (source === "live" && syncedAt ? `Last live refresh ${syncedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Live updates will appear after a successful refresh.")}</small></span>
+    <span><strong>{status.label}</strong><small>{status.detail}</small></span>
     {!isOffline && !syncing && <button type="button" onClick={onRetry}>Retry</button>}
   </div>;
 }

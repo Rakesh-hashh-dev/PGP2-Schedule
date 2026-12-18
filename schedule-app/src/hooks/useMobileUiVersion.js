@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { loadMobileV2Styles } from "../lib/mobileV2Styles.js";
 
 export const MOBILE_UI_VERSION_KEY = "pgp2.mobile-ui-version";
 export const V2_MAX_VIEWPORT_WIDTH = 1366;
@@ -30,10 +31,18 @@ export function useMobileUiVersion() {
     };
   }, []);
 
+  // v2 chosen but its stylesheet not loaded yet (e.g. the device was wider
+  // than the v2 breakpoint at launch and has since rotated/resized).
+  useEffect(() => {
+    if (mobileUiVersion === "v2" && supportsV2) loadMobileV2Styles().catch(() => {});
+  }, [mobileUiVersion, supportsV2]);
+
   const setMobileUiVersion = useCallback((version) => {
     const next = version === "v2" ? "v2" : "v1";
-    setVersionState(next);
     try { localStorage.setItem(MOBILE_UI_VERSION_KEY, next); } catch { /* storage unavailable */ }
+    // Switch only once the v2 styles are in, so the layout never flashes unstyled.
+    if (next === "v2") loadMobileV2Styles().then(() => setVersionState(next), () => setVersionState(next));
+    else setVersionState(next);
   }, []);
 
   return {

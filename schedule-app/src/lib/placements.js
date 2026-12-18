@@ -1,13 +1,9 @@
 // Placements — a local-first application tracker for students.
 //
-// STORAGE: localStorage key `pgp2.placements` (also in USER_SCOPED_KEYS so it is
-// wiped when a different user signs in on a shared device). Not yet synced to
-// the profile row; the shape below is deliberately flat/JSON-safe so a future
-// sync (profile.courses._placements, or the Placement Tracker's Supabase table)
-// can adopt it unchanged.
+// Local storage is cleared by the app when the signed-in account changes.
+// Placements backup keeps the same application shape in a separate private table.
 //
-// SCHEMA (version 1)
-//   store        { v: 1, items: Application[] }
+//   store        { v, items: Application[], ...backupState }
 //   Application  {
 //     id          string   local unique id ("pl_<base36 time>_<rand>")
 //     company     string   required, <= 80 chars
@@ -71,17 +67,125 @@ export function normalizeApplication(raw, now = new Date().toISOString()) {
 }
 
 export function loadPlacements(storage = globalThis.localStorage) {
+  return readPlacementStore(storage).items;
+}
+
+const emptyPlacementStore = () => ({ v: 2, items: [], owner: null, enabled: false, versions: {}, pending: {}, conflicts: {} });
+
+export function readPlacementStore(storage = globalThis.localStorage, owner) {
+  const empty = emptyPlacementStore();
   try {
     const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "null");
-    const items = Array.isArray(parsed?.items) ? parsed.items : [];
-    return items.map(i => normalizeApplication(i)).filter(Boolean);
+    const previousUser = storage.getItem("pgp2.last-user-id");
+    if (parsed?.owner && parsed.owner !== (owner === undefined ? previousUser : owner)) return empty;
+    if (owner && previousUser && previousUser !== owner) return empty;
+    const items = Array.isArray(parsed?.items) ? parsed.items.map(i => normalizeApplication(i)).filter(Boolean) : [];
+    if (parsed?.v !== 2) return { ...empty, items };
+    return {
+      ...empty,
+      items,
+      owner: parsed.owner || null,
+      enabled: parsed.enabled === true,
+      versions: storedMap(parsed.versions),
+      pending: storedMap(parsed.pending),
+      conflicts: storedMap(parsed.conflicts),
+    };
   } catch {
-    return [];
+    return empty;
   }
 }
 
+function storedMap(value) {
+  return Object.assign(Object.create(null), value && typeof value === "object" && !Array.isArray(value) ? value : {});
+}
+
 export function savePlacements(items, storage = globalThis.localStorage) {
-  try { storage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, items })); } catch { /* quota / private mode */ }
+  try { storage.setItem(STORAGE_KEY, JSON.stringify({ ...readPlacementStore(storage), items })); } catch { /* quota / private mode */ }
+}
+
+const updateItem = (items, id, item) => item
+  ? items.some(existing => existing.id === id) ? items.map(existing => existing.id === id ? item : existing) : [item, ...items]
+  : items.filter(existing => existing.id !== id);
+
+function pendingChange(store, id, item, operationId) {
+  return { id, item, operationId, expectedVersion: Object.hasOwn(store.versions, id) ? store.versions[id] : 0 };
+}
+
+export function enablePlacementBackup(store, owner, makeOperationId) {
+  if (store.enabled || !owner) return store;
+  return {
+    ...store,
+    owner,
+    enabled: true,
+    pending: Object.fromEntries(store.items.map(item => [item.id, pendingChange(store, item.id, item, makeOperationId())])),
+  };
+}
+
+export function editPlacement(store, id, item, operationId, expectedVersion) {
+  const items = updateItem(store.items, id, item);
+  return store.enabled
+    ? { ...store, items, pending: { ...store.pending, [id]: {
+      ...pendingChange(store, id, item, operationId),
+      ...(expectedVersion == null ? {} : { expectedVersion }),
+    } } }
+    : { ...store, items };
+}
+
+export function resolvePlacementConflict(store, id, keepLocal, operationId) {
+  if (!Object.hasOwn(store.conflicts, id)) return store;
+  const remote = store.conflicts[id];
+  const pending = { ...store.pending };
+  const conflicts = { ...store.conflicts };
+  delete conflicts[id];
+  if (keepLocal && Object.hasOwn(pending, id)) pending[id] = { ...pending[id], expectedVersion: remote.version, operationId };
+  else delete pending[id];
+  return {
+    ...store, pending, conflicts,
+    items: keepLocal ? store.items : updateItem(store.items, id, remote.item),
+    versions: { ...store.versions, [id]: remote.version },
+  };
+}
+
+export function placementSyncBatch(store) {
+  return Object.values(store.pending).filter(change => !Object.hasOwn(store.conflicts, change.id)).slice(0, 100);
+}
+
+export function reconcilePlacementBackup(store, response, sent) {
+  if (!Array.isArray(response?.items) || !Array.isArray(response?.results)) throw new Error("Backup returned no usable result.");
+  const pending = { ...store.pending };
+  const versions = storedMap(store.versions);
+  const conflicts = storedMap(store.conflicts);
+  const sentByOperation = new Map(sent.map(change => [change.operationId, change]));
+  const remoteRows = response.items.map(row => ({
+    ...row, item: row.item ? normalizeApplication({ ...row.item, id: row.id }) : null,
+  }));
+  const remoteById = new Map(remoteRows.map(row => [row.id, row]));
+  let items = store.items;
+  for (const result of response.results) {
+    const change = sentByOperation.get(result.operationId);
+    const current = Object.hasOwn(pending, result.id) ? pending[result.id] : null;
+    if (change?.id !== result.id || !current || !Number.isSafeInteger(result.version)) continue;
+    const remote = remoteById.get(result.id);
+    if (result.status === "applied" && current.operationId === result.operationId) {
+      delete pending[result.id];
+    } else if (result.status === "applied" && current.expectedVersion === change.expectedVersion) {
+      // Acknowledge the request without losing a newer local edit made while it was in flight.
+      pending[result.id] = { ...current, expectedVersion: result.version };
+    } else if (result.status === "conflict") {
+      conflicts[result.id] = remote || { id: result.id, item: null, version: result.version };
+    }
+  }
+  for (const { id, item, version } of remoteRows) {
+    const known = Object.hasOwn(versions, id) ? versions[id] : 0;
+    if (!Number.isSafeInteger(version) || version < known) continue;
+    versions[id] = version;
+    if (Object.hasOwn(conflicts, id)) {
+      conflicts[id] = { id, item, version };
+    } else if (!Object.hasOwn(pending, id)) {
+      items = updateItem(items, id, item);
+    }
+  }
+  return { ...store, items, versions, pending, conflicts };
 }
 
 export function isOpen(app) { return !CLOSED.has(app.stage); }

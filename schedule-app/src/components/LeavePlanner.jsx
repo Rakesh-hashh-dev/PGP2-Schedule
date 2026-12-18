@@ -5,7 +5,8 @@ import {
   ChevronDown, ChevronUp, CalendarRange, CalendarCheck, Flame,
   Copy, ShieldCheck, AlertCircle, Users, X, Calendar, Sparkles,
 } from "lucide-react";
-import { sessionKey, courseSkipStats, isExamSession } from "../lib/attendance.js";
+import { sessionKey, isExamSession } from "../lib/attendance.js";
+import { buildAttendanceForecast } from "../lib/studentPlanner.js";
 import { loadMyAway, setMyAway, fmtAwayEnd } from "../lib/status.js";
 import { subjectClass } from "../lib/subjectColors.js";
 import { buildLeaveICS, shareOrDownloadICS } from "../lib/calendarExport.js";
@@ -13,7 +14,6 @@ import { WhatsAppBrandSVG, CalendarExportSVG, TropicalBreakSVG } from "./Premium
 import { EmptyState } from "./ui.jsx";
 import "../styles/leave.css";
 
-const THRESHOLD = 80;
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function fmtInputDate(iso) {
   if (!iso) return "";
@@ -290,43 +290,25 @@ export default function LeavePlanner({ allClasses, enrolled, legend, attendance,
       .filter(c =>
         c.type === "class" && !isExamSession(c) && enrolled[c.code] !== undefined &&
         (c.section === "Single" || c.section === "All" || c.section === enrolled[c.code]) &&
-        c.date >= from && c.date <= to
+        c.date >= from && c.date <= to && clsStart(c) >= now && !attendance[sessionKey(c)]
       )
       .sort((a, b) => clsStart(a) - clsStart(b));
-  }, [allClasses, enrolled, from, to]);
+  }, [allClasses, enrolled, from, to, attendance, now]);
 
   // Per-course impact: current standing vs. standing after this leave.
   const impact = useMemo(() => {
-    const byCode = {};
-    missed.forEach(c => { (byCode[c.code] = byCode[c.code] || []).push(c); });
-    return Object.entries(byCode).map(([code, list]) => {
-      const section = enrolled[code];
-      const rawCredit = legend[code]?.credits;
-      const zeroCredit = rawCredit === "0" || rawCredit === 0;
-      const b = courseSkipStats(allClasses, code, section, attendance, { zeroCredit, credits: rawCredit });
-      const missCount = list.length;
-      const projAbsent = b.absent + missCount;
-      const projSkipsRemaining = Math.max(0, b.totalAllowedSkips - projAbsent);
-      const markedAfter = b.present + projAbsent;
-      const projPct = markedAfter > 0 ? Math.round((b.present / markedAfter) * 100) : null;
-      const breach = projAbsent > b.totalAllowedSkips;
-      // "Getting tight" scales with the budget: ≤1 left on a 2-skip
-      // (1.5-credit) course, ≤2 left on a 4-skip (3-credit) course.
-      const warnAt = Math.max(1, Math.floor(b.totalAllowedSkips / 2));
-      const verdict = breach
-        ? { tone: "bad", label: "Over limit" }
-        : projSkipsRemaining <= warnAt
-          ? { tone: "warn", label: "Getting tight" }
-          : { tone: "ok", label: "Comfortable" };
-      return {
-        code, name: legend[code]?.name || code, missCount,
-        pct: b.pct, projPct,
-        skipsRemaining: b.skipsRemaining, projSkipsRemaining,
-        overLimit: Math.max(0, projAbsent - b.totalAllowedSkips),
-        totalAllowedSkips: b.totalAllowedSkips, breach, verdict,
-      };
-    }).sort((a, b) => (b.breach - a.breach) || (a.projSkipsRemaining - b.projSkipsRemaining));
-  }, [missed, allClasses, enrolled, legend, attendance]);
+    if (!from || !to) return [];
+    return buildAttendanceForecast({ allClasses, enrolled, legend, attendance, now, leave: { from, to } })
+      .filter(course => course.plannedMisses > 0)
+      .map(course => {
+        const breach = course.overLimit > 0;
+        const verdict = breach ? { tone: "bad", label: "Skip limit exceeded" }
+          : course.skipsRemaining <= Math.max(1, Math.floor(course.totalAllowedSkips / 2)) ? { tone: "warn", label: "Limited skips remaining" }
+            : { tone: "ok", label: "Within skip allowance" };
+        return { ...course, missCount: course.plannedMisses, pct: course.currentPct, projPct: course.projectedPct,
+          skipsRemaining: Math.max(0, course.totalAllowedSkips - course.absent), projSkipsRemaining: course.skipsRemaining, breach, verdict };
+      }).sort((a, b) => (b.breach - a.breach) || (a.projSkipsRemaining - b.projSkipsRemaining));
+  }, [allClasses, enrolled, legend, attendance, now, from, to]);
 
   // First handful of classes waiting once you're back.
   const upcoming = useMemo(() => {
@@ -909,14 +891,14 @@ export default function LeavePlanner({ allClasses, enrolled, legend, attendance,
               <div>
                 <span className="lp-section-kicker">Risk check</span>
                 <h2 className="lp-section-title"><TrendingDown size={15} /> Attendance impact</h2>
-                <p>How this leave changes your recorded percentage and remaining buffer.</p>
+                <p>Projected attendance if you miss the upcoming classes in this window. Completed classes without marks are excluded.</p>
               </div>
               <span className="lp-section-count">{impact.length} course{impact.length !== 1 ? "s" : ""}</span>
             </div>
             <div className="lp-impact-grid">
               {impact.map(i => {
                 const drop = i.pct != null && i.projPct != null && i.projPct < i.pct;
-                const projTone = i.projPct == null ? "" : i.projPct >= THRESHOLD ? " good" : " bad";
+                const projTone = i.projPct == null ? "" : i.recoveryNeeded === 0 ? " good" : " bad";
                 return (
                   <div key={i.code} className={`lp-impact${i.breach ? " lp-impact-bad" : ""} ${subjectClass(i.code)}`}>
                     <div className="lp-impact-top">
@@ -950,7 +932,7 @@ export default function LeavePlanner({ allClasses, enrolled, legend, attendance,
                     </div>
                     {i.projPct != null && (
                       <div className="lp-impact-bar" aria-hidden="true">
-                        <span className="lp-impact-thresh" style={{ left: `${THRESHOLD}%` }} />
+                        <span className="lp-impact-thresh" style={{ left: `${i.requiredPct}%` }} />
                         <span className={`lp-impact-fill${projTone}`} style={{ width: `${i.projPct}%` }} />
                         {drop && <span className="lp-impact-lost" style={{ left: `${i.projPct}%`, width: `${i.pct - i.projPct}%` }} />}
                       </div>
@@ -959,7 +941,7 @@ export default function LeavePlanner({ allClasses, enrolled, legend, attendance,
                       <div className="lp-skips-row">
                         <span className={`lp-skips-txt${i.breach ? " lp-skip-bad" : i.projSkipsRemaining <= 1 ? " lp-skip-low" : ""}`}>
                           {i.breach ? (
-                            <><AlertTriangle size={12} /> Breaches 80% ({i.overLimit || 1} over limit)</>
+                            <><AlertTriangle size={12} /> {i.overLimit} over the skip limit</>
                           ) : (
                             <>Skips: <b>{i.skipsRemaining}</b> → <b>{i.projSkipsRemaining}</b> left</>
                           )}
@@ -989,6 +971,7 @@ export default function LeavePlanner({ allClasses, enrolled, legend, attendance,
                         )}
                       </div>
                     </div>
+                    {i.unmarked > 0 && <small>{i.unmarked} completed {i.unmarked === 1 ? "class needs" : "classes need"} an attendance mark.</small>}
                   </div>
                 );
               })}
