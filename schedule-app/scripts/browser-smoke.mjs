@@ -118,6 +118,114 @@ try {
     assert.equal(manifest.start_url, "/");
   });
 
+  await withPage("pgp1-welcome-and-explore", { viewport: { width: 390, height: 844 }, isMobile: true }, async (page, context) => {
+    await context.addInitScript(() => localStorage.setItem('pgp2.mobile-nav', 'bottom'));
+    const scheduleRequests = [];
+    page.on("request", request => {
+      if (/\/functions\/v1\/student-allocation|\/rest\/v1\/(profiles|attendance|friends)/.test(request.url())) scheduleRequests.push(request.url());
+    });
+    await open(page, "/?fixturePgp1=1&view=fullSchedule");
+    await page.getByRole("heading", { name: /Welcome to TermFlow, First Year/ }).waitFor();
+    await page.getByText("PGP1 · 2026–28", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Sign out" }).waitFor();
+    await page.getByRole("heading", { name: "Explore what TermFlow offers" }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "PGP1 welcome fits mobile");
+    await page.getByRole("button", { name: "Explore app" }).click();
+    await page.locator('.app-shell .app .desk-layout').waitFor();
+    await page.getByRole("region", { name: "Today", exact: true }).waitFor();
+    const bidflowEntry = page.getByRole('region', { name: 'BidFlow elective planner' });
+    await bidflowEntry.getByRole('heading', { name: 'Plan your electives with BidFlow' }).waitFor();
+    await bidflowEntry.getByText('Your PGP1 timetable and course allocation are awaiting publication.').waitFor();
+    const bidflowAction = bidflowEntry.getByRole('button', { name: 'Go to BidFlow' });
+    assert.ok(await bidflowAction.evaluate(button => button.getBoundingClientRect().height >= 44 && button.scrollWidth <= button.clientWidth));
+    assert.ok(await bidflowEntry.evaluate(card => card.scrollWidth <= card.clientWidth));
+    await bidflowEntry.screenshot({ path: resolve(artifacts, "pgp1-bidflow-entry-mobile.png") });
+    await bidflowAction.click();
+    await page.getByRole('button', { name: 'Back to app' }).click();
+    await page.getByRole("region", { name: "Today", exact: true }).waitFor();
+    const dock = page.getByRole("navigation", { name: "Main navigation" });
+    await dock.getByRole("button", { name: "Attendance", exact: true }).click();
+    await page.getByText("No courses enrolled", { exact: true }).waitFor();
+    await dock.getByRole("button", { name: "Week", exact: true }).click();
+    await page.getByRole("button", { name: /View full schedule/i }).first().click();
+    await page.getByText("No sessions found", { exact: true }).waitFor();
+    await page.getByRole("button", { name: /^Planner/ }).click();
+    await page.getByRole("heading", { name: "Your academic command centre" }).waitFor();
+    await page.getByRole("button", { name: "Welcome page", exact: true }).click();
+    await page.getByRole("heading", { name: /Welcome to TermFlow/ }).waitFor();
+    await page.getByRole("button", { name: "Go to BidFlow" }).click();
+    await page.getByRole("heading", { name: "BidFlow", exact: true }).waitFor();
+    await page.getByText("PGP1 fixture elective", { exact: true }).waitFor();
+    await page.locator(".bf-course").filter({ hasText: "PGP1 fixture elective" }).getByRole("button", { name: /^Primary / }).click();
+    await page.getByRole("button", { name: /My plan/ }).click();
+    assert.equal(await page.getByRole("region", { name: "Timetable review" }).count(), 0);
+    await page.getByRole("button", { name: /Saved plans/ }).click();
+    await page.getByRole("button", { name: "Check account backup" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Show my schedule" }).count(), 0);
+    await page.getByRole("button", { name: "Back to welcome" }).waitFor();
+    assert.deepEqual(scheduleRequests, []);
+    const layout = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+    assert.ok(layout.scrollWidth <= layout.clientWidth);
+  }, {
+    "/rest/v1/app_controls": () => ({ json: { revision: 1, payload: { bidflow: {
+      enabled: true, cohort: "PGP1", term: "IV", updatedAt: fixtureDate.toISOString(),
+      courses: [{ code: "PGP1FIXTURE", name: "PGP1 fixture elective", area: "Other", credits: 3 }],
+    } } } }),
+  });
+
+  await withPage("pgp1-welcome-desktop", { viewport: { width: 1280, height: 900 } }, async page => {
+    await open(page, "/?fixturePgp1=1");
+    await page.getByRole("heading", { name: /Welcome to TermFlow/ }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    await page.getByRole("button", { name: "Explore app" }).click();
+    const nav = page.locator('.sidebar .sb-nav');
+    await nav.getByRole("button", { name: "Courses", exact: true }).click();
+    await page.getByText("Your courses will appear here", { exact: true }).waitFor();
+    await nav.getByRole("button", { name: "Exams", exact: true }).click();
+    await page.getByText("No courses enrolled", { exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  });
+
+  await withPage("pgp1-explore-original-mobile-v2", { viewport: { width: 390, height: 844 }, isMobile: true }, async (page, context) => {
+    await context.addInitScript(() => localStorage.setItem('pgp2.mobile-ui-version', 'v2'));
+    await open(page, "/?fixturePgp1=1");
+    await page.getByRole("button", { name: "Explore app" }).click();
+    await page.locator('.app-shell.mobile-ui-v2').waitFor();
+    const primary = page.getByRole("navigation", { name: "Primary" });
+    await primary.getByRole("button", { name: "Attendance", exact: true }).click();
+    await page.getByText("No courses enrolled", { exact: true }).waitFor();
+    await primary.getByRole("button", { name: "More", exact: true }).click();
+    await page.locator('.mobile-v2-profile-batch').waitFor();
+    assert.equal(await page.locator('.mobile-v2-profile-batch').innerText(), 'PGP1 · 2026–28');
+    await page.locator('.mobile-v2-more-page').getByRole("button", { name: /^Courses/ }).click();
+    await page.getByText("Your courses will appear here", { exact: true }).waitFor();
+    await primary.getByRole("button", { name: "More", exact: true }).click();
+    await page.locator('.mobile-v2-more-page').getByRole("button", { name: "Welcome page" }).click();
+    await page.getByRole("heading", { name: /Welcome to TermFlow/ }).waitFor();
+  });
+
+  await withPage("owner-workspace-selector", { viewport: { width: 390, height: 844 }, isMobile: true }, async page => {
+    await open(page, "/?fixtureOwner=1&view=planner");
+    await page.getByRole("heading", { name: "Choose your workspace" }).waitFor();
+    await page.getByRole("button", { name: /Login as PGP1/ }).click();
+    await page.getByRole("heading", { name: /Welcome to TermFlow/ }).waitFor();
+    await page.getByRole("button", { name: "Go to BidFlow" }).click();
+    await page.getByText("PGP1 · Account preview", { exact: true }).waitFor();
+    await page.getByText("PGP1 fixture elective", { exact: true }).waitFor();
+    await page.locator(".bf-course").filter({ hasText: "PGP1 fixture elective" }).getByRole("button", { name: /^Primary / }).click();
+    await page.getByRole("button", { name: /Saved plans/ }).click();
+    assert.equal(await page.getByRole("button", { name: "Check account backup" }).count(), 0);
+    assert.ok(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('pgp1-preview:'))));
+    await page.getByRole("button", { name: "Switch workspace" }).click();
+    await page.getByRole("button", { name: /Login as PGP2/ }).click();
+    await page.getByRole("heading", { name: "Your academic command centre" }).waitFor();
+  }, {
+    "/rest/v1/app_controls": () => ({ json: { revision: 1, payload: { bidflow: {
+      enabled: true, cohort: "PGP1", term: "IV", updatedAt: fixtureDate.toISOString(),
+      courses: [{ code: "PGP1FIXTURE", name: "PGP1 fixture elective", area: "Other", credits: 3 }],
+    } } } }),
+  });
+
   for (const width of [320, 390, 900, 1280]) {
     await withPage(`planner-${width}`, {
       viewport: { width, height: 900 },
@@ -190,7 +298,7 @@ try {
       } },
   });
 
-  const electiveCode = Object.keys(LEGEND).find(code => code !== courseCode && Number(LEGEND[code].credits) > 0);
+  const electiveCode = Object.keys(LEGEND).find(code => code !== courseCode && code === code.toUpperCase() && Number(LEGEND[code].credits) > 0);
   let bidflowBackup = null;
   const bidflowFixtures = {
     "/rest/v1/app_controls": () => ({ json: {

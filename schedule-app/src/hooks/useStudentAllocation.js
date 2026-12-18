@@ -8,25 +8,27 @@ export function useStudentAllocation(userId, termStart, feedVersion, offline, ex
   const cached = useMemo(() => readStudentAllocation(userId, termStart), [userId, termStart]);
 
   const retry = useCallback(async () => {
-    if (!userId || !termStart || offline) return readStudentAllocation(userId, termStart)?.allocation;
+    if (!userId || !termStart || offline) return { allocation: readStudentAllocation(userId, termStart)?.allocation, status: offline ? 'offline' : 'unavailable' };
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     let value = null;
+    let failure = 'unavailable';
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(18000)]);
       const { data, error } = await supabase.functions.invoke("student-allocation", { body: { termStart }, signal });
       if (!controller.signal.aborted && !error) value = storeStudentAllocation(userId, termStart, data);
+      if (error?.context?.status === 401 || error?.context?.status === 403) failure = 'unauthenticated';
     } catch {
       // The previous allocation can still be used for the same account and term.
     }
-    if (controller.signal.aborted) return null;
+    if (controller.signal.aborted) return { allocation: null, status: 'cancelled' };
     const remembered = value || readStudentAllocation(userId, termStart);
     setResult(previous => ({
       userId, termStart, feedVersion, fresh: Boolean(value),
       value: remembered || (previous?.userId === userId && previous.termStart === termStart ? previous.value : null),
     }));
-    return remembered?.allocation;
+    return { allocation: remembered?.allocation, status: value ? 'verified' : failure };
   }, [userId, termStart, feedVersion, offline]);
 
   useEffect(() => {

@@ -186,6 +186,7 @@ export default function AttendancePanel({
   pendingFeedbackCourses = [],
   onDismissFeedbackCourse,
   onDismissAllFeedback,
+  awaitingAllocation = false,
 }) {
   const [expandedCode, setExpandedCode] = useState(null);
   const [pendingFilter, setPendingFilter] = useState("all");
@@ -269,7 +270,7 @@ export default function AttendancePanel({
     setHistoryFilter("all");
   }
 
-  if (!codes.length) return <div className="atx-page"><div className="atx-heading"><h1>Attendance</h1></div><EmptyState icon={BookOpen} title="No courses enrolled" sub="Complete setup first — your attendance will show up here." /></div>;
+  if (!codes.length) return <div className="atx-page"><div className="atx-heading"><h1>Attendance</h1></div><EmptyState icon={BookOpen} title="No courses enrolled" sub={awaitingAllocation ? "Your attendance will appear after your cohort’s course allocation." : "Complete setup first — your attendance will show up here."} /></div>;
 
   return (
     <div className="atx-page">

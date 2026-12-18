@@ -37,6 +37,11 @@ import SubjectFilter from "./components/SubjectFilter.jsx";
 const Login = lazy(() => import("./components/Login.jsx"));
 const Onboarding = lazy(() => import("./components/Onboarding.jsx"));
 import BidFlowPage from "./components/BidFlowPage.jsx";
+import BidFlowEntry from "./components/BidFlowEntry.jsx";
+import Pgp1Workspace from "./components/Pgp1Workspace.jsx";
+import WorkspaceSelector from "./components/WorkspaceSelector.jsx";
+import { EmptyState } from "./components/ui.jsx";
+import { canChooseWorkspace, studentCohort } from "./lib/studentCohort.js";
 import WeatherWidget from "./components/WeatherWidget.jsx";
 import TomorrowSummary from "./components/TomorrowSummary.jsx";
 import FreeDayIllustration from "./components/FreeDayIllustration.jsx";
@@ -237,7 +242,8 @@ function getLegacyToolItems(config, companion, wrapped) {
     .map(i => ({ id: i.id, label: i.label, Icon: i.icon, item: i }));
 }
 
-function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
+function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspace, exploration }) {
+  const exploringPgp1 = Boolean(exploration);
   const appControls = useAppControls();
   const [, setMessMenuRev] = useState(0);
   useEffect(() => {
@@ -253,8 +259,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // for open sessions; the database still enforces what each role may write.
   const [adminRoleState, setAdminRoleState] = useState({ userId: null, role: null });
   const adminRoleRefresh = useRef(null);
-  const adminRoleResolved = !isSignedIn || (!!userId && adminRoleState.userId === userId);
-  const isAdmin = !!(isSignedIn && ((userEmail && ADMIN_EMAILS.includes(userEmail)) || (userId && adminRoleState.userId === userId && adminRoleState.role)));
+  const adminRoleResolved = exploringPgp1 || !isSignedIn || (!!userId && adminRoleState.userId === userId);
+  const isAdmin = !exploringPgp1 && !!(isSignedIn && ((userEmail && ADMIN_EMAILS.includes(userEmail)) || (userId && adminRoleState.userId === userId && adminRoleState.role)));
   useEffect(() => {
     if (!isSignedIn || !userId) return;
     const watcher = watchAdminRole({
@@ -377,6 +383,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const [isUploadingAva, setIsUploadingAva] = useState(false);
 
   const handleAvatarUpload = async (e) => {
+    if (exploringPgp1) return;
     const file = e.target.files?.[0];
     if (!file || !user) return;
     try {
@@ -397,12 +404,13 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   };
   // -------------------------------
 
-  const [scheduleData, setScheduleData] = useState(() => isSignedIn ? getSnapshot() : null);
+  const [scheduleData, setScheduleData] = useState(() => exploringPgp1 ? { TERM: null, LEGEND: {}, CLASSES: [], CHANGES: [], _source: "exploration" } : isSignedIn ? getSnapshot() : null);
   const [syncing, setSyncing] = useState(false);
   const [scheduleError, setScheduleError] = useState(null);
   const pendingScheduleRefresh = useRef(null);
   const [syncLogs, setSyncLogs] = useState([]);
   const refreshSchedule = useCallback(trigger => {
+    if (exploringPgp1) return Promise.resolve(false);
     if (pendingScheduleRefresh.current) return pendingScheduleRefresh.current;
     setSyncing(true);
     const request = (async () => {
@@ -425,7 +433,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     });
     pendingScheduleRefresh.current = request;
     return request;
-  }, []);
+  }, [exploringPgp1]);
   const [realNow, setRealNow] = useState(new Date());
   const [timeOverride, setTimeOverride] = useState(null);
   // Memoized so `now` keeps a stable identity between renders when neither the
@@ -434,6 +442,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const now = useMemo(() => (timeOverride ? new Date(timeOverride) : realNow), [timeOverride, realNow]);
   const [view, setViewState] = useState(() => {
     let v = "today";
+    if (exploringPgp1) { setNavView(v); return v; }
     try {
       // A ?view= URL (refresh, shared link, new tab) wins over the last view.
       const fromUrl = new URLSearchParams(window.location.search).get("view");
@@ -450,6 +459,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     return v;
   });
   const [plannerSection, setPlannerSection] = useState(() => {
+    if (exploringPgp1) return "schedule";
     try {
       const qv = new URLSearchParams(window.location.search).get("view");
       if (qv === "leave" || qv === "travel") return qv;
@@ -459,8 +469,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     } catch { return "schedule"; }
   });
   useEffect(() => {
+    if (exploringPgp1) return;
     try { localStorage.setItem("pgp2.planner-section", plannerSection); } catch { /* optional UI preference */ }
-  }, [plannerSection]);
+  }, [plannerSection, exploringPgp1]);
   // The course open in Course Hub. It lives in the URL (?course=) and on the
   // history entry too, so back, refresh and shared links reopen that course.
   const [courseHubCode, setCourseHubCode] = useState(() => {
@@ -490,10 +501,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     const requested = typeof nextView === "function"
       ? nextView(currentViewRef.current)
       : nextView;
+    if (exploringPgp1 && requested === "bidflow") { exploration.onOpenBidFlow(); return; }
+    if (exploringPgp1 && requested === "admin") return;
     const candidate = requested === "leave" || requested === "travel" ? "planner" : requested;
     const target = navVisible(candidate, getControls().payload.navigation) ? candidate : "today";
-    if (requested === "leave") setPlannerSection("leave");
-    if (requested === "travel") setPlannerSection("travel");
+    if (!exploringPgp1 && requested === "leave") setPlannerSection("leave");
+    if (!exploringPgp1 && requested === "travel") setPlannerSection("travel");
     const previous = currentViewRef.current;
     if (!target || target === previous) return;
     if(previous==='admin'&&!mayLeaveAdmin()) {
@@ -510,7 +523,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     // link) takes over the popup's entry rather than stacking on it: the
     // popup is closing anyway, and a leftover entry would make a later back
     // press land on it and do nothing.
-    if (!fromHistory) {
+    if (!fromHistory && !exploringPgp1) {
       try {
         const entry = target === "bidflow"
           ? { tfView: target, tfBidflowFrom: previous, tfBidflowSetup: bidflowSetup }
@@ -535,7 +548,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     startTransition(() => setViewState(target));
     navInFlightRef.current = true;
     queueMicrotask(() => { navInFlightRef.current = false; });
-  }, []);
+  }, [exploringPgp1, exploration]);
   useEffect(() => {
     if (!navVisible(view, appControls.payload.navigation)) setView("today");
   }, [view, appControls.payload.navigation, setView]);
@@ -580,7 +593,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }, []);
   // Glance is a shortcut peek, not a destination — don't make it the view the
   // app re-opens on next launch.
-  useEffect(() => { if (view !== "glance" && view !== "bidflow") { try { localStorage.setItem(VIEW_KEY, view); } catch { } } }, [view]);
+  useEffect(() => { if (!exploringPgp1 && view !== "glance" && view !== "bidflow") { try { localStorage.setItem(VIEW_KEY, view); } catch { } } }, [view, exploringPgp1]);
   useEffect(() => { if (view === "notifications") recordFeatureUse(userId, "announcements_view"); }, [view, userId]);
   // Which term's schedule is being browsed — defaults to the live term; can be
   // switched to an archived term for read-only browsing (see `activeTerm` etc.
@@ -609,27 +622,27 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     try { return JSON.parse(localStorage.getItem("pgp2.recent-tools") || "[]"); } catch { return []; }
   });
   useEffect(() => {
-    if (!TOOLS_VIEWS.includes(view)) return;
+    if (exploringPgp1 || !TOOLS_VIEWS.includes(view)) return;
     setRecentToolViews(prev => {
       const next = [view, ...prev.filter(v => v !== view)].slice(0, 2);
       try { localStorage.setItem("pgp2.recent-tools", JSON.stringify(next)); } catch { }
       return next;
     });
-  }, [view]);
+  }, [view, exploringPgp1]);
   const [weekOffset, setWeekOffset] = useState(0);
-  const [mine, setMine] = useState(() => { const s = readSetup(); return s?.courses ? new Set(Object.keys(s.courses)) : null; });
-  const [enrolled, setEnrolled] = useState(() => { const s = readSetup(); return s?.courses ?? null; });
+  const [mine, setMine] = useState(() => { if (exploringPgp1) return new Set(); const s = readSetup(); return s?.courses ? new Set(Object.keys(s.courses)) : null; });
+  const [enrolled, setEnrolled] = useState(() => { if (exploringPgp1) return {}; const s = readSetup(); return s?.courses ?? null; });
   // Enrollment snapshots for archived terms, keyed by term number (e.g. { "IV": { CODE: section, ... } }).
   // Populated from the cloud profile's `_archivedCourses`; unused until a term switch happens.
   const [archivedCourses, setArchivedCourses] = useState({});
-  const [setup, setSetup] = useState(() => readSetup());
+  const [setup, setSetup] = useState(() => exploringPgp1 ? { courses: {} } : readSetup());
   // Set when Onboarding is forced open because the live term rolled over and
   // last term's course picks are now stale (see enrollmentStale below) — lets
   // Onboarding show "Term rolled over" copy instead of the generic first-time
   // setup screen.
   const [reonboardFromTerm, setReonboardFromTerm] = useState(null);
   const [cloudEnrolledTerm, setCloudEnrolledTerm] = useState(null);
-  const [showSetupEdit, setShowSetupEdit] = useState(() => view === "bidflow" && Boolean(window.history.state?.tfBidflowSetup));
+  const [showSetupEdit, setShowSetupEdit] = useState(() => !exploringPgp1 && view === "bidflow" && Boolean(window.history.state?.tfBidflowSetup));
   const [bidflowSetupDraft, setBidflowSetupDraft] = useState(null);
   // Edit-enrollment is a live-only action — guarded below (after isArchivedView
   // is known) via openEditSetup(), used at every "Edit setup" entry point instead
@@ -656,8 +669,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }, [notifOpen, notifSurface, setNotifOpen]);
   const [swUpdateFn, setSwUpdateFn] = useState(null);
   const [socialFlashToast, setSocialFlashToast] = useState(null);
-  const [registroSync, setRegistroSync] = useState(() => loadRegistroSync());
+  const [registroSync, setRegistroSync] = useState(() => exploringPgp1 ? null : loadRegistroSync());
   const [pendingRegistroEncoded, setPendingRegistroEncoded] = useState(() => {
+    if (exploringPgp1) return null;
     try { return localStorage.getItem(PENDING_REGISTRO_SYNC_KEY) || null; } catch { return null; }
   });
   const [dismissedFeedbackKeys, setDismissedFeedbackKeys] = useState(() => loadDismissedFeedbackAlerts());
@@ -700,7 +714,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       window.removeEventListener("offline", handleOffline);
     };
   }, []);
-  const [attendance, setAttendance] = useState(() => loadAttendance());
+  const [attendance, setAttendance] = useState(() => exploringPgp1 ? {} : loadAttendance());
   // Pet companion. Local copy paints immediately; the hook reconciles with the
   // `pet_state` row and merges anything earned offline. See lib/pet.js.
   const { pet: myPet, actions: petActions, moment: petMoment, gained: petGained, memory: companionMemory, XP: petXP, keyFor: petKeyFor } = usePet(userId, { xpRate: sysConfig?.flags?.greetingPets?.xpRate });
@@ -709,6 +723,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const [mobileV2MoreOpen, setMobileV2MoreOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [greetingPetsEnabled, setGreetingPetsEnabled] = useState(() => {
+    if (exploringPgp1) return false;
     try { return localStorage.getItem("pgp2.greeting-pets-enabled") !== "false"; } catch { return true; }
   });
   const toggleGreetingPets = () => setGreetingPetsEnabled(value => {
@@ -722,14 +737,15 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [calendarModalConfig, setCalendarModalConfig] = useState(null);
   const openCalendarExport = useCallback((config = null) => {
+    if (exploringPgp1) return;
     setCalendarModalConfig(config);
     setCalendarModalOpen(true);
-  }, []);
+  }, [exploringPgp1]);
   const [weather, setWeather] = useState(null);
-  const [cloudChecked, setCloudChecked] = useState(false);
+  const [cloudChecked, setCloudChecked] = useState(exploringPgp1);
   const [clearedGroupIds, setClearedGroupIds] = useState(() => loadClearedGroups());
-  const [friends, setFriends] = useState(() => loadFriends());
-  const [groups, setGroups] = useState(() => loadGroups());
+  const [friends, setFriends] = useState(() => exploringPgp1 ? [] : loadFriends());
+  const [groups, setGroups] = useState(() => exploringPgp1 ? [] : loadGroups());
   const [compareTarget, setCompareTargetState] = useState(null); // { mode, friendData?, groupData? }
   const setCompareTarget = useCallback((next) => {
     if (navInFlightRef.current) startTransition(() => setCompareTargetState(next));
@@ -739,6 +755,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // entry is tagged with the starting view so backing out of the first page
   // lands there before the app closes.
   useEffect(() => {
+    if (exploringPgp1) return;
     try {
       // Scroll is restored per view by setView, not by the browser.
       window.history.scrollRestoration = "manual";
@@ -767,7 +784,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [setView, setCompareTarget]);
+  }, [setView, setCompareTarget, exploringPgp1]);
   // Comparing with a friend/group fills the page like a page of its own, so
   // back closes it and returns to Social (it rides the popup history stack).
   useBackClose(() => setCompareTarget(null), !!compareTarget);
@@ -981,6 +998,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // tapped while the app is already open (PWA or an existing tab, where the
   // mount effect never re-runs) still gets picked up.
   useEffect(() => {
+    if (exploringPgp1) return;
     const captureFromUrl = (event) => {
       const regSyncEncoded = capturePendingRegistroSyncFromUrl();
       if (regSyncEncoded) {
@@ -1067,7 +1085,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       window.removeEventListener("focus", captureFromUrl);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [isSignedIn, setView]);
+  }, [isSignedIn, setView, exploringPgp1]);
 
   // Consume a captured invite once signed in, through the same friend-request
   // flow as manual code entry (request + accept), instead of the old silent
@@ -1288,7 +1306,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }, []);
 
   useEffect(() => {
-    if (!isSignedIn) return;
+    if (!isSignedIn || exploringPgp1) return;
     let alive = true;
 
     // UI unblocks instantly: use local snapshot while live data fetches in background
@@ -1310,7 +1328,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     const id = setInterval(load, 10 * 60 * 1000);
     window.addEventListener("online", reconnect);
     return () => { alive = false; clearInterval(id); window.removeEventListener("online", reconnect); };
-  }, [isSignedIn, refreshSchedule]);
+  }, [isSignedIn, refreshSchedule, exploringPgp1]);
 
   useEffect(() => {
     let t = null;
@@ -1464,6 +1482,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }, [userId, loadNotifications, handleSocialRow]);
 
   useEffect(() => {
+    if (exploringPgp1) return;
     // Listen for admin broadcast social flash notifications
     const channel = supabase.channel("social-flash-channel");
     channel
@@ -1511,7 +1530,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       supabase.removeChannel(sysChannel);
       window.removeEventListener("social-flash-trigger", handleLocalTrigger);
     };
-  }, []);
+  }, [exploringPgp1]);
 
   useEffect(() => {
     // Decide between reloading silently (stale enough) or surfacing the toast.
@@ -1769,7 +1788,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // CLASSES/CHANGES with the archived entry's data for everything render-facing.
   // Live-only actions (attendance marking, push, admin config, live feed sync)
   // keep using the real TERM/CLASSES/sd — see `isArchivedView` gating below.
-  const archivedEntry = (TERM && selectedTerm != null && selectedTerm !== TERM.number)
+  const archivedEntry = (!exploringPgp1 && TERM && selectedTerm != null && selectedTerm !== TERM.number)
     ? ARCHIVED_TERMS.find(t => t.number === selectedTerm) || null
     : null;
   const [archivedClassesMap, setArchivedClassesMap] = useState({});
@@ -1810,7 +1829,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const activeMine = useMemo(() => new Set(Object.keys(activeEnrolled)), [activeEnrolled]);
   // Editing enrollment only makes sense for the live term — a no-op while
   // browsing an archived term (every "Edit setup" entry point routes through this).
-  const openEditSetup = useCallback(() => { if (!isArchivedView) setShowSetupEdit(true); }, [isArchivedView]);
+  const openEditSetup = useCallback(() => { if (!isArchivedView && !exploringPgp1) setShowSetupEdit(true); }, [isArchivedView, exploringPgp1]);
 
   const sectionsByCode = useMemo(() => (sd ? taughtSectionsByCode(sd.CLASSES) : {}), [sd]);
 
@@ -2034,8 +2053,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   const WRAPPED_MIN_DATE = "2026-12-14";
   const wrappedRelease = sysConfig?.flags?.wrappedReleaseDate;
   const launchedTerm = TERM?.number === "V" ? TERM : ARCHIVED_TERMS.find((term) => term.number === "V")?.TERM;
-  const wrappedActive = isTermVLastWeek || (launchedTerm?.end && todayISO > launchedTerm.end)
-    || (!!wrappedRelease && todayISO >= wrappedRelease && todayISO >= WRAPPED_MIN_DATE);
+  const wrappedActive = !exploringPgp1 && (isTermVLastWeek || (launchedTerm?.end && todayISO > launchedTerm.end)
+    || (!!wrappedRelease && todayISO >= wrappedRelease && todayISO >= WRAPPED_MIN_DATE));
 
   const weekRangeLabel = useMemo(() => {
     const monday = new Date(now);
@@ -2120,12 +2139,20 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     if (memoryReady && classMemoryPetKey) recordCompanionVisit(memoryEvent("visit", { petKey: classMemoryPetKey, petName: myPet?.name, context: "class" }, new Date()));
   }, [memoryReady, classMemoryPetKey, myPet?.name, recordCompanionVisit]);
 
-  const scheduleStatus = scheduleSyncStatus(scheduleData, { now: realNow, syncing, isOffline, error: scheduleError });
+  const scheduleStatus = exploringPgp1 ? { label: "Awaiting timetable", live: false, detail: "Your PGP1 timetable and course allocation are awaiting publication." } : scheduleSyncStatus(scheduleData, { now: realNow, syncing, isOffline, error: scheduleError });
   const scheduleStatusPill = <span className="live" title={scheduleStatus.detail}>{scheduleStatus.live && <span className="pulse" />}{scheduleStatus.label}</span>;
 
   async function buildAllocationFromSheet() {
     if (prefillPicked && Object.keys(prefillPicked).length) return prefillPicked;
-    const refreshed = await retryAllocation();
+    const { allocation: refreshed, status } = await retryAllocation();
+    if (!refreshed || !Object.keys(refreshed).length) {
+      if (status === 'unauthenticated') {
+        const devClerk = import.meta.env.DEV && import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_');
+        throw new Error(devClerk ? 'The allocation service could not authenticate your development Clerk account.' : 'The allocation service could not authenticate your account. Please sign in again.');
+      }
+      if (status === 'offline') throw new Error('You are offline. Connect to the internet to retrieve your allocation.');
+      if (status !== 'verified') throw new Error('The allocation service is temporarily unavailable. Try again in a moment.');
+    }
     return refreshed && Object.keys(refreshed).length
       ? Object.fromEntries(Object.entries(refreshed).map(([code, section]) => [code, section === "A" || section === "B" ? section : "Single"]))
       : null;
@@ -2215,7 +2242,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   ];
   const unreadFriendCount = friendNotifItems.filter(item => !item.isRead).length;
   const unreadChangeCount = filteredChanges.filter(c => !readChangeKeys.has(changeKey(c))).length;
-  const enableRegistroSync = sysConfig?.flags?.enableAttendance !== false && sysConfig?.flags?.enableRegistroSync !== false;
+  const enableRegistroSync = !exploringPgp1 && sysConfig?.flags?.enableAttendance !== false && sysConfig?.flags?.enableRegistroSync !== false;
   const enableRegistroFeedbackAlerts = enableRegistroSync && sysConfig?.flags?.enableRegistroFeedbackAlerts !== false;
   const registroAttendanceUrl = safeUrl(sysConfig?.flags?.registroAttendanceUrl) || REGISTRO_ATTENDANCE_URL;
   const registroFeedbackUrl = safeUrl(sysConfig?.flags?.registroFeedbackUrl) || REGISTRO_FEEDBACK_URL;
@@ -2491,12 +2518,13 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     return isNaN(d) ? "" : d.toLocaleDateString([], { day: "numeric", month: "short" });
   }
   function pickTerm(num, live) {
+    if (exploringPgp1) return;
     setSelectedTerm(num);
     flashFriendToast(live ? `Now viewing Term ${num} · Live` : `Now viewing Term ${num} · Archive (read-only)`);
   }
   const termDateRange = activeTerm ? [fmtTermDate(activeTerm.start), fmtTermDate(activeTerm.end)].filter(Boolean).join(" – ") : "";
-  const termLabel = activeTerm?.number ? `Term ${activeTerm.number}${isArchivedView ? " · Archive" : ""}${termDateRange ? ` · ${termDateRange}` : ""}` : termDateRange;
-  const termSwitcherEl = ARCHIVED_TERMS.length > 0 ? (
+  const termLabel = exploringPgp1 ? "PGP1 · 2026–28" : activeTerm?.number ? `Term ${activeTerm.number}${isArchivedView ? " · Archive" : ""}${termDateRange ? ` · ${termDateRange}` : ""}` : termDateRange;
+  const termSwitcherEl = !exploringPgp1 && ARCHIVED_TERMS.length > 0 ? (
     <div className="term-picker">
       <button
         className="term-picker-trigger"
@@ -2591,6 +2619,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   );
   const needsName = !(user?.firstName || user?.username);
   const openBidFlow = (fromSetup = false) => {
+    if (exploringPgp1) { exploration.onOpenBidFlow(); return; }
     setView("bidflow", { bidflowSetup: fromSetup });
     setCompareTarget(null);
   };
@@ -2664,7 +2693,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   // ...and ANDed with the per-student switch an admin can flip from the Users
   // inspector, which is server-owned (pinned by the pet_state trigger) so it
   // can't be undone client-side.
-  const enableCompanion = sysConfig?.flags?.greetingPets?.enabled !== false
+  const enableCompanion = !exploringPgp1 && sysConfig?.flags?.greetingPets?.enabled !== false
     && sysConfig?.flags?.greetingPets?.companion !== false
     && greetingPetsEnabled
     && myPet?.companionEnabled !== false;
@@ -2964,7 +2993,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
             {user?.firstName || user?.fullName || "Student"}
             {showAdminUI && <span className="admin-badge">Admin</span>}
           </span>
-          <span className="sb-avatar-batch">PGP2 · 2025–27</span>
+          <span className="sb-avatar-batch">{exploringPgp1 ? "PGP1 · 2026–28" : "PGP2 · 2025–27"}</span>
         </div>
       </button>
       {sbProfileOpen && <div className="notif-backdrop" style={{ zIndex: 299 }} onClick={() => setSbProfileOpen(false)} />}
@@ -2986,7 +3015,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
           </div>
         </div>
         <div className="sb-pop-meta">
-          <span className="sb-pop-batch">PGP2 · 2025–27</span>
+          <span className="sb-pop-batch">{exploringPgp1 ? "PGP1 · 2026–28" : "PGP2 · 2025–27"}</span>
           {termLabel && <span className="sb-pop-term">{termLabel}</span>}
           <span className="sb-pop-version">v{__APP_VERSION__.split("+")[0].replace(/\.0$/, "")}</span>
         </div>
@@ -3014,6 +3043,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
         <button className="sb-pop-pref" onClick={toggleGreetingPets} aria-pressed={greetingPetsEnabled}>
           Your Pet <strong>{greetingPetsEnabled ? "On" : "Off"}</strong>
         </button>
+        {exploringPgp1 && <button className="sb-pop-pref" onClick={exploration.onBack}>Welcome page</button>}
+        {onChooseWorkspace && <button className="sb-pop-pref" onClick={onChooseWorkspace}>Switch workspace</button>}
         <button className="sb-pop-signout" onClick={() => signOut()}>
           <LogOut size={14} /> Sign out
         </button>
@@ -3100,7 +3131,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     summary: <div className={`dashboard-widgets dashboard-widgets-today${dashboardPrefs.density === "compact" ? " is-compact" : ""}`}><div className="dashboard-widget-summary"><SemSummary enrolled={enrolled} legend={LEGEND} attendance={attendance} visible={visible} todayISO={todayISO} now={now} classes={CLASSES} onAttendanceClick={enableAttendance ? () => setView("attendance") : undefined} onExamsClick={enableExams ? () => setView("exams") : undefined} onSessionsClick={() => setView("fullSchedule")} /></div></div>,
     timeline: todayTimeline,
     mess: <MessCard now={now} userId={userId} friends={enableStatus ? friends : []} />,
-    todayCommand: !isArchivedView ? (
+    todayCommand: !isArchivedView && !exploringPgp1 ? (
       <TodayCommandCenter
         key={todayISO}
         todayList={todayList}
@@ -3131,7 +3162,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
         }}
       />
     ) : null,
-    deadlines: <DeadlineStrip visible={visible} legend={enrolledLegend} now={now} onOpenAssignments={() => { setView("assignments"); setCompareTarget(null); }} onOpenExams={enableExams ? () => { setView("exams"); setCompareTarget(null); } : undefined} />,
+    deadlines: !exploringPgp1 && <DeadlineStrip visible={visible} legend={enrolledLegend} now={now} onOpenAssignments={() => { setView("assignments"); setCompareTarget(null); }} onOpenExams={enableExams ? () => { setView("exams"); setCompareTarget(null); } : undefined} />,
   } : {};
 
   return (
@@ -3321,6 +3352,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
             </div>
           </div>
           <div className="bar-right" role="toolbar" aria-label="App actions">
+            {exploringPgp1 && <button className="sync" type="button" onClick={exploration.onBack} aria-label="Welcome page" title="Welcome page"><BookOpenCheck size={16} /></button>}
             <div className="tb-wrap desktop-only">
               <button className="sync" onClick={openEditSetup} aria-label="Edit setup"><Settings2 size={15} /></button>
               <span className="tooltip" role="tooltip">Edit setup</span>
@@ -3362,7 +3394,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                       <div className="over-profile-info">
                         <span className="over-profile-name">{user?.fullName || "—"}</span>
                         <span className="over-profile-email">{user?.primaryEmailAddress?.emailAddress || "—"}</span>
-                        <span className="over-profile-batch">PGP2 · 2025–27</span>
+                        <span className="over-profile-batch">{exploringPgp1 ? "PGP1 · 2026–28" : "PGP2 · 2025–27"}</span>
                       </div>
                     </div>
                     <div className="over-sep" />
@@ -3399,6 +3431,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                         {adminMode ? "Exit Admin Mode" : "Enter Admin Mode"}
                       </button>
                     )}
+                    {exploringPgp1 && <button onClick={exploration.onBack}>Welcome page</button>}
+                    {onChooseWorkspace && <button onClick={onChooseWorkspace}>Switch workspace</button>}
                     <button className="over-danger" onClick={() => { signOut(); setProfileOpen(false); }}>
                       <LogOut size={14} /> Sign out
                     </button>
@@ -3432,7 +3466,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                       <div className="over-profile-info">
                         <span className="over-profile-name">{user?.fullName || "—"}</span>
                         <span className="over-profile-email">{user?.primaryEmailAddress?.emailAddress || "—"}</span>
-                        <span className="over-profile-batch">PGP2 · 2025–27</span>
+                        <span className="over-profile-batch">{exploringPgp1 ? "PGP1 · 2026–28" : "PGP2 · 2025–27"}</span>
                       </div>
                     </div>
                     {/* ── Schedule ── */}
@@ -3446,7 +3480,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                     </button>
 
                     {/* ── Term (Live / Archive) ── */}
-                    {ARCHIVED_TERMS.length > 0 && (
+                    {!exploringPgp1 && ARCHIVED_TERMS.length > 0 && (
                       <>
                         <div className="over-sep" />
                         <button aria-expanded={termMenuOpen} onClick={() => setTermMenuOpen(o => !o)}>
@@ -3608,6 +3642,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                     )}
 
                     <div className="over-sep" />
+                    {exploringPgp1 && <button onClick={exploration.onBack}>Welcome page</button>}
+                    {onChooseWorkspace && <button onClick={onChooseWorkspace}>Switch workspace</button>}
                     <button className="over-danger" onClick={() => { signOut(); setOverflowOpen(false); }}>
                       <LogOut size={14} /> Sign out
                     </button>
@@ -3714,7 +3750,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                     ))}
                   </div>
                 )}
-                {view === "today" && <Suspense fallback={null}><DayGreeting now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} /></Suspense>}
+                {view === "today" && <Suspense fallback={null}><DayGreeting now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={!exploringPgp1 && greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} /></Suspense>}
+                {exploringPgp1 && view === "today" && <BidFlowEntry awaitingAllocation onOpen={exploration.onOpenBidFlow} />}
                 {view === "today" && diwali.campaign && <Suspense fallback={null}><DiwaliCelebration festival={diwali} name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} onOpenBoard={navVisible("board", appControls.payload.navigation) ? () => { setBoardInitialKind("celebrate"); setView("board"); } : undefined} /></Suspense>}
                 <div className="view-date-header">
                   <span className="vdh-label">
@@ -3744,11 +3781,11 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                     {(view !== "today" || dashboardCardVisible(dashboardPrefs, "weather")) && <WeatherWidget now={now} weather={weather} />}
                   </div>
                 </div>
-                {(view === "today" || view === "tomorrow" || view === "week") && <ScheduleStatus
+                {((view === "today" && !exploringPgp1) || view === "tomorrow" || view === "week") && <ScheduleStatus
                   status={scheduleStatus}
                   isOffline={isOffline}
                   syncing={syncing}
-                  onRetry={handleSync}
+                  onRetry={exploringPgp1 ? undefined : handleSync}
                 />}
               </>
             )}
@@ -3896,7 +3933,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
             >
               <ViewErrorBoundary resetKey={compareTarget ? "compare" : view}>
               <Suspense fallback={<div className="loading-screen" style={{ minHeight: "300px" }} role="status" aria-live="polite"><TermFlowLoader size={48} /><span className="tf-section-loading">Opening your page…</span></div>}>
-                {compareTarget
+                {exploringPgp1 && ["friends", "notifications", "board", "split", "placements", "assignments", "wrapped", "pet"].includes(view)
+                  ? <EmptyState title={viewTitle(view).replace(/ · TermFlow$/, "")} sub="This feature will be available when it is enabled for your cohort." />
+                  : compareTarget
                   ? <CompareView
                     mode={compareTarget.mode}
                     friendData={compareTarget.friendData}
@@ -3980,6 +4019,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                     />
                     : view === "courseHub"
                       ? <CourseHub
+                          awaitingAllocation={exploringPgp1}
                           onOpenBidFlow={() => openBidFlow()}
                           v2Navigation={v2Navigation}
                           key={userId || "guest"}
@@ -4000,6 +4040,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                         />
                     : view === "planner"
                       ? <StudentPlanner
+                          exploration={exploringPgp1}
                           onSplitDraft={navVisible("split", appControls.payload.navigation) ? openSplitExpenseDraft : undefined}
                           onOpenAssignment={(code, task) => { setAssignmentOpenTarget({ code, task }); setView("assignments"); }}
                           placementsEnabled={navVisible("placements", appControls.payload.navigation)}
@@ -4043,6 +4084,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                         />
                     : view === "exams"
                       ? <ExamsPanel
+                        awaitingAllocation={exploringPgp1}
                         allClasses={activeClasses}
                         enrolled={activeEnrolled}
                         legend={activeEnrolledLegend}
@@ -4057,6 +4099,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                       />
                       : view === "attendance"
                         ? <AttendancePanel
+                          awaitingAllocation={exploringPgp1}
                           allClasses={activeClasses}
                           now={now}
                           attendance={attendance}
@@ -4205,7 +4248,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
                                 : todayTimeline}
               </Suspense>
               </ViewErrorBoundary>
-              {view === "tomorrow" && !compareTarget && (
+              {view === "tomorrow" && !compareTarget && !exploringPgp1 && (
                 <DeadlineStrip
                   visible={visible}
                   legend={enrolledLegend}
@@ -4256,18 +4299,21 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
             showBadge={showBadge}
             onNavigate={navigateMobileV2}
             onOpenMess={() => { setMobileV2MoreOpen(false); setMessMenuOpen(navVisible("messMenu", getControls().payload.navigation)); }}
-            onOpenCalendar={() => { setMobileV2MoreOpen(false); openCalendarExport(); }}
+            onOpenCalendar={exploringPgp1 ? undefined : () => { setMobileV2MoreOpen(false); openCalendarExport(); }}
             onFilter={() => { setMobileV2MoreOpen(false); setFilterModalOpen(true); }}
-            onEditSetup={() => { setMobileV2MoreOpen(false); openEditSetup(); }}
+            onEditSetup={exploringPgp1 ? undefined : () => { setMobileV2MoreOpen(false); openEditSetup(); }}
             onWhatsNew={() => { setMobileV2MoreOpen(false); setWhatsNewOpen(true); }}
             onFeedback={() => { setMobileV2MoreOpen(false); setFeedbackOpen(true); }}
             onOpenGuide={() => { setMobileV2MoreOpen(false); setHelpModalOpen(true); }}
             onSignOut={signOut}
+            batchLabel={exploringPgp1 ? "PGP1 · 2026–28" : "PGP2 · 2025–27"}
+            onWelcome={exploringPgp1 ? exploration.onBack : undefined}
+            onSwitchWorkspace={onChooseWorkspace}
           />
         )}
 
         <footer className="foot">
-          <span className="foot-credit">Auto-syncs from the live timetable sheet every few minutes</span>
+          <span className="foot-credit">{exploringPgp1 ? "Your timetable will be available after course allocation." : "Auto-syncs from the live timetable sheet every few minutes"}</span>
           <span className="foot-credit">Built with <span className="foot-heart">♥</span> by <a href="https://www.linkedin.com/in/rakesh-kumar-behera-rk821604/" target="_blank" rel="noopener noreferrer" className="foot-credit-name">Rakesh</a></span>
         </footer>
 
@@ -4470,6 +4516,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
 }
 
 const DOMAIN_BLOCKED_KEY = "pgp2.domain-blocked";
+const LAST_COHORT_KEY = "pgp2.last-cohort";
 const STORAGE_OWNER_EVENT = "pgp2:storage-owner";
 let inMemoryOwner = null;
 
@@ -4499,7 +4546,7 @@ export default function App() {
   // assume the user is signed in to render the UI instantly. If Clerk finishes
   // verifying and they are actually signed out, it will correctly flip to <Login />.
   const hasCache = !!localStorage.getItem("pgp2-feed-cache");
-  const optimisticSignIn = !isLoaded && hasCache && navigator.onLine === false;
+  const optimisticSignIn = !isLoaded && hasCache && navigator.onLine === false && localStorage.getItem(LAST_COHORT_KEY) !== "PGP1";
   const effectiveIsSignedIn = isLoaded ? isSignedIn : optimisticSignIn;
 
   // Read flag set before the signOut redirect, then clear it immediately
@@ -4512,10 +4559,13 @@ export default function App() {
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !user) return;
     const email = user.primaryEmailAddress?.emailAddress || "";
-    if (!email.toLowerCase().endsWith("@iimsambalpur.ac.in")) {
+    const cohort = studentCohort(email);
+    if (!email.toLowerCase().endsWith("@iimsambalpur.ac.in") || (cohort === "PGP1" && user.primaryEmailAddress?.verification?.status !== "verified")) {
       // Persist flag before signOut() triggers a redirect that wipes React state
       sessionStorage.setItem(DOMAIN_BLOCKED_KEY, "1");
       signOut();
+    } else {
+      try { localStorage.setItem(LAST_COHORT_KEY, cohort || "other"); } catch { }
     }
   }, [isLoaded, isSignedIn, user, signOut]);
 
@@ -4545,7 +4595,18 @@ export default function App() {
   );
 
   if ((!isLoaded && !optimisticSignIn) || (userId && owner !== userId)) return <main className="loading-screen" role="status"><TermFlowLoader variant="splash" size={72} /><p className="loading-label">Opening your workspace…</p></main>;
-  return <AppCore key={userId || "guest"} isSignedIn={effectiveIsSignedIn} isLoaded={isLoaded} signOut={signOut} userId={userId} user={user} />;
+  const core = <AppCore key={userId || "guest"} isSignedIn={effectiveIsSignedIn} isLoaded={isLoaded} signOut={signOut} userId={userId} user={user} />;
+  const renderExplore = options => <AppCore key={`pgp1-explore:${userId}`} isSignedIn={effectiveIsSignedIn} isLoaded={isLoaded} signOut={signOut} userId={null} user={user} exploration={options} onChooseWorkspace={options.onSwitchWorkspace} />;
+  const cohort = studentCohort(user?.primaryEmailAddress?.emailAddress);
+  if (isSignedIn && canChooseWorkspace(user?.primaryEmailAddress?.emailAddress, user?.primaryEmailAddress?.verification?.status)) {
+    return <WorkspaceSelector key={userId} user={user} signOut={signOut} renderExplore={renderExplore} renderSchedule={onChooseWorkspace =>
+      <AppCore key={userId} isSignedIn={effectiveIsSignedIn} isLoaded={isLoaded} signOut={signOut} userId={userId} user={user} onChooseWorkspace={onChooseWorkspace} />} />;
+  }
+  if (isSignedIn && cohort === "PGP1") {
+    if (user?.primaryEmailAddress?.verification?.status !== "verified") return <main className="loading-screen" role="status"><p>A verified institutional email is required.</p></main>;
+    return <Pgp1Workspace key={userId} user={user} signOut={signOut} renderExplore={renderExplore}>{core}</Pgp1Workspace>;
+  }
+  return core;
 }
 
 export function DevApp() {

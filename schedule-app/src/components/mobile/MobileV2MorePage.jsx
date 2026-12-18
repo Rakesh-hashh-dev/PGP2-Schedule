@@ -52,6 +52,9 @@ export default function MobileV2MorePage({
   onFeedback,
   onOpenGuide,
   onSignOut,
+  batchLabel = "PGP2 · 2025–27",
+  onWelcome,
+  onSwitchWorkspace,
 }) {
   const { payload } = useAppControls();
   const groups = mobileV2Groups({ enableFriends, companionEnabled: enableCompanion, wrappedActive }, payload.navigation);
@@ -66,7 +69,7 @@ export default function MobileV2MorePage({
         <div className="mobile-v2-profile-info">
           <strong className="mobile-v2-profile-name">{user?.fullName || user?.firstName || "Student"}</strong>
           <span className="mobile-v2-profile-email">{user?.primaryEmailAddress?.emailAddress || "—"}</span>
-          <span className="mobile-v2-profile-batch">PGP2 · 2025–27</span>
+          <span className="mobile-v2-profile-batch">{batchLabel}</span>
         </div>
       </section>
 
@@ -87,13 +90,13 @@ export default function MobileV2MorePage({
         </MoreSection>
       ))}
 
-      <MoreSection title="Export">
+      {onOpenCalendar && <MoreSection title="Export">
         <MoreRow Icon={Download} label="Add to calendar" detail="Export classes and exams" onClick={onOpenCalendar} />
-      </MoreSection>
+      </MoreSection>}
 
       <MoreSection title="Settings">
         <MoreRow Icon={SlidersHorizontal} label="Filter subjects" detail="Choose what appears" onClick={onFilter} />
-        <MoreRow Icon={Settings2} label="Edit setup" detail="Courses and sections" onClick={onEditSetup} />
+        {onEditSetup && <MoreRow Icon={Settings2} label="Edit setup" detail="Courses and sections" onClick={onEditSetup} />}
         {showAdmin && <MoreRow navId="admin" Icon={Shield} label="Admin tools" detail="Manage TermFlow" onClick={() => onNavigate("admin")}  />}
       </MoreSection>
 
@@ -104,6 +107,8 @@ export default function MobileV2MorePage({
       </MoreSection>
 
       <MoreSection title="Account">
+        {onWelcome && <MoreRow Icon={BookOpen} label="Welcome page" onClick={onWelcome} />}
+        {onSwitchWorkspace && <MoreRow Icon={Settings2} label="Switch workspace" onClick={onSwitchWorkspace} />}
         <MoreRow Icon={LogOut} label="Sign out" danger onClick={onSignOut} />
       </MoreSection>
     </div>

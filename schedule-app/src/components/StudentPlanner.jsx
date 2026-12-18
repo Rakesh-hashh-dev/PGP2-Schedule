@@ -331,23 +331,25 @@ export default function StudentPlanner({
   section = "schedule", onSectionChange, leavePlanner,
   userId, userName, onOpenBidFlow, onSplitDraft, placementsEnabled = true,
   onFocusComplete, focusXp = 0,
+  exploration = false,
 }) {
   const [tab, setTab] = useState("brief");
-  const [assignments, setAssignments] = useState(() => loadAssignments());
-  const [placements, setPlacements] = useState(() => loadPlacements());
+  const [assignments, setAssignments] = useState(() => exploration ? {} : loadAssignments());
+  const [placements, setPlacements] = useState(() => exploration ? [] : loadPlacements());
   const { payload } = useAppControls();
-  const [misses, setMissesState] = useState(() => loadObject(MISSES_KEY));
-  const [effort, setEffortState] = useState(() => loadObject(EFFORT_KEY));
-  const [budgetMinutes, setBudgetState] = useState(loadBudget);
+  const [misses, setMissesState] = useState(() => exploration ? {} : loadObject(MISSES_KEY));
+  const [effort, setEffortState] = useState(() => exploration ? {} : loadObject(EFFORT_KEY));
+  const [budgetMinutes, setBudgetState] = useState(() => exploration ? 120 : loadBudget());
 
   useEffect(() => {
+    if (exploration) return;
     const refresh = () => { setAssignments(loadAssignments()); setPlacements(loadPlacements()); };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, []);
+  }, [exploration]);
 
   const todayISO = ymd(now);
-  const placementDeadlines = placementsEnabled ? upcomingDeadlines(placements, todayISO, 7).slice(0, 4) : [];
+  const placementDeadlines = placementsEnabled && !exploration ? upcomingDeadlines(placements, todayISO, 7).slice(0, 4) : [];
   const biddingMilestones = onOpenBidFlow ? bidflowMilestones(payload.bidflow).filter(item => item.date >= todayISO) : [];
 
   const forecast = useMemo(() => buildAttendanceForecast({ allClasses: visible, enrolled, attendance, legend, now, plannedMisses: misses }), [visible, enrolled, attendance, legend, now, misses]);
@@ -357,12 +359,13 @@ export default function StudentPlanner({
   const insights = useMemo(() => buildPlannerInsights({ visible, assignments, attendanceForecast: forecast, now }), [visible, assignments, forecast, now]);
   const week = useMemo(() => buildWeeklyPlanner({ visible, assignments, effort, now }), [visible, assignments, effort, now]);
 
-  const setMisses = (code, value) => setMissesState((current) => { const next = { ...current, [code]: value }; saveObject(MISSES_KEY, next); return next; });
-  const setEffort = (id, value) => setEffortState((current) => { const next = { ...current, [id]: value }; saveObject(EFFORT_KEY, next); return next; });
-  const setBudgetMinutes = (value) => { setBudgetState(value); saveObject(BUDGET_KEY, value); };
+  const setMisses = (code, value) => setMissesState((current) => { const next = { ...current, [code]: value }; if (!exploration) saveObject(MISSES_KEY, next); return next; });
+  const setEffort = (id, value) => setEffortState((current) => { const next = { ...current, [id]: value }; if (!exploration) saveObject(EFFORT_KEY, next); return next; });
+  const setBudgetMinutes = (value) => { setBudgetState(value); if (!exploration) saveObject(BUDGET_KEY, value); };
   const navigate = (view, plannerTab) => { if (plannerTab) setTab(plannerTab); else onNavigate(view); };
   const openChange = (change) => change?.date ? onOpenChange(change) : onNavigate("notifications");
   const handleSectionKey = (event) => {
+    if (exploration) return;
     const keys = ["schedule", "leave", "travel"];
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
@@ -383,19 +386,19 @@ export default function StudentPlanner({
         <div><span className="planner-kicker"><Sparkles size={14} /> PERSONAL PLANNER</span><h1>Your academic command centre</h1><p>Today’s priorities, attendance scenarios, workload, leave plans and campus cab pooling—built from your existing TermFlow data.</p></div>
         <div className={`planner-live-pill${isOffline ? " is-offline" : ""}`} title={scheduleStatus?.detail}>{isOffline ? <CloudOff size={14} /> : <Cloud size={14} />}{scheduleStatus?.label || "Saved timetable"}</div>
       </header>
-      <BidFlowEntry showBeforePublish onOpen={onOpenBidFlow} />
+      {(!exploration || onOpenBidFlow) && <BidFlowEntry showBeforePublish onOpen={onOpenBidFlow} />}
       <nav className="planner-tabs planner-primary-tabs" aria-label="Planner" role="tablist">
-        {[["schedule", "Schedule", CalendarDays], ["leave", "Leave Planner", CalendarOff], ["travel", "Travel & Pool", Bus]].map(([id, label, Icon]) => (
+        {[["schedule", "Schedule", CalendarDays], ["leave", "Leave Planner", CalendarOff], ["travel", "Travel & Pool", Bus]].filter(([id]) => !exploration || id === 'schedule').map(([id, label, Icon]) => (
           <button key={id} id={`planner-tab-${id}`} type="button" role="tab" tabIndex={section === id ? 0 : -1} aria-selected={section === id} aria-controls={`planner-panel-${id}`} className={section === id ? "is-active" : ""} onClick={() => onSectionChange(id)} onKeyDown={handleSectionKey}><Icon size={16} />{label}</button>
         ))}
       </nav>
       <PlannerActivity mode={section === "schedule" ? "visible" : "hidden"}>
       <div id="planner-panel-schedule" role="tabpanel" aria-labelledby="planner-tab-schedule">
-      <nav className="planner-tabs" aria-label="Schedule planning sections">{TABS.map(([id, label, Icon]) => (
+      <nav className="planner-tabs" aria-label="Schedule planning sections">{TABS.filter(([id]) => !exploration || id !== 'sync').map(([id, label, Icon]) => (
         <button key={id} className={tab === id ? "is-active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}><Icon size={16} />{label}</button>
       ))}</nav>
       <div className="planner-content">
-        {tab === "brief" && <FocusTimerCard onComplete={onFocusComplete} xpPerSession={focusXp} />}
+        {tab === "brief" && !exploration && <FocusTimerCard onComplete={onFocusComplete} xpPerSession={focusXp} />}
         {tab === "brief" && <BriefTab brief={brief} legend={legend} week={week} budgetMinutes={budgetMinutes} setBudgetMinutes={setBudgetMinutes} onNavigate={navigate} onOpenChange={openChange} onOpenAssignment={onOpenAssignment} placementDeadlines={placementDeadlines} biddingMilestones={biddingMilestones} onOpenBidFlow={onOpenBidFlow} />}
         {tab === "forecast" && <ForecastTab forecast={forecast} setMisses={setMisses} />}
         {tab === "workload" && <WorkloadTab tasks={tasks} freeWindows={freeWindows} effort={effort} setEffort={setEffort} onNavigate={navigate} />}
@@ -411,11 +414,11 @@ export default function StudentPlanner({
         <Suspense fallback={<div className="planner-empty" role="status">Loading Leave Planner…</div>}>{leavePlanner}</Suspense>
       </div>
       </PlannerActivity>
-      <PlannerActivity mode={section === "travel" ? "visible" : "hidden"}>
+      {!exploration && <PlannerActivity mode={section === "travel" ? "visible" : "hidden"}>
       <div id="planner-panel-travel" role="tabpanel" aria-labelledby="planner-tab-travel">
         <CampusTravelBoard userId={userId} userName={userName} onSplitDraft={onSplitDraft} />
       </div>
-      </PlannerActivity>
+      </PlannerActivity>}
     </div>
   );
 }

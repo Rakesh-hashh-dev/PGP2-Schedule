@@ -100,7 +100,7 @@ function WorkloadRhythm({ course, now, estimates, onOpenTask }) {
   </section>;
 }
 
-export default function CourseHub({ allClasses = [], enrolled = {}, legend = {}, attendance = {}, now = new Date(), termNumber = "current", onOpenBidFlow, isOffline, isArchived = false, selectedCode, onSelectCode, onOpenSchedule, onNavigate, onOpenTask, v2Navigation, notesSync }) {
+export default function CourseHub({ allClasses = [], enrolled = {}, legend = {}, attendance = {}, now = new Date(), termNumber = "current", onOpenBidFlow, isOffline, isArchived = false, selectedCode, onSelectCode, onOpenSchedule, onNavigate, onOpenTask, v2Navigation, notesSync, awaitingAllocation = false }) {
   const [assignments, setAssignments] = useState(loadAssignments);
   const items = useTodayCourseNotes();
   const [query, setQuery] = useState("");
@@ -151,7 +151,7 @@ export default function CourseHub({ allClasses = [], enrolled = {}, legend = {},
   if (!course) return <div className="course-hub">
     {v2Navigation && <MobileV2Breadcrumbs view="courseHub" {...v2Navigation} />}
     <header className="ch-overview-head"><span className="ch-eyebrow">YOUR TERM, BY COURSE</span><h1>Courses</h1><p>Classes, work and progress brought together for each subject.</p></header>
-    <BidFlowEntry onOpen={onOpenBidFlow} />
+    {(!awaitingAllocation || onOpenBidFlow) && <BidFlowEntry onOpen={onOpenBidFlow} />}
     <label className="ch-search"><Search size={17} /><input aria-label="Search courses" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a course" /></label>
     {courses.length ? visibleCourses.length ? <div className="ch-course-grid">{visibleCourses.map((item) => {
       const attention = isArchived ? null : courseAttention(item, now);
@@ -162,7 +162,7 @@ export default function CourseHub({ allClasses = [], enrolled = {}, legend = {},
         {attention && <span className="ch-attention">{attention.detail}</span>}
         <div className="ch-course-card-stats"><span>{item.nextClass ? dateLabel(item.nextClass.date) : "—"}<b>Next class</b></span><span>{item.openTasks.length}<b>Open tasks</b></span><span>{item.stats.pct == null ? "—" : `${item.stats.pct}%`}<b>Attendance</b></span></div><span className="ch-card-open" aria-hidden="true"><ArrowRight size={16} /></span>
       </button>;
-    })}</div> : <Empty title="No matching courses" text="Try another name or course code." action={<button type="button" className="ch-empty-action" onClick={() => setQuery("")}>Clear search</button>} /> : <Empty title="Your courses will appear here" text="Complete setup to see classes, work and progress by subject." />}
+    })}</div> : <Empty title="No matching courses" text="Try another name or course code." action={<button type="button" className="ch-empty-action" onClick={() => setQuery("")}>Clear search</button>} /> : <Empty title="Your courses will appear here" text={awaitingAllocation ? "Classes, work and progress will appear after your cohort’s official allocation." : "Complete setup to see classes, work and progress by subject."} />}
   </div>;
 
   return <div className="course-hub ch-detail" key={course.code}>

@@ -28,6 +28,17 @@ body.premium-mode :is(.bidflow-overlay, .bidflow-page, .bf-admin, .bidflow-entry
   box-shadow: var(--tf-surface-shadow);
 }
 .bidflow-entry[data-availability="waiting"] { border-color: var(--bf-line); }
+.bidflow-entry[data-allocation-pending] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.bidflow-entry[data-allocation-pending] .bf-entry-copy { flex: 1 1 205px; min-width: 0; }
+.bidflow-entry[data-allocation-pending] .bf-primary { flex: 0 0 auto; margin-inline-start: auto; min-height: 44px; }
+@media (max-width: 480px) {
+  .bidflow-entry[data-allocation-pending] .bf-primary { flex: 1 1 100%; margin-inline-start: 0; justify-content: center; }
+}
 .bidflow-entry h2, .bf-admin-head h2 {
   margin: 0;
   font: 700 1.05rem/1.25 var(--display);
@@ -89,6 +100,19 @@ body.premium-mode .bidflow-overlay { backdrop-filter: blur(5px); }
   margin-bottom: 12px;
 }
 .bidflow-page-content { display: grid; gap: 14px; }
+.bf-account { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.bf-account span { color: var(--bf-muted); font-size: .8rem; }
+.bf-account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.bf-workspace-selector { max-width: 720px; min-height: 100dvh; display: grid; align-content: center; gap: 24px; }
+.bf-workspace-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bf-workspace-header h1 { margin: 0; font: 800 clamp(1.6rem, 5vw, 2.3rem)/1.15 var(--display); }
+.bf-workspace-header p { color: var(--bf-muted); margin: 6px 0 0; overflow-wrap: anywhere; }
+.bf-workspace-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.bf-workspace-option { display: grid; justify-items: start; gap: 16px; padding: 24px; text-align: left; color: var(--bf-ink); background: var(--bf-card); border: 1px solid var(--bf-accent-border); border-radius: var(--bf-radius); cursor: pointer; }
+.bf-workspace-option strong { font: 750 1.35rem/1.2 var(--display); }
+.bf-workspace-option span { color: var(--bf-muted); }
+.bf-workspace-option svg { color: var(--bf-accent); }
+.bf-workspace-option:hover, .bf-workspace-option:focus-visible { border-color: var(--bf-accent); background: var(--bf-tint); }
 .bidflow-page-content > .bf-heading {
   border: 1px solid var(--bf-accent-border);
   border-radius: var(--bf-radius);

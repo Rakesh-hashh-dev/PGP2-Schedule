@@ -394,7 +394,7 @@ function CourseCountdown({ courses, allClasses, enrolled, attendance, now }) {
   );
 }
 
-export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, allCodes, now, termNumber, termStart, termEnd, attendance, onOpenCalendarExport, onOpenCourse }) {
+export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, allCodes, now, termNumber, termStart, termEnd, attendance, onOpenCalendarExport, onOpenCourse, awaitingAllocation = false }) {
   const codes = Object.keys(enrolled || {});
   const [cdView, setCdView] = useState("list"); // "list" | "calendar"
   const [examFilter, setExamFilter] = useState("mine"); // "mine" | "all"
@@ -492,7 +492,7 @@ export default React.memo(function ExamsPanel({ allClasses, enrolled, legend, al
     return (
       <div className="exam-page">
         <div className="exam-head"><h1>Exams & Credits</h1></div>
-        <EmptyState icon={GraduationCap} title="No courses enrolled" sub="Complete setup first — your exams and credits will show up here." />
+        <EmptyState icon={GraduationCap} title="No courses enrolled" sub={awaitingAllocation ? "Your exams and credits will appear after your cohort’s course allocation." : "Complete setup first — your exams and credits will show up here."} />
       </div>
     );
   }

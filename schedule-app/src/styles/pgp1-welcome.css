@@ -1,0 +1,38 @@
+.pgp1-welcome-page { width: min(1100px, calc(100% - 32px)); margin: 0 auto; padding: 22px 0 38px; display: grid; gap: 22px; color: var(--text); font-family: var(--body); }
+.pgp1-welcome-bar, .pgp1-welcome-actions, .pgp1-wordmark { display: flex; align-items: center; gap: 10px; }
+.pgp1-welcome-bar { flex-wrap: wrap; justify-content: space-between; }
+.pgp1-welcome-actions { flex-wrap: wrap; }
+.pgp1-wordmark { min-width: 0; }
+.pgp1-wordmark img { width: 36px; height: 36px; flex: none; }
+.pgp1-wordmark strong { display: block; font: 800 1.2rem/1.2 var(--display); }
+.pgp1-wordmark span { display: block; margin-top: 3px; font-size: .8rem; color: var(--muted); }
+.pgp1-welcome-intro h1 { margin: 0; font: 800 clamp(1.85rem, 4vw, 2.7rem)/1.12 var(--display); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.pgp1-welcome-intro p, .pgp1-bidflow-hero p, .pgp1-explore-callout p, .pgp1-feature-card p { color: var(--muted); line-height: 1.5; margin: 7px 0 0; font-size: .9rem; }
+.pgp1-welcome-intro p { max-width: 720px; }
+.pgp1-bidflow-hero, .pgp1-explore-callout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; border: 1px solid color-mix(in srgb, var(--violet) 35%, var(--border)); border-radius: var(--tf-surface-radius, 18px); padding: clamp(16px, 3vw, 28px); background: linear-gradient(115deg, var(--violet-dim), transparent 75%), var(--card); box-shadow: var(--tf-surface-shadow); }
+.pgp1-bidflow-symbol { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; background: var(--card-hi); border: 1px solid var(--border); color: var(--violet); }
+.pgp1-bidflow-hero h2, .pgp1-explore-callout h2, .pgp1-feature-section h2 { margin: 0; font: 750 clamp(1.12rem, 2.5vw, 1.4rem)/1.25 var(--display); }
+.pgp1-bidflow-hero .pgp1-catalog-notice { color: var(--text); font-size: .8rem; }
+.pgp1-welcome-primary, .pgp1-welcome-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border-radius: 10px; padding: 9px 13px; font: 650 .86rem var(--body); cursor: pointer; }
+.pgp1-welcome-primary { background: #5744bb; color: #fff; border: 1px solid #5744bb; }
+.pgp1-welcome-primary:hover { background: #4735a5; }
+.pgp1-welcome-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+.pgp1-welcome-secondary:hover { border-color: var(--violet); }
+.pgp1-feature-section { display: grid; gap: 12px; }
+.pgp1-welcome-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.pgp1-feature-card { display: flex; align-items: flex-start; gap: 12px; min-width: 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--tf-surface-radius, 14px); padding: 15px; }
+.pgp1-feature-card > svg { color: var(--violet); flex: none; }
+.pgp1-feature-card h3 { margin: 0; font: 700 .96rem/1.3 var(--display); }
+.pgp1-feature-card p { margin-top: 3px; font-size: .79rem; }
+.pgp1-explore-callout { grid-template-columns: minmax(0, 1fr) auto; background: var(--card); border-color: var(--border); }
+.pgp1-welcome-page button:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+@media (max-width: 650px) {
+  .pgp1-welcome-page { gap: 18px; width: calc(100% - 24px); padding-top: 14px; }
+  .pgp1-bidflow-hero { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+  .pgp1-bidflow-hero .pgp1-welcome-primary { grid-column: 1 / -1; }
+  .pgp1-bidflow-symbol { width: 44px; height: 44px; border-radius: 12px; }
+  .pgp1-bidflow-symbol svg { width: 25px; }
+  .pgp1-explore-callout { grid-template-columns: 1fr; }
+  .pgp1-welcome-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pgp1-feature-card { flex-direction: column; gap: 8px; padding: 12px; }
+}

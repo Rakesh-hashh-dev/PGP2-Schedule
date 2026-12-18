@@ -117,6 +117,6 @@ export function ScheduleStatus({ status, isOffline, syncing, onRetry }) {
   return <div className={`schedule-status${status.failed ? " is-error" : ""}`} role="status">
     {isOffline ? <CloudOff size={16} /> : <RefreshCw size={16} className={syncing ? "spin-icon" : ""} />}
     <span><strong>{status.label}</strong><small>{status.detail}</small></span>
-    {!isOffline && !syncing && <button type="button" onClick={onRetry}>Retry</button>}
+    {!isOffline && !syncing && onRetry && <button type="button" onClick={onRetry}>Retry</button>}
   </div>;
 }

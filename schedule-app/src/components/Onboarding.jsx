@@ -82,14 +82,19 @@ export default function Onboarding({ legend, sectionsByCode, onDone, initialPick
     if (!onPullFromSheet) return;
     setPulling(true);
     setPullMsg(null);
-    const allocation = await onPullFromSheet();
-    setPulling(false);
-    if (!allocation || Object.keys(allocation).length === 0) {
-      setPullMsg({ ok: false, text: "No allocation found for your account." });
-      return;
+    try {
+      const allocation = await onPullFromSheet();
+      if (!allocation || Object.keys(allocation).length === 0) {
+        setPullMsg({ ok: false, text: "No allocation found for your account." });
+        return;
+      }
+      setPicked(allocation);
+      setPullMsg({ ok: true, text: `Filled ${Object.keys(allocation).length} subjects from timetable.` });
+    } catch (error) {
+      setPullMsg({ ok: false, text: error.message || 'Unable to retrieve your allocation.' });
+    } finally {
+      setPulling(false);
     }
-    setPicked(allocation);
-    setPullMsg({ ok: true, text: `Filled ${Object.keys(allocation).length} subjects from timetable.` });
   }
 
   const toggle = (code) => setPicked((p) => {

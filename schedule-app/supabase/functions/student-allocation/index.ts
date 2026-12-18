@@ -52,9 +52,17 @@ Deno.serve(async (req) => {
       return json({ error: "A verified primary email is required" }, 403);
     }
 
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(primary.email_address.trim().toLowerCase()));
-    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const email = primary.email_address.trim().toLowerCase();
     const db = createClient(url, serviceKey);
+    if (email.startsWith("mba26") && email.endsWith("@iimsambalpur.ac.in")) {
+      const { data: role, error: roleError } = await db.from("admins").select("role,expires_at").eq("user_id", userId).maybeSingle();
+      if (roleError) return json({ error: "Allocation unavailable" }, 503);
+      if (!role?.role || (role.expires_at && Date.parse(role.expires_at) <= Date.now())) {
+        return json({ error: "Timetable allocation is unavailable for your cohort" }, 403);
+      }
+    }
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email));
+    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
     const { data, error } = await db.from("student_allocation_rosters")
       .select(`allocation:allocations->${hash},source_version`).eq("term_start", termStart).maybeSingle();
     if (error || !data) return json({ error: "Allocation unavailable" }, 503);
