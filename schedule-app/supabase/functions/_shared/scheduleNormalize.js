@@ -60,6 +60,19 @@ export function cleanRoom(c) {
   return room;
 }
 
+// Keep an explicit live room. A matching date, course, section and slot in
+// the bundled timetable can fill a room that the live feed omitted.
+export function backfillScheduleRooms(rows, fallbackRows) {
+  if (!rows.some(row => row && !row.room)) return rows;
+  const key = row => [row.date, row.code, row.section, row.slot].join("|");
+  const rooms = new Map(fallbackRows.filter(row => row.room).map(row => [key(row), row.room]));
+  return rows.map(row => {
+    if (!row || row.room) return row;
+    const savedRoom = rooms.get(key(row));
+    return savedRoom ? { ...row, room: savedRoom } : row;
+  });
+}
+
 // A feed "class" whose code isn't a real course (not in the legend) isn't a
 // class — the sheet has full-day festival/event banners (NUAKHAI, Dussehra,
 // Foundation Day, …) and the occasional stray token in a slot. Multi-letter
@@ -114,10 +127,12 @@ export function combinedSectionCodes(allocations) {
 
 // Normalise raw feed rows. `legend` is the feed LEGEND (code → course); when it
 // is empty (e.g. an old cache without it) unknown-code reclassification is
-// skipped rather than dropping every class. `decorate(c)` lets the app add
-// presentation fields (area) without this module knowing about them.
-export function normalizeClasses(rawClasses, { legend = {}, allocations = [], decorate } = {}) {
-  const combinedCodes = combinedSectionCodes(allocations);
+// skipped rather than dropping every class. `decorate(c, source)` lets callers
+// add presentation fields or retain an identity from the original feed row.
+export function normalizeClasses(rawClasses, { legend = {}, combinedSections, allocations = [], decorate } = {}) {
+  const combinedCodes = Array.isArray(combinedSections)
+    ? new Set(combinedSections.filter(code => SINGLE_SECTION_CODES.has(code)))
+    : combinedSectionCodes(allocations);
   const canReclassify = Object.keys(legend || {}).length > 0;
   const seenCombined = new Set();
   const classes = [];
@@ -137,7 +152,7 @@ export function normalizeClasses(rawClasses, { legend = {}, allocations = [], de
       seenCombined.add(key);
     }
     const row = { ...c, faculty: cleanFaculty(c.faculty), room: cleanRoom(c) };
-    classes.push(decorate ? decorate(row) : row);
+    classes.push(decorate ? decorate(row, rawClasses[i]) : row);
   }
   return classes;
 }

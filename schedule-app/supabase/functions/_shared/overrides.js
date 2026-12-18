@@ -42,15 +42,16 @@ export function restoreCancelledOverride(override) {
   return Object.keys(rest).some(key => !["modifiedAt", "modifiedBy"].includes(key)) ? rest : null;
 }
 
-export function applyClassOverrides(classes, overrides = {}) {
+export function applyClassOverrides(classes, overrides = {}, { includeAddedKey = false, includeOriginalStart = false } = {}) {
   const updated = classes.map(c => {
     const override = lookupOverride(overrides[c.date], c);
     if (!override) return c;
     const row = { ...c, ...override };
+    if (includeOriginalStart && typeof c.start === "string") row._originalStart = c.start;
     if (row.type === "cancelled" && override.name?.startsWith("Cancelled:")) row.name = c.name;
     return row;
   });
-  return [...updated, ...buildOverrideAdds(overrides, classes)]
+  return [...updated, ...buildOverrideAdds(overrides, classes, { includeKey: includeAddedKey, includeOriginalStart })]
     .filter(c => c.type !== "cancelled" || cancellationVisibility(c) !== "hide");
 }
 
@@ -117,7 +118,7 @@ export function classMatchesKey(c, { ident, section, start }) {
 // term swap); resurrecting it as a class would wrongly count toward attendance,
 // so it is dropped. A cancelled admin-created class keeps its title and times,
 // so it can still be displayed (or restored), unlike an orphan cancellation.
-export function buildOverrideAdds(overrides, classes, { includeHidden = false } = {}) {
+export function buildOverrideAdds(overrides, classes, { includeHidden = false, includeKey = includeHidden, includeOriginalStart = false } = {}) {
   const added = [];
   Object.keys(overrides || {}).forEach((date) => {
     Object.keys(overrides[date]).forEach((key) => {
@@ -138,7 +139,8 @@ export function buildOverrideAdds(overrides, classes, { includeHidden = false } 
         end: ovr.end || "",
         type: ovr.type || "class",
         ...(ovr.type === "cancelled" ? { cancellationVisibility: cancellationVisibility(ovr), cancelledType: ovr.cancelledType } : {}),
-        ...(includeHidden ? { _ovrKey: key } : {}),
+        ...(includeKey ? { _ovrKey: key } : {}),
+        ...(includeOriginalStart && parsed.start ? { _originalStart: parsed.start } : {}),
       });
     });
   });

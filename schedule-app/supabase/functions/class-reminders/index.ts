@@ -18,8 +18,9 @@ import { isServiceRole, hasLegacySecret } from '../_shared/auth.ts';
 import { scheduleNoticeCovered } from '../_shared/scheduleNoticeCoverage.js';
 import { classReminderCopy, dailySummaryCopy, scheduleNoticeCopy, meetupReminderCopy, freeNudgeCopy } from '../_shared/notificationCopy.js';
 import { diwaliGreetingRows } from '../_shared/diwali.js';
-import { normalizeClasses, END_TERM_WINDOW } from '../_shared/scheduleNormalize.js';
+import { combinedSectionCodes, normalizeClasses } from '../_shared/scheduleNormalize.js';
 import { applyClassOverrides, parseOverrideKey } from '../_shared/overrides.js';
+import { backfillBundledScheduleRooms } from '../../../src/lib/scheduleSnapshotRooms.js';
 
 const LEADS = [15, 30, 60];
 // How far back a trigger moment may be and still fire. Wider than the 5-min cron
@@ -77,6 +78,7 @@ function istToUTCISO(dateISO: string, hhmm?: string) {
 type Cls = {
   date: string; code: string; section: string; name?: string;
   room?: string; start?: string; end?: string; type?: string; session?: string; faculty?: string;
+  _originalStart?: string;
 };
 
 Deno.serve(async (req) => {
@@ -111,8 +113,8 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     .toISOString().slice(0, 10);
 
   // ── 1. Today's schedule: live feed, fall back to cached copy ──────────────
-  // LEGEND/STUDENTS ride along so the normalisation below matches the app.
-  let feed: { CLASSES: Cls[]; LEGEND?: Record<string, unknown>; STUDENTS?: Record<string, Record<string, string>> } | null = null;
+  // Cache timetable metadata used by normalization, with no individual allocations.
+  let feed: { CLASSES: Cls[]; LEGEND?: Record<string, unknown>; COMBINED_SECTIONS?: string[] } | null = null;
   const feedUrl = Deno.env.get("FEED_URL");
   if (feedUrl) {
     try {
@@ -121,10 +123,12 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.CLASSES) && data.CLASSES.length > 0) {
-          feed = { CLASSES: data.CLASSES, LEGEND: data.LEGEND || {}, STUDENTS: data.STUDENTS };
+          const combinedSections = Array.isArray(data.COMBINED_SECTIONS) ? data.COMBINED_SECTIONS
+            : data.STUDENTS ? [...combinedSectionCodes(Object.values(data.STUDENTS))] : undefined;
+          feed = { CLASSES: backfillBundledScheduleRooms(data.CLASSES), LEGEND: data.LEGEND || {}, COMBINED_SECTIONS: combinedSections };
           await supabase.from("schedule_cache").upsert({
             id: "latest",
-            payload: { CLASSES: data.CLASSES, LEGEND: data.LEGEND || {} },
+            payload: feed,
             fetched_at: new Date().toISOString(),
           });
         }
@@ -133,7 +137,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
   }
   if (!feed) {
     const { data: cached } = await supabase.from("schedule_cache").select("payload").eq("id", "latest").maybeSingle();
-    if (cached?.payload?.CLASSES) feed = { CLASSES: cached.payload.CLASSES, LEGEND: cached.payload.LEGEND || {} };
+    if (Array.isArray(cached?.payload?.CLASSES)) feed = { CLASSES: backfillBundledScheduleRooms(cached.payload.CLASSES), LEGEND: cached.payload.LEGEND || {}, COMBINED_SECTIONS: cached.payload.COMBINED_SECTIONS };
   }
   if (!feed) return { skipped: "no schedule available (feed down, cache empty)" };
 
@@ -153,19 +157,22 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
 
   // ── 2. Normalise exactly like the app (src/lib/sheet.js): breaks, festival
   // banners, guest-session repair, single-section courses, end-term exams.
-  const allocations = feed.STUDENTS
-    ? Object.values(feed.STUDENTS)
-    : (profiles || []).map((p) => p.courses || {});
-  const classes = normalizeClasses(feed.CLASSES, { legend: feed.LEGEND || {}, allocations }) as Cls[];
+  const allocations = feed.COMBINED_SECTIONS ? [] : (profiles || []).map((p) => p.courses || {});
+  const classes = normalizeClasses(feed.CLASSES, { legend: feed.LEGEND || {}, combinedSections: feed.COMBINED_SECTIONS, allocations }) as Cls[];
 
   // ── 3. Apply admin class overrides (cancel / room / time / admin-added) ───
   // Same code path as the app: session + legacy keys, admin-added classes, and
   // hidden cancellations dropped. Shown cancellations keep type "cancelled".
-  const { data: sysConfig } = await supabase.from("system_config").select("flags").eq("id", "global").maybeSingle();
-  const allOverrides = sysConfig?.flags?.classOverrides || {};
+  const { data: sysConfig, error: configError } = await supabase.from("system_config").select("flags").eq("id", "global").maybeSingle();
+  const flags = sysConfig?.flags;
+  const configAvailable = !configError && flags && typeof flags === "object" && !Array.isArray(flags)
+    && (flags.classOverrides == null || (typeof flags.classOverrides === "object" && !Array.isArray(flags.classOverrides)));
+  if (!configAvailable) console.error("class-reminders: skipping config-dependent notifications —", configError?.message || "invalid or missing published config");
+  const allOverrides = configAvailable ? flags.classOverrides || {} : {};
   // Only today's overrides are passed, so admin-added rows are today's too.
-  const effectiveToday = (applyClassOverrides(classes.filter((c) => c.date === dateISO), { [dateISO]: allOverrides[dateISO] || {} }) as Cls[])
-    .filter((c) => c.type !== "cancelled");
+  const effectiveToday = configAvailable
+    ? (applyClassOverrides(classes.filter((c) => c.date === dateISO), { [dateISO]: allOverrides[dateISO] || {} }, { includeOriginalStart: true }) as Cls[]).filter((c) => c.type !== "cancelled")
+    : [];
 
   // ── 3b. Classes whose start hits a lead window this run ───────────────────
   const dueByLead: Record<number, Cls[]> = {};
@@ -210,7 +217,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
   // ── 5b. Morning summaries due this run (per-user summary_time) ────────────
   type SummaryJob = { userId: string; title: string; body: string };
   const summaryJobs: SummaryJob[] = [];
-  for (const profile of profiles || []) {
+  for (const profile of configAvailable ? profiles || [] : []) {
     if (!subscribed.has(profile.user_id)) continue;
     const pref = prefByUser.get(profile.user_id);
     if (!pref?.daily_summary) continue;
@@ -244,15 +251,101 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     summaryJobs.push({ userId: profile.user_id, ...dailySummaryCopy({ classes: mine, exams: examsToday, assignments: dueToday, specialDay }) });
   }
 
+  // ── 5b'. After-class attendance check-in (opt-in: prefs.attendance_check.push)
+  // Fires once when a class ends, with Present/Absent push actions. Skipped for
+  // exams, when attendance is switched off, and for sessions already marked.
+  // The session key mirrors src/lib/attendance.js sessionKey() on the effective
+  // (post-override) class, so the push marks exactly the row the app shows.
+  type AttendJob = { userId: string; cls: Cls; key: string };
+  const attendJobs: AttendJob[] = [];
+  const attendanceOn = configAvailable && flags?.enableAttendance !== false;
+  const isExamLike = (c: Cls) => c.type === "exam"
+    || /\b(mid|end)\s*-?\s*term\b|\bexam\b/i.test(`${c.session || ""} ${c.name || ""}`);
+  const endedNow = attendanceOn ? effectiveToday.filter((c) => {
+    if ((c.type && c.type !== "class") || isExamLike(c)) return false;
+    const endMin = toMin(c.end);
+    return endMin !== null && endMin <= nowMin && nowMin < endMin + LOOKBACK_MIN;
+  }) : [];
+  if (endedNow.length) {
+    for (const profile of profiles || []) {
+      if (!subscribed.has(profile.user_id)) continue;
+      if (prefByUser.get(profile.user_id)?.prefs?.attendance_check?.push !== true) continue;
+      for (const cls of endedNow) {
+        const enrolledSection = profile.courses?.[cls.code];
+        if (!enrolledSection) continue;
+        if (!(cls.section === "Single" || cls.section === "All" || enrolledSection === cls.section)) continue;
+        attendJobs.push({ userId: profile.user_id, cls, key: `${cls.date}_${cls.start}_${cls.code}_${cls.section}` });
+      }
+    }
+  }
+  if (attendJobs.length) {
+    // Drop sessions the student already marked (best effort: on error, send anyway).
+    const { data: marked } = await supabase.from("attendance").select("user_id, session_key")
+      .in("user_id", [...new Set(attendJobs.map((j) => j.userId))])
+      .in("session_key", [...new Set(attendJobs.map((j) => j.key))]);
+    const done = new Set((marked || []).map((m: { user_id: string; session_key: string }) => `${m.user_id}|${m.session_key}`));
+    for (let i = attendJobs.length - 1; i >= 0; i--) {
+      if (done.has(`${attendJobs[i].userId}|${attendJobs[i].key}`)) attendJobs.splice(i, 1);
+    }
+  }
+
+  // ── 5b''. Sunday "your week" digest (opt-in: prefs.weekly_digest.push) ─────
+  // Sunday 19:00 IST: the coming Mon–Sat's classes per day, the first class,
+  // plus exams and assignments due that week. One per user per week (dedup).
+  type WeeklyJob = { userId: string; title: string; body: string; weekStart: string };
+  const weeklyJobs: WeeklyJob[] = [];
+  const WEEKLY_AT = 19 * 60;
+  const isSunday = new Date(`${dateISO}T00:00:00Z`).getUTCDay() === 0;
+  if (configAvailable && isSunday && WEEKLY_AT <= nowMin && nowMin < WEEKLY_AT + LOOKBACK_MIN) {
+    const days = Array.from({ length: 6 }, (_, i) => new Date(new Date(`${dateISO}T00:00:00Z`).getTime() + (i + 1) * 86400_000).toISOString().slice(0, 10));
+    const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const weekOverrides = Object.fromEntries(days.map((d) => [d, allOverrides[d] || {}]));
+    const week = (applyClassOverrides(classes.filter((c) => days.includes(c.date)), weekOverrides) as Cls[])
+      .filter((c) => c.type !== "cancelled");
+    const mineFor = (courses: Record<string, unknown> | undefined, c: Cls) => {
+      const s = courses?.[c.code];
+      return !!s && (c.section === "Single" || c.section === "All" || !c.section || s === c.section);
+    };
+    for (const profile of profiles || []) {
+      if (!subscribed.has(profile.user_id)) continue;
+      if (prefByUser.get(profile.user_id)?.prefs?.weekly_digest?.push !== true) continue;
+      const mine = week.filter((c) => c.code && mineFor(profile.courses, c));
+      const lessons = mine.filter((c) => (!c.type || c.type === "class") && !/\b(mid|end)\s*-?\s*term\b/i.test(`${c.session || ""} ${c.name || ""}`))
+        .sort((a, b) => (a.date + (a.start || "")).localeCompare(b.date + (b.start || "")));
+      const exams = mine.filter((c) => c.type === "exam");
+      let due = 0;
+      for (const [code, tasks] of Object.entries((profile.courses?._assignments ?? {}) as Record<string, unknown>)) {
+        if (code.startsWith("_") || !Array.isArray(tasks)) continue;
+        for (const t of tasks as { completed?: boolean; dueDate?: string }[]) if (!t?.completed && t?.dueDate && days.includes(t.dueDate)) due++;
+      }
+      if (!lessons.length && !exams.length && !due) continue; // nothing to say → no push
+      const perDay = days.map((d) => `${DOW[new Date(`${d}T00:00:00Z`).getUTCDay()]} ${lessons.filter((c) => c.date === d).length}`).join(" · ");
+      const first = lessons[0];
+      const extras = [
+        first ? `First up: ${first.code} ${DOW[new Date(`${first.date}T00:00:00Z`).getUTCDay()]} ${first.start}` : "",
+        exams.length ? `${exams.length} exam${exams.length === 1 ? "" : "s"}` : "",
+        due ? `${due} assignment${due === 1 ? "" : "s"} due` : "",
+      ].filter(Boolean).join(" · ");
+      weeklyJobs.push({
+        userId: profile.user_id,
+        weekStart: days[0],
+        title: `Your week ahead: ${lessons.length} class${lessons.length === 1 ? "" : "es"}`,
+        body: `${perDay}${extras ? `\n${extras}` : ""}`,
+      });
+    }
+  }
+
   // ── 5c. Cancellation alerts (today's still-upcoming + all of tomorrow's) ───
   type CancelJob = { userId: string; code: string; section: string; classDate: string; slot?: string | null; start?: string; room?: string; name?: string };
   const cancelJobs: CancelJob[] = [];
   // Without coverage we can't tell whether an admin already notified a student
   // directly, so skip only the cancellation alerts this run (they retry next
   // run via dedup) — reminders, summaries, meetups and nudges still go out.
-  const { data: noticeCoverage, error: coverageError } = await supabase.rpc('admin_list_schedule_notice_coverage', { p_dates: [dateISO, tomorrowISO] });
+  const { data: noticeCoverage, error: coverageError } = configAvailable
+    ? await supabase.rpc('admin_list_schedule_notice_coverage', { p_dates: [dateISO, tomorrowISO] })
+    : { data: null, error: null };
   if (coverageError) console.error(`class-reminders: skipping cancellation alerts — coverage check failed: ${coverageError.message}`);
-  for (const cancelDate of coverageError ? [] : [dateISO, tomorrowISO]) {
+  for (const cancelDate of !configAvailable || coverageError ? [] : [dateISO, tomorrowISO]) {
     const dayOverrides = allOverrides[cancelDate] || {};
     for (const [key, ovr] of Object.entries(dayOverrides)) {
       if ((ovr as { type?: string })?.type !== "cancelled") continue;
@@ -366,8 +459,8 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     }
   }
 
-  const festiveRows = diwaliGreetingRows({ now: new Date(), flags: sysConfig?.flags || {}, profiles: profiles || [], prefs: prefs || [], subscriptions: subs || [] });
-  if (jobs.length === 0 && summaryJobs.length === 0 && cancelJobs.length === 0 && meetupRows.length === 0 && nudgeRows.length === 0 && festiveRows.length === 0) {
+  const festiveRows = configAvailable ? diwaliGreetingRows({ now: new Date(), flags, profiles: profiles || [], prefs: prefs || [], subscriptions: subs || [] }) : [];
+  if (jobs.length === 0 && summaryJobs.length === 0 && attendJobs.length === 0 && weeklyJobs.length === 0 && cancelJobs.length === 0 && meetupRows.length === 0 && nudgeRows.length === 0 && festiveRows.length === 0) {
     return { created: 0, note: "nothing due this run", date: dateISO, nowMin };
   }
 
@@ -385,6 +478,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
       data: {
         code: cls.code, section: cls.section, date: dateISO,
         start: cls.start, end: cls.end, room: cls.room, lead,
+        original_start: cls._originalStart || cls.start,
         urgency: "high", ttl: Math.max(60, lead * 60),
         expires_at: istToUTCISO(dateISO, cls.start),
       },
@@ -414,6 +508,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
       icon: "/icon-192.png",
       data: {
         code: j.code, section: j.section, date: j.classDate,
+        start: j.start, original_start: j.slot || j.start,
         urgency: "high", ttl: 21600, // 6h
         expires_at: istToUTCISO(j.classDate, j.start) || istToUTCISO(j.classDate, "23:59"),
       },
@@ -423,7 +518,37 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     };
   });
 
-  const rows = [...classRows, ...summaryRows, ...cancelRows, ...meetupRows, ...nudgeRows, ...festiveRows];
+  const attendRows = attendJobs.map(({ userId, cls, key }) => {
+    const course = cls.name || cls.code;
+    const range = cls.start && cls.end ? ` (${cls.start}–${cls.end})` : "";
+    return {
+      user_id: userId,
+      type: "attendance_check",
+      title: `Did you attend ${cls.code}?`,
+      body: `Mark today's ${course} session${range} — tap Present or Absent.`,
+      url: "/?view=attendance",
+      icon: "/icon-192.png",
+      data: {
+        code: cls.code, section: cls.section, date: dateISO, start: cls.start, end: cls.end,
+        session_key: key, ttl: 10800, // 3h
+        expires_at: istToUTCISO(dateISO, "23:59"),
+      },
+      dedup_key: `attend:${key}`,
+    };
+  });
+
+  const weeklyRows = weeklyJobs.map((w) => ({
+    user_id: w.userId,
+    type: "weekly_digest",
+    title: w.title,
+    body: w.body,
+    url: "/?view=week",
+    icon: "/icon-192.png",
+    data: { week_start: w.weekStart, ttl: 43200 }, // 12h — still useful Monday morning
+    dedup_key: `weekly:${w.weekStart}`,
+  }));
+
+  const rows = [...classRows, ...summaryRows, ...attendRows, ...weeklyRows, ...cancelRows, ...meetupRows, ...nudgeRows, ...festiveRows];
 
   // ── 7. Insert — the unique(user_id, dedup_key) constraint makes this once-only
   // across cron runs (ignoreDuplicates); .select() returns only the fresh rows.
@@ -441,6 +566,8 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     candidates: rows.length,
     classes: classRows.length,
     summaries: summaryRows.length,
+    attendanceChecks: attendRows.length,
+    weekly: weeklyRows.length,
     cancellations: cancelRows.length,
     meetups: meetupRows.length,
     nudges: nudgeRows.length,

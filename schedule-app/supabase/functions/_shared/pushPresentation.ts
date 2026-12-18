@@ -1,7 +1,9 @@
 // Shared by dispatch and PC/mobile previews; the OS owns the final card layout.
+import { scheduleAnnouncementFocus, scheduleNoticeLink, scheduleNotificationSession } from "./notificationRoutes.js";
+
 type PushRow = {
   title: string; body?: string | null; type: string; url?: string | null;
-  data?: Record<string, unknown> | null; dedup_key?: string; created_at?: string;
+  data?: Record<string, unknown> | null; id?: string; dedup_key?: string; created_at?: string;
 };
 
 export function pushImage(raw: unknown): string | undefined {
@@ -19,26 +21,29 @@ export function buildPushPayload(row: PushRow) {
   const fallback = row.type === "admin_broadcast" ? "/?view=notifications" : "/";
   let url = row.url && row.url !== "/" ? row.url : fallback;
   let actions = [{ action: "open", title: "Open TermFlow", url }];
+  const session = scheduleNotificationSession(row.type, detail, row.id, row.dedup_key);
   if (row.type === "class_reminder") {
-    const date = String(detail.date || "");
-    const code = String(detail.code || "");
-    const start = String(detail.start || "");
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && code && /^\d{2}:\d{2}$/.test(start)) {
-      const query = new URLSearchParams({ view: "fullSchedule", date, code, start });
-      url = `/?${query}`;
-    }
+    if (session) url = scheduleNoticeLink("fullSchedule", session);
     actions = [{ action: "open", title: "View class", url }, { action: "today", title: "Today's schedule", url: "/?view=today" }];
   } else if (row.type === "class_cancelled" || row.type === "schedule_change") {
-    // Hidden cancelled classes may no longer have a timetable row.
-    url = "/?view=notifications";
+    const focus = scheduleAnnouncementFocus(detail, row.id, row.dedup_key);
+    url = session ? scheduleNoticeLink("fullSchedule", session) : scheduleNoticeLink("notifications", focus);
     const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
     const future = typeof detail.date === 'string' && detail.date > today;
-    actions = [{ action: "open", title: "View changes", url }, future
+    actions = [{ action: "open", title: session ? "View session" : "View changes", url }, future
       ? { action: "week", title: "This week", url: "/?view=week" }
       : { action: "today", title: "Today's schedule", url: "/?view=today" }];
   } else if (row.type === "daily_summary") {
     url = "/?view=today";
     actions = [{ action: "open", title: "Today's schedule", url }, { action: "week", title: "This week", url: "/?view=week" }];
+  } else if (row.type === "attendance_check" && typeof detail.session_key === "string") {
+    // Present/Absent open the app, which records the mark via the offline queue.
+    const mark = (status: string) => `/?view=attendance&mark=${encodeURIComponent(detail.session_key as string)}&status=${status}`;
+    url = "/?view=attendance";
+    actions = [{ action: "present", title: "✅ Present", url: mark("present") }, { action: "absent", title: "❌ Absent", url: mark("absent") }];
+  } else if (row.type === "weekly_digest") {
+    url = "/?view=week";
+    actions = [{ action: "open", title: "See the week", url }, { action: "planner", title: "Planner", url: "/?view=planner" }];
   } else if (row.type === "admin_broadcast") {
     actions = [{ action: "open", title: "Read update", url }, { action: "dismiss", title: "Dismiss", url: "" }];
   } else {

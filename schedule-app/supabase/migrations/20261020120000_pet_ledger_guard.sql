@@ -23,6 +23,7 @@
 --        due:<task id>            <= 180  (60 x 3)
 --        stk:<yyyy-mm-dd>         <= 30   (10 x 3)
 --        care:<yyyy-mm-dd>:<1-3>  <= 14   (3 x 3, x1.5 streak bonus, rounded)
+--        focus:<yyyy-mm-dd>:<1-4> <= 60   (20 x 3; FOCUS_DAILY_CAP in lib/focusTimer.js)
 --      plus [day, amount] where day is a real date no later than tomorrow
 --      (timezone slack) and amount a positive integer. At most 12 attendance
 --      keys per class date and 20 deadline keys per award day.
@@ -40,7 +41,7 @@
 -- Rows already in prod are not rewritten: rule 1 means old entries stand.
 -- To look for anything suspicious before/after, run:
 --   select user_id, k, v from public.pet_state, jsonb_each(awarded) as e(k, v)
---   where k !~ '^(att|due|stk|care):' or (v->>1)::numeric > 180;
+--   where k !~ '^(att|due|stk|care|focus):' or (v->>1)::numeric > 180;
 -- ============================================================
 
 begin;
@@ -100,6 +101,7 @@ begin
       when r.key ~ '^due:.{1,200}$' then 180
       when r.key ~ '^stk:\d{4}-\d{2}-\d{2}$' then 30
       when r.key ~ '^care:\d{4}-\d{2}-\d{2}:[1-3]$' then 14
+      when r.key ~ '^focus:\d{4}-\d{2}-\d{2}:[1-4]$' then 60
       else 0
     end;
     continue when v_amt > v_cap;
