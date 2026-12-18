@@ -6,7 +6,12 @@ import {
   manualSectionCodes,
   unscheduledCodes,
 } from "./sections.js";
-import { getSnapshot } from "./sheet.js";
+// Term V (archived 2026-12-18) is the real-timetable fixture for the cases that
+// pin its rows (CRM/SCA/AOA strays, ECOM, the 11–20 Dec end-term window) —
+// normalised the same way getSnapshot() normalises the live term.
+import * as TERM_V from "../data/archive/term5.js";
+import { normalizeClasses } from "../../supabase/functions/_shared/scheduleNormalize.js";
+const termV = { ...TERM_V, CLASSES: normalizeClasses(TERM_V.CLASSES, { legend: TERM_V.LEGEND, combinedSections: TERM_V.COMBINED_SECTIONS, decorate: (c) => c }) };
 
 const cls = (code, section, type = "class") => ({ code, section, type });
 
@@ -69,8 +74,8 @@ describe("provisionalSectionCodes", () => {
   });
 });
 
-describe("against the shipped snapshot", () => {
-  const snap = getSnapshot();
+describe("against the Term V timetable", () => {
+  const snap = termV;
   const taught = taughtSectionsByCode(snap.CLASSES);
 
   it("does not flag the current cohort", () => {

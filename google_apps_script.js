@@ -19,21 +19,22 @@
  *      site never waits on a cold parse.
  */
 
-// Timetable sheets, oldest first. Usually one; during a term handover two are
-// published as ONE merged timeline (course codes must not repeat across them).
+// Timetable sheets. The FIRST entry is the live term (its `term` becomes
+// TERM.number). Usually one; during a term handover a second sheet can be
+// published alongside as ONE merged timeline (course codes must not repeat).
 // `from`: earliest date the sheet can contain. Sheet dates carry no reliable
 // year (Term VI's January rows are stored as 2026), so each day/month is placed
 // in from's year and rolled into the next year when it would fall before `from`.
 const SOURCES = [
-  { id: '1AB9tNharptnkuYGtBCAsadEwKU0fCnbvav5cTDrR1Ak', term: 'V', from: '2026-09-01' },  // Term V, 5 Sep – 20 Dec 2026
   { id: '1H69o0MKst_-Wqv3axAOckOxUrUOpMY23BZYwb1Km8uI', term: 'VI', from: '2026-12-01' }, // Term VI, 21 Dec 2026 – Feb 2027
+  // Term V (archived in the app 2026-12-18): { id: '1AB9tNharptnkuYGtBCAsadEwKU0fCnbvav5cTDrR1Ak', term: 'V', from: '2026-09-01' }
 ];
-const TERM_START = '2026-09-05'; // stable allocation key; set when rolling over to a new term
+const TERM_START = '2026-12-21'; // stable allocation key; set when rolling over to a new term
 // The term the app treats as live. While a second sheet rides along (handover
 // bridge) its classes are published, but TERM keeps the live term's own end so
 // progress, Wrapped and re-onboarding still follow the live term. Leave '' to
 // use the last timetable date.
-const TERM_END = '2026-12-20';
+const TERM_END = '';
 const CACHE_MINUTES = 10;      // <-- your acceptable delay
 
 // Change tracking: which entry types are worth recording as changes.
@@ -365,7 +366,7 @@ function buildSchedule() {
   const { combined, summary } = summarizeAllocations(allocations);
 
   const sanitizedData = sanitize({
-    TERM: { start: TERM_START, end: TERM_END || dates[dates.length - 1] || '' },
+    TERM: { number: SOURCES[0].term, start: TERM_START, end: TERM_END || dates[dates.length - 1] || '' },
     // Later terms published alongside the live one during a handover.
     ...(terms.length > 1 ? { NEXT_TERMS: terms.slice(1) } : {}),
     LEGEND,

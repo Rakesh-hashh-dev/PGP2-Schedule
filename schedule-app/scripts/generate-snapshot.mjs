@@ -24,19 +24,22 @@ const MIN_CLASSES = 100;
 
 // The feed doesn't carry the term number; normally inherited from the previous
 // snapshot, this is the fallback if that ever fails. Update once per term.
-const TERM_NUMBER_FALLBACK = "V";
+const TERM_NUMBER_FALLBACK = "VI";
 
 function writeMeta(meta) {
   fs.writeFileSync(META_PATH, JSON.stringify(meta, null, 2) + "\n");
 }
 
 async function main() {
-  // Preserve TERM.number from the existing snapshot (the feed doesn't carry it)
+  // TERM.number comes from the feed (Term VI onward); older feeds omit it, so
+  // fall back to the existing snapshot's number.
   let termNumber = "";
+  let bundledStart = "";
   try {
     const existing = fs.readFileSync(SNAPSHOT_PATH, "utf8");
     const m = existing.match(/"number"\s*:\s*"([^"]*)"|number:\s*'([^']*)'/);
     termNumber = (m && (m[1] || m[2])) || "";
+    bundledStart = (existing.match(/^export const TERM=.*?"start":"([^"]*)"/m) || [])[1] || "";
   } catch {}
   if (!termNumber) termNumber = TERM_NUMBER_FALLBACK;
 
@@ -64,7 +67,15 @@ async function main() {
     throw new Error("feed has no LEGEND");
   }
 
-  const TERM = { start: feed.TERM.start, end: feed.TERM.end, number: termNumber };
+  // A feed from an OLDER term than the bundle means the Apps Script has not
+  // been rolled over yet: fail rather than ship last term's classes under the
+  // new term's number (Vercel then keeps the previous deployment).
+  if (bundledStart && feed.TERM?.start && feed.TERM.start < bundledStart) {
+    const err = new Error(`feed term starts ${feed.TERM.start}, before the bundled term (${bundledStart}) — redeploy the Apps Script first`);
+    err.fatal = true;
+    throw err;
+  }
+  const TERM = { start: feed.TERM.start, end: feed.TERM.end, number: feed.TERM.number || termNumber };
   const LEGEND = {};
   for (const code of Object.keys(feed.LEGEND)) {
     LEGEND[code] = {
@@ -123,5 +134,7 @@ main().catch((err) => {
   });
   // Exit 0 on purpose: a dead feed must not block deploys — the old snapshot
   // is still valid as a fallback, and the meta indicator surfaces the failure.
-  process.exit(0);
+  // Except a feed from an older term: the deployed app would pair last term's
+  // live data with this bundle's term, so the build must stop.
+  process.exit(err.fatal ? 1 : 0);
 });

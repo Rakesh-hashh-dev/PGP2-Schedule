@@ -18,7 +18,8 @@ function parse(rows, merges = []) {
     })),
   };
   const legend = Object.fromEntries(['DM', 'AOA', 'CRM', 'SDM', 'AAIM', 'GTSDM', 'BOM'].map(code => [code, { name: code }]));
-  return parser.parseTimetable({ getSheets: () => [{ getDataRange: () => range }] }, legend);
+  // Term V fixtures: pass its source start (the live default is now Term VI).
+  return parser.parseTimetable({ getSheets: () => [{ getDataRange: () => range }] }, legend, '2026-09-01');
 }
 
 const rows = [

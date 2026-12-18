@@ -17,6 +17,11 @@ import { describe, it, expect } from "vitest";
 import { model, milestones, reachedAt, termShape, PROFILES } from "../../scripts/xp-model.mjs";
 import { DEVOTION_BASE_XP, DEVOTION_COMPANIONS, UNLOCKS, xpToReach } from "./pet.js";
 
+// Pinned to Term V (107 days), the term the rates were tuned on. Term VI is
+// only ~60 days: re-tune deliberately (npm run xp-model) rather than letting
+// the live snapshot silently move this test.
+process.env.XP_MODEL_SCHEDULE = "src/data/archive/term5.js";
+
 // The cap rose from 12 to 20, so the last companion is now Dragon (Lv 20,
 // 5,250 XP) rather than Leafy/Cinder, and devotion is measured from the old
 // level-12 mark (DEVOTION_BASE_XP) in parallel with levels 13-20. The

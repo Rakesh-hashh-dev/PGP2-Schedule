@@ -36,7 +36,9 @@ function parseScheduleExport(source, name) {
 
 /** Term length and a representative student load derived from aggregate counts. */
 export function termShape() {
-  const src = readFileSync(resolve(root, "src/data/schedule.js"), "utf8");
+  // XP_MODEL_SCHEDULE points the model at another term's export (the balance
+  // test pins it to the term the rates were tuned on).
+  const src = readFileSync(resolve(root, process.env.XP_MODEL_SCHEDULE || "src/data/schedule.js"), "utf8");
   const CLASSES = parseScheduleExport(src, "CLASSES");
   const roster = parseScheduleExport(src, "ROSTER_SUMMARY");
   const TERM = parseScheduleExport(src, "TERM");

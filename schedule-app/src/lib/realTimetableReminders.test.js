@@ -9,7 +9,8 @@ import * as coverage from '../../supabase/functions/_shared/scheduleNoticeCovera
 import * as diwali from '../../supabase/functions/_shared/diwali.js';
 import * as scheduleNormalize from '../../supabase/functions/_shared/scheduleNormalize.js';
 import * as overrides from '../../supabase/functions/_shared/overrides.js';
-import { CLASSES, COMBINED_SECTIONS, LEGEND } from '../data/schedule.js';
+// Real Term V timetable (archived 2026-12-18) — these cases pin its rows.
+import { CLASSES, COMBINED_SECTIONS, LEGEND } from '../data/archive/term5.js';
 import { buildCalendar, calendarEvents } from '../../api/calendar.js';
 import { filterEventsForExport } from './calendarExport.js';
 import { pushSessionFromParams } from './pushDeepLink.js';
@@ -324,7 +325,9 @@ describe('class-reminders against the real snapshot timetable', () => {
     const date = '2026-12-08';
     vi.useFakeTimers(); vi.setSystemTime(IST(date, '11:45'));
     const bundledRow = CLASSES.find(row => row.code === 'BAV' && row.section === 'A' && row.date === date && row.start === '12:00');
-    const original = { ...bundledRow, room: '' };
+    // Room kept on the row: the browser's room backfill reads the bundled LIVE
+    // snapshot (Term VI now), which has no Term V BAV rows to borrow from.
+    const original = { ...bundledRow };
     const feed = { CLASSES: [original], LEGEND, COMBINED_SECTIONS };
     const classOverrides = { [date]: { 'BAV_A@12:00': { start: '12:15', end: '13:45' } } };
     let browserSchedule;

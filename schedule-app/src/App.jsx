@@ -47,7 +47,7 @@ import "./styles/pet.css"; // Pet toast & cameo styles must exist before the laz
 import { MessMenuStandalone } from "./components/MessMenuModal.jsx";
 import { setMessMenuOverrides } from "./data/messMenu.js";
 import { fetchMessMenu } from "./lib/messFeed.js";
-import { getSnapshot, fetchSchedule, scheduleSyncStatus } from "./lib/sheet.js";
+import { getSnapshot, fetchSchedule, scheduleSyncStatus, normalizeEndTermExam } from "./lib/sheet.js";
 import { useStudentAllocation } from "./hooks/useStudentAllocation.js";
 import { taughtSectionsByCode, provisionalSectionCodes, applyRosterAllocation, manualSectionCodes, unscheduledCodes } from "./lib/sections.js";
 import { feedbackFlashAudience } from "./lib/feedbackFlash.js";
@@ -1753,11 +1753,17 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     // Drop the cached copy too: the sheet auto-fill skips anyone with a stored
     // setup, which left re-onboarding students with zero subjects picked.
     try { localStorage.removeItem(SETUP_KEY); } catch { }
+    // Keep the outgoing term's picks in memory: the server copy is only written
+    // on the next pushProfile, and the carry-over exams below need them now.
+    const outgoing = Object.fromEntries(Object.entries(enrolled || {}).filter(([k]) => !k.startsWith("_")));
+    if (Object.keys(outgoing).length) {
+      setArchivedCourses((prev) => (prev[cloudEnrolledTerm] ? prev : { ...prev, [cloudEnrolledTerm]: outgoing }));
+    }
     setSetup(null);
     setEnrolled({});
     setMine(new Set());
     setReonboardFromTerm(cloudEnrolledTerm);
-  }, [TERM?.number, cloudEnrolledTerm]);
+  }, [TERM?.number, cloudEnrolledTerm, enrolled]);
 
   // Term switcher: when browsing an archived term, shadow the live TERM/LEGEND/
   // CLASSES/CHANGES with the archived entry's data for everything render-facing.
@@ -1970,6 +1976,40 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }, [userId, todayISO, petActions, petKeyFor, petXP]);
   const tomorrowISO = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 
+  // Term handover: the previous term's remaining exams (e.g. Term V end-terms on
+  // 19–20 Dec after Term VI went live) stay on Today / Tomorrow / Next up for
+  // the courses the student took that term. Read from the archived term's own
+  // classes; nothing from it reaches attendance, week views or the live term.
+  const carryTerm = useMemo(() => (TERM?.start
+    ? ARCHIVED_TERMS.findLast((t) => t.TERM?.end >= todayISO && t.TERM?.end < TERM.start
+      && Object.keys(archivedCourses[t.number] || {}).length > 0) || null
+    : null), [TERM?.start, todayISO, archivedCourses]);
+  useEffect(() => {
+    if (!carryTerm?.loadClasses || archivedClassesMap[carryTerm.number] || archiveLoadErrors[carryTerm.number]) return;
+    carryTerm.loadClasses()
+      .then((cls) => setArchivedClassesMap((prev) => ({ ...prev, [carryTerm.number]: cls })))
+      .catch(() => setArchiveLoadErrors((prev) => ({ ...prev, [carryTerm.number]: true })));
+  }, [carryTerm, archivedClassesMap, archiveLoadErrors]);
+  const carryExams = useMemo(() => {
+    const cls = carryTerm && archivedClassesMap[carryTerm.number];
+    if (!cls) return [];
+    const picks = archivedCourses[carryTerm.number] || {};
+    const seen = new Set();
+    return cls
+      .filter((c) => c.date >= todayISO && c.date <= carryTerm.TERM.end)
+      .map(normalizeEndTermExam)
+      .filter((c) => {
+        if (c.type !== "exam" || !c.code || picks[c.code] === undefined) return false;
+        if (!(c.section === picks[c.code] || c.section === "Single" || c.section === "All")) return false;
+        const key = c.date + c.start + c.code;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((c) => ({ ...c, name: carryTerm.LEGEND[c.code]?.name || c.name, carriedFromTerm: carryTerm.number }));
+  }, [carryTerm, archivedClassesMap, archivedCourses, todayISO]);
+  const visibleNow = useMemo(() => (carryExams.length ? [...carryExams, ...visible] : visible), [carryExams, visible]);
+
   // The "Term N Wrapped is ready" nudge runs on the term's first day only and
   // drops at that midnight — the comparison below is `todayISO <= this`, and
   // todayISO rolls over at local midnight, so returning TERM.start keeps the
@@ -2008,17 +2048,17 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
   }, [now, weekOffset]);
 
   const todayList = useMemo(
-    () => visible.filter((c) => c.date === todayISO).sort((a, b) => toMin(a.start) - toMin(b.start)),
-    [visible, todayISO]
+    () => visibleNow.filter((c) => c.date === todayISO).sort((a, b) => toMin(a.start) - toMin(b.start)),
+    [visibleNow, todayISO]
   );
 
   const tomorrowList = useMemo(
-    () => visible.filter((c) => c.date === tomorrowISO).sort((a, b) => toMin(a.start) - toMin(b.start)),
-    [visible, tomorrowISO]
+    () => visibleNow.filter((c) => c.date === tomorrowISO).sort((a, b) => toMin(a.start) - toMin(b.start)),
+    [visibleNow, tomorrowISO]
   );
 
   const { current, next } = useMemo(() => {
-    const teach = visible
+    const teach = visibleNow
       .filter((c) => c.type === "class" || c.type === "exam")
       .map((c) => ({ ...c, s: clsDate(c, "start"), e: clsDate(c, "end") }))
       .sort((a, b) => a.s - b.s);
@@ -2026,7 +2066,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
       current: teach.find((c) => c.s <= now && now < c.e) || null,
       next: teach.find((c) => c.s > now) || null,
     };
-  }, [visible, now]);
+  }, [visibleNow, now]);
 
   const nextClassAfterTomorrow = useMemo(() => {
     return visible
@@ -2043,8 +2083,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user }) {
     const horizon = new Date(now);
     horizon.setDate(horizon.getDate() + EXAM_HORIZON_DAYS);
     const until = ymd(horizon);
-    return visible.some(c => c.type === "exam" && c.date >= todayISO && c.date <= until);
-  }, [visible, todayISO, now]);
+    return visibleNow.some(c => c.type === "exam" && c.date >= todayISO && c.date <= until);
+  }, [visibleNow, todayISO, now]);
 
   // An assignment due today and not yet ticked off. Re-read when the day turns
   // or the ledger gains a `due:` key (completing a task awards one), not per tick.
