@@ -14,4 +14,13 @@ export const AREA = {
   GTSDM: "STM",  // Game Theory & Strategic Decision Making (sheet area: GMPEE)
   // Operations
   SOM: "OPS", SP: "OPS", AOA: "OPS", SCA: "OPS", LWM: "OPS", DSC: "OPS",
+
+  // Term VI (21 Dec 2026 – Feb 2027), from the Term VI sheet's Faculty Details.
+  // Published alongside Term V during the handover; no code repeats across terms.
+  MAA: "F&A", FRM: "F&A", FT: "F&A",                         // sheet: "F & A"
+  SM: "MKTG", LM: "MKTG", IMC: "MKTG", AIM: "MKTG", MOS: "MKTG", SS: "MKTG",
+  SA: "ISM", CSRM: "ISM",
+  Chanakya: "STM", STM: "STM", DE: "STM",
+  BSDM: "STM",   // Behavioral Strategy & Decision Making (sheet: "STM & OB&HR")
+  TOC: "OPS", QSC: "OPS", OSCA: "OPS", RMDP: "OPS",
 };

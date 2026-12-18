@@ -9,6 +9,7 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { allocationMetadata } from "../supabase/functions/_shared/allocationMetadata.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(__dirname, "..", "src", "data");
@@ -43,9 +44,16 @@ async function main() {
     "file://" + path.join(DATA_DIR, "areas.js").replace(/\\/g, "/")
   );
 
-  const res = await fetch(FEED_URL, { redirect: "follow" });
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  const feed = await res.json();
+  // SNAPSHOT_FEED_FILE=path/to/feed.json reads a saved feed instead of the live
+  // URL — for dry-running a term handover before the Apps Script is redeployed.
+  let feed;
+  if (process.env.SNAPSHOT_FEED_FILE) {
+    feed = JSON.parse(fs.readFileSync(process.env.SNAPSHOT_FEED_FILE, "utf8"));
+  } else {
+    const res = await fetch(FEED_URL, { redirect: "follow" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    feed = await res.json();
+  }
   if (feed?.error) throw new Error(feed.error);
   if (!Array.isArray(feed?.CLASSES) || feed.CLASSES.length < MIN_CLASSES) {
     throw new Error(
@@ -66,26 +74,21 @@ async function main() {
     };
   }
   // Keep only timetable fields — CHANGES/buildTs must not be bundled.
-  // STUDENTS is bundled (below) as an onboarding fallback: it is the one thing
-  // the app cannot degrade without, since auto-allocation has no other source.
   const CLASSES = feed.CLASSES.map(
-    ({ date, day, section, slot, start, end, type, code, session, name, faculty, room }) => ({
-      date, day, section, slot, start, end, type, code, session, name, faculty,
+    ({ date, day, section, slot, start, end, type, code, session, name, faculty, room, id }) => ({
+      date, day, section, slot, start, end, type, code, session, name, faculty, id,
       room: room || "",
     })
   );
 
-  // Onboarding fallback. Keys are SHA-256 hashes of lowercased emails, so this
-  // exposes nothing the (public, anonymous) feed does not already serve. The
-  // live feed always takes priority; this only covers a feed outage.
-  const STUDENTS =
-    feed.STUDENTS && typeof feed.STUDENTS === "object" ? feed.STUDENTS : {};
+  const { combined, summary } = allocationMetadata(feed);
 
   const out =
     "export const TERM=" + JSON.stringify(TERM) + ";\n" +
     "export const LEGEND=" + JSON.stringify(LEGEND) + ";\n" +
     "export const CLASSES=" + JSON.stringify(CLASSES) + ";\n" +
-    "export const STUDENTS=" + JSON.stringify(STUDENTS) + ";\n";
+    "export const COMBINED_SECTIONS=" + JSON.stringify(combined) + ";\n" +
+    "export const ROSTER_SUMMARY=" + JSON.stringify(summary) + ";\n";
   fs.writeFileSync(SNAPSHOT_PATH, out);
 
   writeMeta({
@@ -93,7 +96,7 @@ async function main() {
     ts: new Date().toISOString(),
     classes: CLASSES.length,
     courses: Object.keys(LEGEND).length,
-    students: Object.keys(STUDENTS).length,
+    students: summary.studentCount,
     termStart: TERM.start,
     termEnd: TERM.end,
     feedBuildTs: feed.buildTs || null,
@@ -101,7 +104,7 @@ async function main() {
   });
   console.log(
     `[snapshot] OK — ${CLASSES.length} classes, ${Object.keys(LEGEND).length} courses, ` +
-      `${Object.keys(STUDENTS).length} students, term ${TERM.start} → ${TERM.end}`
+      `${summary.studentCount} students, term ${TERM.start} → ${TERM.end}`
   );
 }
 

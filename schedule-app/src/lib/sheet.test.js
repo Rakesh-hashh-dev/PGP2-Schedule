@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { getSnapshot, cleanRoom, fetchSchedule, normalizeEndTermExam } from "./sheet.js";
+import { getSnapshot, cleanRoom, fetchSchedule, normalizeEndTermExam, scheduleSyncStatus } from "./sheet.js";
 
 // No localStorage in the node env, so getSnapshot() falls through to the
 // bundled snapshot — which is exactly the payload these tests are about.
@@ -52,16 +52,34 @@ describe("bundled snapshot", () => {
     expect(snap._source).toBe("snapshot");
   });
 
-  it("ships the STUDENTS allocation map so onboarding survives a feed outage", () => {
-    expect(snap.STUDENTS).toBeTruthy();
-    expect(Object.keys(snap.STUDENTS).length).toBeGreaterThan(100);
+  it("ships aggregate section metadata without a student roster", () => {
+    expect(snap.COMBINED_SECTIONS).toEqual(expect.arrayContaining(["CRM", "SCA"]));
+    expect(snap.ROSTER_SUMMARY).toBeTruthy();
+    expect(snap).not.toHaveProperty("STUDENTS");
+  });
+});
+
+describe("timetable freshness", () => {
+  it("preserves a saved timetable during a failed refresh", async () => {
+    const ts = Date.parse("2026-10-13T13:00:00Z");
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ ts, data: { ...snap, _source: "live" } }) });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    expect(getSnapshot()).toMatchObject({ _source: "cache", _verifiedAt: ts });
+    const data = await fetchSchedule();
+    expect(data).toMatchObject({ _source: "cache", _verifiedAt: ts, _meta: { status: "error" } });
+    expect(scheduleSyncStatus(data, { now: ts + 60_000, error: data._meta.message })).toMatchObject({ failed: true, live: false });
   });
 
-  it("keys STUDENTS by sha256 hex, never by raw email", () => {
-    for (const key of Object.keys(snap.STUDENTS).slice(0, 25)) {
-      expect(key).toMatch(/^[0-9a-f]{64}$/);
-      expect(key).not.toContain("@");
-    }
+  it("updates the stored verification time after an unchanged response", async () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ ts: 1, data: { ...snap, buildTs: 300 } }), setItem });
+    const fetchFeed = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ unchanged: true }) });
+    vi.stubGlobal("fetch", fetchFeed);
+    const data = await fetchSchedule();
+    expect(fetchFeed.mock.calls[0][0]).toContain("since=300");
+    expect(data).toMatchObject({ _source: "live", _meta: { status: "success", step: "Feed unchanged" } });
+    expect(data._verifiedAt).toBeGreaterThan(1);
+    expect(JSON.parse(setItem.mock.calls.at(-1)[1]).ts).toBe(data._verifiedAt);
   });
 });
 
@@ -142,9 +160,13 @@ describe("roster-confirmed section repair", () => {
   const row = { type: "class", date: "2026-10-13", code: "SCA", name: "Supply Chain Analytics", session: "MID TERM", start: "14:30", end: "16:00", room: "AC-201" };
   const payload = students => ({ LEGEND: { SCA: { name: row.name } }, STUDENTS: students, CLASSES: [{ ...row, section: "A" }, { ...row, section: "Single" }, { ...row, section: "B", start: "17:00", end: "18:30" }] });
   it("repairs cached combined rows, removes an exact duplicate, and keeps a distinct session", () => {
-    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ data: payload({ student: { SCA: "Single" } }) }) });
+    const setItem = vi.fn();
+    const removeItem = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ data: payload({ student: { SCA: "Single" } }) }), setItem, removeItem });
     const result = getSnapshot();
     expect(result.CLASSES.map(c => [c.section, c.start])).toEqual([["Single", "14:30"], ["Single", "17:00"]]);
+    expect(removeItem).toHaveBeenCalledWith("pgp2-feed-cache");
+    expect(JSON.parse(setItem.mock.calls[0][1]).data).not.toHaveProperty("STUDENTS");
   });
   it("keeps sectioned rows when the current roster has A/B allocations", async () => {
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
@@ -222,7 +244,8 @@ describe("normalizeEndTermExam", () => {
   });
 
   it("normalizes all Dec 11-20 exam courses in snapshot", () => {
-    const decExams = snap.CLASSES.filter(c => c.date >= "2026-12-11" && c.code);
+    // Bounded to the window: Term VI classes ride along after 20 Dec during the handover.
+    const decExams = snap.CLASSES.filter(c => c.date >= "2026-12-11" && c.date <= "2026-12-20" && c.code);
     expect(decExams.length).toBeGreaterThan(0);
     expect(decExams.every(c => c.type === "exam")).toBe(true);
     expect(decExams.every(c => c.session.includes("End Term"))).toBe(true);

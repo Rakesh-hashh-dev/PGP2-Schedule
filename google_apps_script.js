@@ -1,8 +1,8 @@
 /**
  * Live timetable feed for the schedule website.
  * Reads the college Google Sheet (privately, as you) and serves ONLY the
- * timetable + course names as JSON. Faculty emails/contacts and all student
- * rosters are never read or returned.
+ * timetable, course names and aggregate section metadata as JSON. Individual
+ * allocations are sent only to the separate, authenticated roster importer.
  *
  * HOW THE "DELAY" WORKS:
  *   Results are cached for CACHE_MINUTES. After someone edits the sheet, the
@@ -11,7 +11,7 @@
  *
  * SETUP (once):
  *   1. Open script.google.com → New project. Paste this file in.
- *   2. Set SHEET_ID below (the long id from the sheet URL).
+ *   2. Set SOURCES below (one entry per sheet; the long id from the sheet URL).
  *   3. Deploy → New deployment → type "Web app"
  *        Execute as: Me      Who has access: Anyone
  *      Authorize when prompted. Copy the /exec URL → that's your feed URL.
@@ -19,8 +19,21 @@
  *      site never waits on a cold parse.
  */
 
-const SHEET_ID = '1AB9tNharptnkuYGtBCAsadEwKU0fCnbvav5cTDrR1Ak';  // Term V (2025-27 batch), Sep–Dec 2026
-const TERM_YEAR = 2026;        // the sheet's dates have no year (Term V is Sep 5 – Dec 20 2026, single year)
+// Timetable sheets, oldest first. Usually one; during a term handover two are
+// published as ONE merged timeline (course codes must not repeat across them).
+// `from`: earliest date the sheet can contain. Sheet dates carry no reliable
+// year (Term VI's January rows are stored as 2026), so each day/month is placed
+// in from's year and rolled into the next year when it would fall before `from`.
+const SOURCES = [
+  { id: '1AB9tNharptnkuYGtBCAsadEwKU0fCnbvav5cTDrR1Ak', term: 'V', from: '2026-09-01' },  // Term V, 5 Sep – 20 Dec 2026
+  { id: '1H69o0MKst_-Wqv3axAOckOxUrUOpMY23BZYwb1Km8uI', term: 'VI', from: '2026-12-01' }, // Term VI, 21 Dec 2026 – Feb 2027
+];
+const TERM_START = '2026-09-05'; // stable allocation key; set when rolling over to a new term
+// The term the app treats as live. While a second sheet rides along (handover
+// bridge) its classes are published, but TERM keeps the live term's own end so
+// progress, Wrapped and re-onboarding still follow the live term. Leave '' to
+// use the last timetable date.
+const TERM_END = '2026-12-20';
 const CACHE_MINUTES = 10;      // <-- your acceptable delay
 
 // Change tracking: which entry types are worth recording as changes.
@@ -43,9 +56,13 @@ const SECTION_MAP = {
   'ab': 'AB',
 };
 // Known typos in the live sheet — normalize so legend lookup and student
-// enrollment matching don't silently miss. Term-specific; empty for Term V.
-// (Add entries like { MBP: 'MPB' } only if a rollover surfaces a sheet typo.)
-const CODE_ALIASES = {};
+// enrollment matching don't silently miss. Keys are UPPERCASE. Term-specific.
+// Term VI: the grid writes "FinTech-1…10" for course code FT.
+const CODE_ALIASES = { FINTECH: 'FT' };
+// Roster tabs not named by their course code. Tabs whose name is a legend code
+// need nothing; others are also matched by their title row against the legend
+// name, so this is only for titles that do not match either.
+const TAB_ALIASES = { 'Sports Analytics': 'SA' };
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 // Typo corrections for month abbreviations seen in admin-entered sheet data.
 // Maps the mistyped token (lowercase) to the correct 3-letter key in MONTHS.
@@ -78,15 +95,15 @@ function doGet(e) {
 }
 
 /** Trigger entry point: always recompute + diff against the baseline. */
-function buildAndCache() { refresh(); }
+function buildAndCache() { refresh(true); }
 
 /**
  * Build the schedule, diff it against the stored baseline, append any
  * human-readable changes to the persistent log, then cache + return the
  * payload — now including a CHANGES array. Returns a JSON string.
  */
-function refresh() {
-  const data = buildSchedule();                 // { TERM, LEGEND, CLASSES, STUDENTS }
+function refresh(importAllocations) {
+  const { data, allocations } = buildSchedule();
   if (CHANGES_ENABLED) {
     const baseline = loadChunked('baseline');     // previous { key: signature }
     const current = signatureMap(data.CLASSES);
@@ -99,11 +116,70 @@ function refresh() {
   }
 
   data.buildTs = Date.now();
+  const allocationRevision = identifyAllocationRevision(data.TERM.start, allocations);
+  data.ALLOCATION_VERSION = allocationRevision?.version ?? null;
   PropertiesService.getScriptProperties().setProperty('last_build_ts', data.buildTs.toString());
 
   const json = JSON.stringify(data);
   putCache(json);   // gzipped — the raw payload is larger than CacheService allows per entry
+  if (importAllocations && allocationRevision) syncStudentAllocations(data.TERM.start, allocationRevision, allocations);
   return json;
+}
+
+function summarizeAllocations(allocations) {
+  const byCourse = Object.create(null);
+  const bySection = Object.create(null);
+  const students = Object.values(allocations);
+  students.forEach(courses => Object.entries(courses).forEach(([code, section]) => {
+    const counts = byCourse[code] || (byCourse[code] = Object.create(null));
+    counts[section] = (counts[section] || 0) + 1;
+    bySection[section] = (bySection[section] || 0) + 1;
+  }));
+  return {
+    combined: Object.keys(byCourse).filter(code => Object.keys(byCourse[code]).join('') === 'Single'),
+    summary: { studentCount: students.length, byCourse, bySection },
+  };
+}
+
+function identifyAllocationRevision(termStart, allocations) {
+  const fingerprint = sha256(JSON.stringify([termStart, allocations]));
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return null;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const previous = JSON.parse(props.getProperty('allocation_revision') || 'null');
+    if (previous?.fingerprint === fingerprint) return previous;
+    const current = { fingerprint, version: Math.max(Date.now(), (previous?.version || 0) + 1) };
+    props.setProperty('allocation_revision', JSON.stringify(current));
+    return current;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function syncStudentAllocations(termStart, revision, allocations) {
+  const props = PropertiesService.getScriptProperties();
+  const url = props.getProperty('ALLOCATION_IMPORT_URL');
+  const secret = props.getProperty('ALLOCATION_IMPORT_KEY');
+  if (!url || !secret || !termStart || !Object.keys(allocations).length) return;
+  if (props.getProperty('allocation_import_fingerprint') === revision.fingerprint) return;
+  try {
+    const response = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-allocation-import-key': secret },
+      payload: JSON.stringify({ termStart, sourceVersion: revision.version, allocations }),
+      muteHttpExceptions: true,
+      followRedirects: false,
+    });
+    if (response.getResponseCode() === 200) {
+      props.setProperty('allocation_import_fingerprint', revision.fingerprint);
+    } else {
+      console.warn('Allocation import failed with HTTP ' + response.getResponseCode());
+    }
+  } catch (_) {
+    console.warn('Allocation import unavailable. The next scheduled refresh will retry.');
+  }
 }
 
 /* ---------- change detection ---------- */
@@ -140,7 +216,7 @@ function diff(oldMap, newMap) {
     });
     if (match) {
       usedAdd[match] = true;
-      events.push(moveEvent(date, code, field(oldMap[rk], 5), field(oldMap[rk], 6), field(newMap[match], 6)));
+      events.push(moveEvent(date, code, field(oldMap[rk], 5), field(oldMap[rk], 6), field(newMap[match], 6), section));
     } else {
       events.push(removeEvent(rk, oldMap[rk]));
     }
@@ -150,10 +226,10 @@ function diff(oldMap, newMap) {
 }
 
 function changedEvent(key, oldSig, newSig) {
-  const date = key.split('|')[0], lbl = isoToLabel(date);
+  const [date, section] = key.split('|'), lbl = isoToLabel(date);
   const code = field(newSig, 1);
   const start = field(newSig, 6), name = field(newSig, 5), oName = field(oldSig, 5);
-  if (oName !== name) return mk(date, start, 'course', lbl + ' · ' + start + ' — ' + oName + ' → ' + name, code);
+  if (oName !== name) return mk(date, start, 'course', lbl + ' · ' + start + ' — ' + oName + ' → ' + name, code, false, section);
   const bits = [];
   let adminOnly = false;
   const oldStart = field(oldSig, 6), newStart = field(newSig, 6);
@@ -171,21 +247,21 @@ function changedEvent(key, oldSig, newSig) {
     if (!oldFac || !newFac) adminOnly = true;
     bits.push('faculty changed');
   }
-  return mk(date, start, 'update', lbl + ' · ' + start + ' — ' + name + ' ' + (bits.join(', ') || 'updated'), code, adminOnly);
+  return mk(date, start, 'update', lbl + ' · ' + start + ' — ' + name + ' ' + (bits.join(', ') || 'updated'), code, adminOnly, section, oldStart);
 }
-function moveEvent(date, code, name, oldStart, newStart) {
-  return mk(date, newStart, 'moved', name + ' moved ' + oldStart + '→' + newStart + ' (' + isoToLabel(date) + ')', code);
+function moveEvent(date, code, name, oldStart, newStart, section) {
+  return mk(date, newStart, 'moved', name + ' moved ' + oldStart + '→' + newStart + ' (' + isoToLabel(date) + ')', code, false, section, oldStart);
 }
 function addEvent(key, sig) {
-  const date = key.split('|')[0], code = field(sig, 1), start = field(sig, 6), name = field(sig, 5), room = field(sig, 3);
-  return mk(date, start, 'added', isoToLabel(date) + ' · ' + start + ' — ' + name + ' added' + (room ? ' (' + room + ')' : ''), code);
+  const [date, section] = key.split('|'), code = field(sig, 1), start = field(sig, 6), name = field(sig, 5), room = field(sig, 3);
+  return mk(date, start, 'added', isoToLabel(date) + ' · ' + start + ' — ' + name + ' added' + (room ? ' (' + room + ')' : ''), code, false, section);
 }
 function removeEvent(key, sig) {
-  const date = key.split('|')[0], code = field(sig, 1), start = field(sig, 6), name = field(sig, 5);
-  return mk(date, start, 'removed', isoToLabel(date) + ' · ' + start + ' — ' + name + ' cancelled', code);
+  const [date, section] = key.split('|'), code = field(sig, 1), start = field(sig, 6), name = field(sig, 5);
+  return mk(date, start, 'removed', isoToLabel(date) + ' · ' + start + ' — ' + name + ' cancelled', code, false, section);
 }
-function mk(date, start, kind, text, code, adminOnly) {
-  return { id: Utilities.getUuid().slice(0, 8), ts: new Date().toISOString(), date: date, start: start, kind: kind, text: text, code: code || '', admin_only: !!adminOnly };
+function mk(date, start, kind, text, code, adminOnly, section, originalStart) {
+  return { id: Utilities.getUuid().slice(0, 8), ts: new Date().toISOString(), date, start, kind, text, code: code || '', admin_only: !!adminOnly, section: section || '', originalStart: originalStart || start };
 }
 
 /* ---------- payload cache (gzipped to fit CacheService's per-entry limit) ---------- */
@@ -194,13 +270,13 @@ function putCache(json) {
   try {
     const gz = Utilities.gzip(Utilities.newBlob(json, 'application/json'));
     const b64 = Utilities.base64Encode(gz.getBytes());
-    CacheService.getScriptCache().put('schedule_gz', b64, CACHE_MINUTES * 60);
+    CacheService.getScriptCache().put('schedule_public_gz', b64, CACHE_MINUTES * 60);
   } catch (e) {
     // caching is best-effort; the request still returns fresh data even if this fails
   }
 }
 function getCache() {
-  const b64 = CacheService.getScriptCache().get('schedule_gz');
+  const b64 = CacheService.getScriptCache().get('schedule_public_gz');
   if (!b64) return null;
   try {
     const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/x-gzip');
@@ -262,29 +338,46 @@ function installTrigger() {
 /* ---------------------------------------------------------------- */
 
 function buildSchedule() {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
-  const legend = parseLegend(ss);                 // code -> {name, faculty, room, credits}
-  const classes = parseTimetable(ss, legend);
+  const legend = {};                              // code -> {name, faculty, room, credits, sections}
+  const classes = [];
+  const allocations = {};
+  const terms = [];
+  SOURCES.forEach(src => {
+    const ss = SpreadsheetApp.openById(src.id);
+    const own = parseLegend(ss);
+    // Each sheet's grid is read against its own legend so a code from one term
+    // can never pick up another term's course name or faculty.
+    const rows = parseTimetable(ss, own, src.from);
+    Object.keys(own).forEach(k => {
+      if (legend[k]) throw new Error('Course code ' + k + ' appears in more than one source sheet');
+      legend[k] = own[k];
+    });
+    rows.forEach(r => classes.push(r));
+    const students = parseStudentEnrollments(ss, own);
+    Object.keys(students).forEach(h => { allocations[h] = Object.assign(allocations[h] || {}, students[h]); });
+    const d = rows.map(c => c.date).sort();
+    terms.push({ number: src.term, start: d[0] || '', end: d[d.length - 1] || '' });
+  });
   const dates = classes.map(c => c.date).sort();
   const LEGEND = {};
   Object.keys(legend).forEach(k => { LEGEND[k] = { name: legend[k].name, credits: legend[k].credits }; });
 
-  // Parse students and sections from the individual course tabs!
-  const students = parseStudentEnrollments(ss);
+  const { combined, summary } = summarizeAllocations(allocations);
 
   const sanitizedData = sanitize({
-    TERM: { start: dates[0] || '', end: dates[dates.length - 1] || '' },
+    TERM: { start: TERM_START, end: TERM_END || dates[dates.length - 1] || '' },
+    // Later terms published alongside the live one during a handover.
+    ...(terms.length > 1 ? { NEXT_TERMS: terms.slice(1) } : {}),
     LEGEND,
-    CLASSES: classes
+    CLASSES: classes,
+    COMBINED_SECTIONS: combined,
+    ROSTER_SUMMARY: summary
   });
 
-  // Bypass sanitize for STUDENTS so we don't accidentally strip out student email addresses!
-  sanitizedData.STUDENTS = students;
-
-  return sanitizedData;
+  return { data: sanitizedData, allocations };
 }
 
-function parseTimetable(ss, legend) {
+function parseTimetable(ss, legend, from) {
   // find the sheet/region that has a "Section" column with section labels
   let grid = null;
   ss.getSheets().forEach(sh => {
@@ -313,14 +406,29 @@ function parseTimetable(ss, legend) {
     const section = SECTION_MAP[String(row[2]).trim().toLowerCase()];
     // Only blank date cells inherit the previous date. A malformed date must
     // fail the rebuild rather than silently moving a whole day backwards.
-    const d = parseDate(rawRow[0], row[0]);
+    const d = parseDate(rawRow[0], row[0], from || SOURCES[0].from);
     if (section && String(row[0] || '').trim() && !d) {
       throw new Error('Invalid timetable date at row ' + (i + 1) + ': ' + row[0]);
     }
-    if (d) { curDate = d.iso; curDay = String(row[1]).trim() || d.day; }
+    if (d) {
+      curDate = d.iso;
+      curDay = String(row[1]).trim() || d.day;
+      // The sheet's own Day column cross-checks the year rollover (Term VI's
+      // "1-Jan" is a Friday only in 2027). Warn rather than fail: a typo in the
+      // Day column must not take the whole feed down.
+      if (curDay && d.day && curDay.slice(0, 3).toLowerCase() !== d.day.slice(0, 3).toLowerCase()) {
+        console.warn('Day mismatch at row ' + (i + 1) + ': sheet says ' + curDay + ', ' + d.iso + ' is a ' + d.day);
+      }
+    }
     if (!section || !curDate) continue;
     for (let s = 0; s < SLOTS.length; s++) {
-      const cell = String(row[3 + s] || '').trim();
+      // Admin clash notes list student serial numbers ("SA-1 (Prof. X) CLASHING (3,57,122)",
+      // "FRM-6 (Prof. Y) (26,35) CLASHING"). They are not for students: drop them.
+      const cell = String(row[3 + s] || '')
+        .replace(/\s*CLASHING\s*\([\d,\s]*\)/gi, '')
+        .replace(/\s*\([\d,\s]*\)\s*CLASHING\b/gi, '')
+        .replace(/\s*\bCLASHING\b/gi, '')
+        .trim();
       if (!cell) continue;
       let type = classify(cell);
       let code = '', session = '', name = cell, faculty = '', room = '';
@@ -383,6 +491,10 @@ function parseTimetable(ss, legend) {
       } else {
         sectionsToEmit = section === 'AB' ? ['A', 'B'] : [section];
       }
+      // A course the allotment teaches only as a single section is Single
+      // wherever the admin typed it (Term VI has IMC-7, AIM-3, … in A/B rows).
+      const taught = type === 'class' && legend[code] ? legend[code].sections : null;
+      if (taught && taught.length === 1 && taught[0] === 'Single') sectionsToEmit = ['Single'];
       for (const sec of sectionsToEmit) {
         out.push({
           date: curDate, day: curDay, section: sec, slot: s,
@@ -410,6 +522,7 @@ function parseLegend(ss) {
       const facCol = header.findIndex(h => ['professor', 'faculty', 'professor name', 'faculty name'].indexOf(h) > -1);
       const roomCol = header.findIndex(h => ['classroom', 'class room', 'room', 'venue'].some(x => h.includes(x)));
       const credCol = header.findIndex(h => h.includes('credit'));
+      const secCol = header.findIndex(h => h === 'section');
       // read rows under this header until the code cell goes blank
       let consecutiveBlanks = 0;
       for (let j = i + 1; j < rows.length; j++) {
@@ -422,11 +535,16 @@ function parseLegend(ss) {
         }
         consecutiveBlanks = 0;
         if (!/^[A-Za-z]{1,8}$/.test(code)) continue;
-        const e = legend[code] || { name: '', faculty: '', room: '', credits: '' };
+        const e = legend[code] || { name: '', faculty: '', room: '', credits: '', sections: [] };
         if (nameCol > -1 && r[nameCol] && !e.name) e.name = String(r[nameCol]).trim();
         if (facCol > -1 && r[facCol] && !e.faculty) e.faculty = stripPII(String(r[facCol]).trim());
         if (roomCol > -1 && r[roomCol] && !e.room) e.room = String(r[roomCol]).trim();
         if (credCol > -1 && r[credCol] && !e.credits) e.credits = String(r[credCol]).trim();
+        // Class Allotment lists one row per taught section (A / B / Single);
+        // Faculty Details' "Section" holds a count (1 / 2) and is ignored.
+        const secRaw = secCol > -1 ? String(r[secCol]).trim().toLowerCase() : '';
+        const sec = SECTION_MAP[secRaw] || ({ a: 'A', b: 'B', single: 'Single' })[secRaw] || '';
+        if (sec && sec !== 'AB' && e.sections.indexOf(sec) === -1) e.sections.push(sec);
         legend[code] = e;
       }
     }
@@ -436,12 +554,17 @@ function parseLegend(ss) {
 
 /* ---------- student enrollment parsing ---------- */
 
-function parseStudentEnrollments(ss) {
+function parseStudentEnrollments(ss, legend) {
+  legend = legend || {};
+  const squash = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+  const byName = {};
+  Object.keys(legend).forEach(code => { if (legend[code].name) byName[squash(legend[code].name)] = code; });
   const sheets = ss.getSheets();
   const students = {}; // Format: { "email@example.com": { "BM": "A", "CS": "B" } }
 
   // Names of tabs that should be completely ignored (not course tabs)
-  const ignoreSheets = ["Master", "CHANGES", "TERM", "LEGEND", "Schedule", "Changes", "Term", "Legend"];
+  const ignoreSheets = ["Master", "CHANGES", "TERM", "LEGEND", "Schedule", "Changes", "Term", "Legend",
+    "Faculty Details", "CR Details", "Class Allotment", "Group E-Mail ID"];
 
   for (let i = 0; i < sheets.length; i++) {
     const sheet = sheets[i];
@@ -453,6 +576,10 @@ function parseStudentEnrollments(ss) {
     // Read the whole sheet
     const data = sheet.getDataRange().getValues();
     if (data.length === 0) continue;
+    // Course code for this roster: the tab name when it is a code, else an
+    // explicit alias, else the tab's title row matched against legend names.
+    const tabCode = legend[sheetName] ? sheetName
+      : TAB_ALIASES[sheetName] || byName[squash(data[0] && data[0][0])] || byName[squash(sheetName)] || sheetName;
 
     // Find the header row (assume it's in the first 10 rows, looking for "Student Email" and "Section")
     let headerRowIdx = -1;
@@ -530,7 +657,7 @@ function parseStudentEnrollments(ss) {
       if (section) {
         const hash = sha256(email);
         if (!students[hash]) students[hash] = {};
-        students[hash][sheetName] = section;
+        students[hash][tabCode] = section;
       }
     }
   }
@@ -545,23 +672,30 @@ function sha256(str) {
 
 /* ---------- helpers ---------- */
 
-function parseDate(rawVal, dispVal) {
-  if (rawVal instanceof Date) {
-    const y = rawVal.getFullYear() > 2000 ? rawVal.getFullYear() : TERM_YEAR;
-    const iso = y + '-' + pad(rawVal.getMonth() + 1) + '-' + pad(rawVal.getDate());
-    return { iso, day: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][rawVal.getDay()] };
-  }
+// Place a day/month in the source's term: from's year, or the next year when
+// that would fall before `from`. The sheet's own year is never trusted.
+function termDate(month, day, from) {
+  let y = +String(from).slice(0, 4);
+  if (y + '-' + pad(month) + '-' + pad(day) < from) y++;
+  const check = new Date(Date.UTC(y, month - 1, day));
+  if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+  return {
+    iso: y + '-' + pad(month) + '-' + pad(day),
+    day: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][check.getUTCDay()],
+  };
+}
+
+function parseDate(rawVal, dispVal, from) {
+  from = from || SOURCES[0].from;
+  if (rawVal instanceof Date) return termDate(rawVal.getMonth() + 1, rawVal.getDate(), from);
   // Accept 2–4 alpha chars so typos like "Ot" (missing 'c') are caught by MONTH_ALIASES.
   const m = String(dispVal || '').trim().match(/^(\d{1,2})[\s\-\/]([A-Za-z]{2,4})/);
   if (m) {
     const raw = m[2].toLowerCase();
     const mm = MONTHS[raw] || MONTHS[MONTH_ALIASES[raw]];
     if (mm) {
-      const day = +m[1];
-      const check = new Date(Date.UTC(TERM_YEAR, mm - 1, day));
-      if (check.getUTCMonth() === mm - 1 && check.getUTCDate() === day) {
-        return { iso: TERM_YEAR + '-' + pad(mm) + '-' + pad(day), day: '' };
-      }
+      const d = termDate(mm, +m[1], from);
+      if (d) return { iso: d.iso, day: '' };
     }
   }
   return null;
@@ -584,11 +718,13 @@ function parseSessionTimes(cell) {
   return { start, end };
 }
 
+// Mid-terms stay type "class" on purpose: "MAA MID TERM" keeps code MAA and
+// session "MID TERM", so ExamsPanel can filter them by enrolment.
 function classify(raw) {
   const u = raw.toUpperCase();
   if (u.indexOf('LUNCH') > -1) return 'break';
-  if (/YOGA|INDEPENDENCE|MILAD|HOLIDAY|TEACHER|GANDHI|DIWALI|DUSSEHRA|DASHERA|CHRISTMAS|NEW YEAR/.test(u)) return 'holiday';
-  if (/EXAM|END TERM|REGISTRATION/.test(u)) return 'exam';
+  if (/YOGA|INDEPENDENCE|REPUBLIC|MILAD|HOLIDAY|TEACHER|GANDHI|DIWALI|DUSSEHRA|DASHERA|CHRISTMAS|NEW YEAR/.test(u)) return 'holiday';
+  if (/EXAM|END[\s-]*TERM|REGISTRATION|DISTRIBUTION/.test(u)) return 'exam';
   return 'class';
 }
 

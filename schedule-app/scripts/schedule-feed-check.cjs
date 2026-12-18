@@ -88,3 +88,72 @@ test('merged columns retain their end time when no explicit time is written', ()
   assert.equal(classes[0].start, '08:00');
   assert.equal(classes[0].end, '11:30');
 });
+
+// ---- Term VI handover (Dec 2026 – Feb 2027) -------------------------------
+
+const VI_FROM = '2026-12-01';
+function parseVI(rows, legend, merges = []) {
+  const range = {
+    getDisplayValues: () => rows, getValues: () => rows,
+    getMergedRanges: () => merges.map(([row, col, height, width]) => ({
+      getRow: () => row, getColumn: () => col, getNumRows: () => height, getNumColumns: () => width,
+    })),
+  };
+  return parser.parseTimetable({ getSheets: () => [{ getDataRange: () => range }] }, legend, VI_FROM);
+}
+const viLegend = {
+  SA: { name: 'Sports Analytics', sections: ['A', 'B'] },
+  FRM: { name: 'Financial Risk Management', sections: ['A', 'B'] },
+  FT: { name: 'Financial Technology', sections: ['Single'] },
+  IMC: { name: 'Integrated Marketing Communication', sections: ['Single'] },
+};
+
+test('dates before the source start roll into the next year, checked by weekday', () => {
+  assert.equal(parser.parseDate('1-Jan', '1-Jan', VI_FROM).iso, '2027-01-01');
+  assert.equal(parser.parseDate('21-Dec', '21-Dec', VI_FROM).iso, '2026-12-21');
+  // The sheet stores January as 2026; the stored year is ignored.
+  const d = parser.parseDate(new Date(2026, 0, 1), '1-Jan', VI_FROM);
+  assert.equal(d.iso, '2027-01-01');
+  assert.equal(d.day, 'Friday');
+  assert.equal(parser.parseDate('29-Feb', '29-Feb', VI_FROM), null); // 2027 is not a leap year
+  // Term V (single calendar year) is unaffected.
+  assert.equal(parser.parseDate(new Date(2026, 9, 22), '22-Oct', '2026-09-01').iso, '2026-10-22');
+});
+
+test('clash notes never reach students and FinTech maps to FT', () => {
+  const classes = parseVI([
+    ['1-Jan', 'Fri', 'Section A', 'SA-5 (Prof. R. Vivekanand) CLASHING (12,72,73, 76)', 'FRM-6 (Prof. Jitendra Arora) (26,35,38) CLASHING', '', 'Lunch Break', '', '', '', ''],
+    ['', '', 'Single Section', 'FinTech-2 (Prof. Harshvardhan Singh)', '', '', '', '', '', '', ''],
+  ], viLegend);
+  const text = JSON.stringify(classes);
+  assert.ok(!/CLASH|72,73/.test(text), text);
+  assert.equal(classes.find(c => c.code === 'SA').session, '5 (Prof. R. Vivekanand)');
+  assert.equal(classes.find(c => c.code === 'FRM').session, '6 (Prof. Jitendra Arora)');
+  const ft = classes.find(c => c.code === 'FT');
+  assert.equal(ft.name, 'Financial Technology');
+  assert.equal(ft.date, '2027-01-01');
+});
+
+test('a single-section course typed in an A/B row is published as Single', () => {
+  const classes = parseVI([['3-Jan', 'Sun', 'Section B', '', '', '', 'Lunch Break', '', '', '', 'IMC-7 (Prof.Prakash Dharmarajan)']], viLegend);
+  assert.equal(classes.find(c => c.code === 'IMC').section, 'Single');
+});
+
+test('Republic Day is a holiday', () => {
+  assert.equal(parser.classify('REPUBLIC DAY'), 'holiday');
+  assert.equal(parser.classify('MAA MID TERM'), 'class'); // kept as class so ExamsPanel filters by code
+});
+
+test('roster tabs resolve to course codes by name, alias or title', () => {
+  const tab = (name, title, emails) => ({
+    getName: () => name,
+    getDataRange: () => ({ getValues: () => [[title], ['Prof. X'], ['SN', 'Registration Id', 'Student Name', 'Student Email', 'Section'],
+      ...emails.map((e, i) => [i + 1, 'ID' + i, 'N' + i, e, 'Section A'])] }),
+  });
+  parser.Utilities = { DigestAlgorithm: {}, Charset: {}, computeDigest: (_a, s) => Array.from(require('node:crypto').createHash('sha256').update(s).digest()) };
+  const out = parser.parseStudentEnrollments({ getSheets: () => [
+    tab('Sports Analytics', 'Sports Analytics', ['a@x.in']),
+    tab('FRM', 'Financial Risk Management', ['a@x.in']),
+  ] }, viLegend);
+  assert.equal(JSON.stringify(Object.values(out)[0]), JSON.stringify({ SA: 'A', FRM: 'A' }));
+});
