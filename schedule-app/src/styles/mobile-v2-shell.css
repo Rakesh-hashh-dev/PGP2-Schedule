@@ -385,6 +385,12 @@
     gap: 10px;
   }
 
+  /* Lets a long page title shrink and end in "…" instead of sliding under
+     the toolbar icons. */
+  .mobile-ui-v2 .bar .brand > div:not(.logo) {
+    min-width: 0;
+  }
+
   .mobile-ui-v2 .bar .logo {
     width: 34px;
     height: 34px;
