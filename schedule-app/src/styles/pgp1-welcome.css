@@ -72,8 +72,8 @@
 .tf-gate-actions button { width: 100%; min-height: 44px; }
 .tf-gate-actions button:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
 
-/* Explore (PGP1): on phones the ⋯ menu already has "Welcome page"; a fourth
-   top-bar icon crowds the title and overflows V1 at 320px. */
-@media (max-width: 767px) {
-  .bar-right > .bar-welcome { display: none; }
+/* Explore (PGP1): in the V1 phone bar a fourth icon overflows below 360px.
+   The ⋯ menu there already has "Welcome page". */
+@media (max-width: 359px) {
+  .mobile-ui-v1 .bar-right > .bar-welcome { display: none; }
 }
