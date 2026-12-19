@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Search, Layers, Check, Plus, ArrowLeftRight, ArrowRight, Download, FileText, BookOpen, ListChecks, Bookmark, SlidersHorizontal, List, LayoutGrid, RotateCcw, ChevronDown, FileSpreadsheet } from 'lucide-react';
+import { X, Search, Layers, Check, Plus, ArrowLeftRight, Download, FileText, BookOpen, ListChecks, Bookmark, SlidersHorizontal, List, LayoutGrid, RotateCcw, ChevronDown, FileSpreadsheet } from 'lucide-react';
 import { addCredits, availablePlan, bidflowMilestones, bidflowSpecializations, bidflowTimetableReview, creditStatus, formatCredits, generateBidFlowCsv, loadBidflowWorkspace, officialCourseCode, summarizeBidflowPlan, swapBidflowChoices, termDisplayLabel, termKey } from '../lib/bidflowPlan.js';
 import { bidflowCatalog, reconcileBidflowPlan } from '../lib/bidflowCatalog.js';
 import BidFlowPlanList from './BidFlowPlanList.jsx';
@@ -390,6 +390,8 @@ export default function BidFlowWorkspace({ onClose, config, storageKey, accountI
               const primaryCredits = termTotals[label] || 0;
               const backupInTerm = plan.backup.filter(id => courseMap[id] && termKey(courseMap[id].term) === tKey).length;
               const termTarget = termRange.min != null && termRange.max != null ? creditStatus(primaryCredits, termRange.min, termRange.max) : null;
+              const rangeLabel = termTarget ? (termRange.min === termRange.max ? termRange.min : `${termRange.min}–${termRange.max}`) : '';
+              const percent = value => Math.max(0, Math.min(100, termRange.max > 0 ? (value / termRange.max) * 100 : 0));
               return (
               <section className="bf-catalog-group" aria-label={termDisplayLabel(label) + ' electives'} data-term={tKey} data-collapsed={isCollapsed || undefined} key={label}>
                 <button
@@ -398,22 +400,28 @@ export default function BidFlowWorkspace({ onClose, config, storageKey, accountI
                   aria-expanded={!isCollapsed}
                   onClick={() => setCollapsedTerms(prev => ({ ...prev, [label]: !prev[label] }))}
                 >
-                  <span className="bf-term-badge" aria-hidden="true">{termDisplayLabel(label).replace('Term ', '')}</span>
-                  <span className="bf-term-head-info">
+                  <span className="bf-term-head-top">
                     <span className="bf-term-title">{termDisplayLabel(label)}</span>
-                    <span className="bf-term-meta">
-                      <span className="bf-term-chip">{courseList.length} {courseList.length === 1 ? 'elective' : 'electives'}</span>
-                      {termTarget ? (
-                        <span className="bf-term-chip bf-term-chip--target" data-status={termTarget.kind} data-nonzero={primaryCredits > 0 || undefined}>
-                          {formatCredits(primaryCredits)} / {termRange.min === termRange.max ? termRange.min : `${termRange.min}–${termRange.max}`} cr
-                        </span>
-                      ) : primaryCredits > 0 && (
-                        <span className="bf-term-chip bf-term-chip--picked">{formatCredits(primaryCredits)} cr primary</span>
-                      )}
-                      {backupInTerm > 0 && <span className="bf-term-chip bf-term-chip--backup">+{backupInTerm} backup</span>}
-                    </span>
+                    {termTarget ? (
+                      <span className="bf-term-credits" data-status={termTarget.kind}>
+                        <strong>{formatCredits(primaryCredits)}</strong> / {rangeLabel} cr
+                      </span>
+                    ) : primaryCredits > 0 && (
+                      <span className="bf-term-credits"><strong>{formatCredits(primaryCredits)}</strong> cr primary</span>
+                    )}
+                    <span className="bf-term-chevron" aria-hidden="true"><ChevronDown size={17} /></span>
                   </span>
-                  <span className="bf-term-chevron" aria-hidden="true"><ChevronDown size={17} /></span>
+                  <span className="bf-term-meta">
+                    {courseList.length} {courseList.length === 1 ? 'elective' : 'electives'}
+                    {backupInTerm > 0 && <> · <span className="bf-term-backup">{backupInTerm} backup</span></>}
+                    {termTarget && primaryCredits > 0 && <> · <span data-status={termTarget.kind}>{termTarget.label}</span></>}
+                  </span>
+                  {termTarget && (
+                    <span className="bf-term-progress" data-status={termTarget.kind} aria-hidden="true"
+                      style={{ '--bf-fill': `${percent(primaryCredits)}%`, '--bf-min': `${percent(termRange.min)}%` }}>
+                      <span />
+                    </span>
+                  )}
                 </button>
                 <div className="bf-catalog-group-body">
                   <div className="bf-catalog" data-layout={catalogLayout}>{courseList.map(course => {
@@ -450,29 +458,6 @@ export default function BidFlowWorkspace({ onClose, config, storageKey, accountI
               </section>
               );
             })}
-              {hasPicks && (
-                <div className="bf-catalog-quickbar" role="region" aria-label="Catalog selection progress">
-                  <div className="bf-catalog-quickbar-meta">
-                    <strong>{formatCredits(credits)} cr</strong>
-                    <span>{plan.primary.length} primary · {plan.backup.length} backup</span>
-                    {termSummary.length > 1 && (
-                      <div className="bf-catalog-quickbar-terms">
-                        {termSummary.map(({ term: termName, credits: amount, min, max }) => {
-                          const tStatus = min != null && max != null ? creditStatus(amount, min, max) : null;
-                          return (
-                            <span key={termName} className="bf-quickbar-term" data-status={tStatus?.kind}>
-                              {termDisplayLabel(termName)}: {formatCredits(amount)}{tStatus ? `/${min === max ? min : `${min}–${max}`}` : ''} cr
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                  <button type="button" className="bf-primary" onClick={() => selectView('plan', true)}>
-                    Review &amp; rank <ArrowRight size={15} aria-hidden="true" />
-                  </button>
-                </div>
-              )}
             </div> : <div className="bf-empty bf-empty-state">
                 <BookOpen size={22} aria-hidden="true" />
                 <strong>{catalog.length ? 'No matching electives' : 'No electives in this catalog yet'}</strong>

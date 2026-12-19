@@ -383,17 +383,17 @@ export default function StudentPlanner({
   return (
     <div className="planner-page">
       <header className="planner-head">
-        <div><span className="planner-kicker"><Sparkles size={14} /> PERSONAL PLANNER</span><h1>Your academic command centre</h1><p>Today’s priorities, attendance scenarios, workload, leave plans and campus cab pooling—built from your existing TermFlow data.</p></div>
+        <div><span className="planner-kicker"><Sparkles size={14} /> PERSONAL PLANNER</span><h1>Your academic command centre</h1><p>{exploration ? "Today’s priorities, attendance scenarios and workload—built from your TermFlow data." : "Today’s priorities, attendance scenarios, workload, leave plans and campus cab pooling—built from your existing TermFlow data."}</p></div>
         <div className={`planner-live-pill${isOffline ? " is-offline" : ""}`} title={scheduleStatus?.detail}>{isOffline ? <CloudOff size={14} /> : <Cloud size={14} />}{scheduleStatus?.label || "Saved timetable"}</div>
       </header>
       {(!exploration || onOpenBidFlow) && <BidFlowEntry showBeforePublish onOpen={onOpenBidFlow} />}
-      <nav className="planner-tabs planner-primary-tabs" aria-label="Planner" role="tablist">
-        {[["schedule", "Schedule", CalendarDays], ["leave", "Leave Planner", CalendarOff], ["travel", "Travel & Pool", Bus]].filter(([id]) => !exploration || id === 'schedule').map(([id, label, Icon]) => (
+      {!exploration && <nav className="planner-tabs planner-primary-tabs" aria-label="Planner" role="tablist">
+        {[["schedule", "Schedule", CalendarDays], ["leave", "Leave Planner", CalendarOff], ["travel", "Travel & Pool", Bus]].map(([id, label, Icon]) => (
           <button key={id} id={`planner-tab-${id}`} type="button" role="tab" tabIndex={section === id ? 0 : -1} aria-selected={section === id} aria-controls={`planner-panel-${id}`} className={section === id ? "is-active" : ""} onClick={() => onSectionChange(id)} onKeyDown={handleSectionKey}><Icon size={16} />{label}</button>
         ))}
-      </nav>
+      </nav>}
       <PlannerActivity mode={section === "schedule" ? "visible" : "hidden"}>
-      <div id="planner-panel-schedule" role="tabpanel" aria-labelledby="planner-tab-schedule">
+      <div id="planner-panel-schedule" role={exploration ? undefined : "tabpanel"} aria-labelledby={exploration ? undefined : "planner-tab-schedule"}>
       <nav className="planner-tabs" aria-label="Schedule planning sections">{TABS.filter(([id]) => !exploration || id !== 'sync').map(([id, label, Icon]) => (
         <button key={id} className={tab === id ? "is-active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}><Icon size={16} />{label}</button>
       ))}</nav>

@@ -17,7 +17,7 @@ import { announce } from "./lib/announce.js";
 import BnavLens from "./components/BnavLens.jsx";
 import SbFloatTip from "./components/SbFloatTip.jsx";
 import { startPetMotionWatcher } from "./lib/petMotion.js";
-import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, ClipboardList, GraduationCap, MoreHorizontal, Users, Megaphone, Shield, ShieldAlert, User, CloudOff, MessageSquare, X, SlidersHorizontal, BookOpenCheck, Sparkles, Wand2, BellRing, CalendarDays, ExternalLink, Download, Share, WifiOff, Zap, PanelBottom, PanelTop, PanelsTopLeft, Check, ChevronDown, Sun, Moon, Monitor, CalendarOff, Camera, Loader2, Radio, History, SendHorizontal } from "lucide-react";
+import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, ClipboardList, GraduationCap, MoreHorizontal, Users, Megaphone, Shield, ShieldAlert, User, CloudOff, MessageSquare, X, SlidersHorizontal, Lock, BookOpenCheck, Sparkles, Wand2, BellRing, CalendarDays, ExternalLink, Download, Share, WifiOff, Zap, PanelBottom, PanelTop, PanelsTopLeft, Check, ChevronDown, Sun, Moon, Monitor, CalendarOff, Camera, Loader2, Radio, History, SendHorizontal } from "lucide-react";
 import { useUser, useClerk } from "@clerk/clerk-react";
 import Hero from "./components/Hero.jsx";
 import { useDiwali } from './hooks/useDiwali.js';
@@ -40,7 +40,7 @@ import BidFlowPage from "./components/BidFlowPage.jsx";
 import BidFlowEntry from "./components/BidFlowEntry.jsx";
 import Pgp1Workspace from "./components/Pgp1Workspace.jsx";
 import WorkspaceSelector from "./components/WorkspaceSelector.jsx";
-import { EmptyState } from "./components/ui.jsx";
+import { Button, EmptyState } from "./components/ui.jsx";
 import { canChooseWorkspace, studentCohort } from "./lib/studentCohort.js";
 import WeatherWidget from "./components/WeatherWidget.jsx";
 import TomorrowSummary from "./components/TomorrowSummary.jsx";
@@ -3352,7 +3352,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
             </div>
           </div>
           <div className="bar-right" role="toolbar" aria-label="App actions">
-            {exploringPgp1 && <button className="sync" type="button" onClick={exploration.onBack} aria-label="Welcome page" title="Welcome page"><BookOpenCheck size={16} /></button>}
+            {exploringPgp1 && <button className="sync bar-welcome" type="button" onClick={exploration.onBack} aria-label="Welcome page" title="Welcome page"><BookOpenCheck size={16} /></button>}
             <div className="tb-wrap desktop-only">
               <button className="sync" onClick={openEditSetup} aria-label="Edit setup"><Settings2 size={15} /></button>
               <span className="tooltip" role="tooltip">Edit setup</span>
@@ -3934,7 +3934,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
               <ViewErrorBoundary resetKey={compareTarget ? "compare" : view}>
               <Suspense fallback={<div className="loading-screen" style={{ minHeight: "300px" }} role="status" aria-live="polite"><TermFlowLoader size={48} /><span className="tf-section-loading">Opening your page…</span></div>}>
                 {exploringPgp1 && ["friends", "notifications", "board", "split", "placements", "assignments", "wrapped", "pet"].includes(view)
-                  ? <EmptyState title={viewTitle(view).replace(/ · TermFlow$/, "")} sub="This feature will be available when it is enabled for your cohort." />
+                  ? <EmptyState icon={Lock} title={viewTitle(view).replace(/ · TermFlow$/, "")} sub="This feature will be available when it is enabled for your cohort." action={<Button onClick={exploration.onBack}>Back to Welcome page</Button>} />
                   : compareTarget
                   ? <CompareView
                     mode={compareTarget.mode}
