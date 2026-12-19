@@ -777,7 +777,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                           <div className="fs-card-body">
                             <CancellationStripe />
                             <div className="fs-card-top"><span className="fs-card-name" style={{ textDecoration: "line-through" }}>{c.name}</span></div>
-                            <div className="fs-card-meta"><span>{fmtTime12(c.start)} – {fmtTime12(c.end)}{c.code ? ` · ${c.code}` : ""}{showSection ? ` · Sec ${c.section}` : ""}{c.room ? (isWithin7Days(c.date, TODAY) ? ` · ${c.room}` : " · Assigned <7d") : ""}</span></div>
+                            <div className="fs-card-meta"><span>{fmtTime12(c.start)} – {fmtTime12(c.end)}{c.code ? ` · ${c.code}` : ""}{showSection ? ` · Sec ${c.movedFrom || c.section}${c.movedFrom ? " (moved)" : ""}` : ""}{c.room ? (isWithin7Days(c.date, TODAY) ? ` · ${c.room}` : " · Assigned <7d") : ""}</span></div>
                             {onOpenCourse && c.code && <CancelledClassActions actions={["Course hub"]} />}
                           </div>
                         </div>;
@@ -896,7 +896,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                                     background: "var(--surface)", borderRadius: "6px",
                                     color: "var(--muted)", letterSpacing: "0.5px", textTransform: "uppercase"
                                   }}>
-                                    Sec {c.section}
+                                    {c.movedFrom ? `Sec ${c.movedFrom} · moved` : `Sec ${c.section}`}
                                   </span>
                                 )}
                               </div>
@@ -944,7 +944,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                                     background: "var(--surface)", borderRadius: "6px",
                                     color: "var(--muted)", letterSpacing: "0.5px", textTransform: "uppercase"
                                   }}>
-                                    Sec {c.section}
+                                    {c.movedFrom ? `Sec ${c.movedFrom} · moved` : `Sec ${c.section}`}
                                   </span>
                                 )}
                               </div>
@@ -971,7 +971,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                               <div className="fs-card-badges">
                                 {showSection && (
                                   <span className="fs-sec-badge">
-                                    Sec {c.section}
+                                    {c.movedFrom ? `Sec ${c.movedFrom} · moved` : `Sec ${c.section}`}
                                   </span>
                                 )}
                                 <span className={`ses ${subjCls}`}>{c.code} {cleanSessionLabel(c.session)}</span>
@@ -1342,7 +1342,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
                             {c.type === "cancelled" && <CancellationStripe compact />}
                             {showSection && (
                               <span className="fs-sec-badge">
-                                Sec {c.section}
+                                {c.movedFrom ? `Sec ${c.movedFrom} · moved` : `Sec ${c.section}`}
                               </span>
                             )}
                             <span className={`ses ${subjCls}`}>{c.code} {cleanSessionLabel(c.session)}</span>

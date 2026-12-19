@@ -36,3 +36,40 @@
   background: color-mix(in srgb, var(--amber) 14%, transparent);
   color: var(--text);
 }
+
+/* Clash → other-section suggestions (ClashMoveNotice.jsx). Same shell as
+   .ps-note, accent-tinted: it asks for an action rather than explaining a gap. */
+.cm-note {
+  background: color-mix(in srgb, var(--blue) 7%, var(--card));
+  border-color: color-mix(in srgb, var(--blue) 28%, var(--border));
+}
+.cm-note .ps-note-ico {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  color: var(--blue-text);
+}
+.cm-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cm-item {
+  display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: 10px;
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  border: 1px solid var(--border);
+}
+.cm-item-text { min-width: 0; flex: 1 1 220px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.cm-item-text strong { color: var(--text); font-weight: 650; }
+.cm-item-to { display: block; color: var(--text); font-weight: 550; }
+.cm-item-moved .cm-item-text { flex-basis: 160px; }
+.cm-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.cm-btn {
+  min-height: 32px; padding: 0 11px; border-radius: 8px;
+  font: inherit; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+.cm-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--blue) 45%, var(--border)); }
+.cm-btn:active:not(:disabled) { transform: scale(0.97); }
+.cm-btn:disabled { opacity: 0.55; cursor: default; }
+.cm-btn-primary { background: var(--blue-solid); border-color: var(--blue-solid); color: #fff; }
+.cm-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--blue-solid) 88%, #000); }
+.cm-all { align-self: flex-start; margin-top: 2px; }
+.row-sec-moved { color: var(--blue-text); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .cm-btn { transition: none; } .cm-btn:active:not(:disabled) { transform: none; } }

@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   try {
     const text = await req.text();
     if (text.length > 2000000) return json({ error: "Roster too large" }, 413);
-    const { termStart, sourceVersion, allocations } = JSON.parse(text);
+    const { termStart, sourceVersion, allocations, clashFlags } = JSON.parse(text);
     if (typeof termStart !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(termStart)
       || !Number.isSafeInteger(sourceVersion) || sourceVersion <= 0) {
       return json({ error: "Invalid roster version" }, 400);
@@ -29,6 +29,8 @@ Deno.serve(async (req) => {
       p_term_start: termStart,
       p_source_version: sourceVersion,
       p_allocations: allocations,
+      // Older feed scripts send no clash flags: store none rather than fail.
+      p_clash_flags: clashFlags && typeof clashFlags === "object" ? clashFlags : {},
     });
     if (error) return json({ error: "Allocation import failed" }, 400);
     if (data !== true) {

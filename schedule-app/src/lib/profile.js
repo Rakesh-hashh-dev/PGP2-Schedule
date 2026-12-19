@@ -60,7 +60,7 @@ export async function syncProfileFromCloud(userId) {
     if (registroSync) {
       try { localStorage.setItem("pgp2.registro-sync", JSON.stringify(registroSync)); } catch {}
     }
-    const s = { courses: cleanCourses, lastSeenNotif: remoteSeen, readPingIds, seenGroupIds, readChangeKeys, assignments, droppedCodes, manualSections, archivedCourses, enrolledTerm, registroSync, imageUrl: raw._imageUrl };
+    const s = { courses: cleanCourses, lastSeenNotif: remoteSeen, readPingIds, seenGroupIds, readChangeKeys, assignments, droppedCodes, manualSections, archivedCourses, enrolledTerm, registroSync, imageUrl: raw._imageUrl, sessionMoves: raw._sessionMoves || null };
     writeLocal({ courses: cleanCourses });
     return s;
   }
@@ -212,4 +212,22 @@ export async function pushReadState(userId, readPingIds, seenGroupIds, readChang
       { onConflict: "user_id" }
     );
   } catch {}
+}
+
+// Session moves (attend one session with the other section — see
+// lib/sessionMoves.js). Written on its own, read-modify-write like
+// _assignments; pushProfile carries the key over untouched.
+export async function pushSessionMoves(userId, value) {
+  if (!userId) return false;
+  try {
+    const { data, error } = await supabase.from("profiles").select("courses").eq("user_id", userId).maybeSingle();
+    if (error || !data?.courses) return false;
+    const { error: writeError } = await supabase.from("profiles").update({
+      courses: { ...data.courses, _sessionMoves: value },
+      updated_at: new Date().toISOString(),
+    }).eq("user_id", userId);
+    return !writeError;
+  } catch {
+    return false;
+  }
 }

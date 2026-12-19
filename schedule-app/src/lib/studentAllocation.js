@@ -14,7 +14,9 @@ export function storeStudentAllocation(userId, termStart, data, storage = global
   if (data?.termStart !== termStart || !Number.isSafeInteger(data.sourceVersion)) return null;
   const current = readStudentAllocation(userId, termStart, storage);
   if (current && current.sourceVersion > data.sourceVersion) return current;
-  const value = { userId, termStart, sourceVersion: data.sourceVersion, allocation: data.allocation ?? null };
+  // clashFlags: sessions the admin listed this student against (see lib/sessionMoves.js).
+  const clashFlags = Array.isArray(data.clashFlags) ? data.clashFlags : [];
+  const value = { userId, termStart, sourceVersion: data.sourceVersion, allocation: data.allocation ?? null, clashFlags };
   try {
     storage.setItem(STUDENT_ALLOCATION_KEY, JSON.stringify(value));
   } catch {

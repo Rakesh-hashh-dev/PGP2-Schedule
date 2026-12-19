@@ -127,6 +127,8 @@ import DeadlineStrip from "./components/DeadlineStrip.jsx";
 import CancellationAlert from "./components/CancellationAlert.jsx";
 import FeedbackAlert from "./components/FeedbackAlert.jsx";
 import ProvisionalSectionNotice from "./components/ProvisionalSectionNotice.jsx";
+import ClashMoveNotice from "./components/ClashMoveNotice.jsx";
+import { applySessionMoves, clashSuggestions, moveKey, newerSessionMoves, nextSessionMoves, readSessionMoves } from "./lib/sessionMoves.js";
 import { loadMyAway, isAwayNow, fmtAwayEnd } from "./lib/status.js";
 import { loadAttendance, saveAttendance, sessionKey, syncAttendanceFromCloud, pushMark, pushMarksBatch, courseSkipStats } from "./lib/attendance.js";
 import { useCourseHubSync } from "./hooks/useCourseHubSync.js";
@@ -142,7 +144,7 @@ import { recordFeatureUse } from "./lib/featureUsage.js";
 import { usePet } from "./hooks/usePet.js";
 import { EXAM_HORIZON_DAYS, isAdopted } from "./lib/pet.js";
 import { assignmentDueToday } from "./lib/insights.js";
-import { syncProfileFromCloud, pushProfile, stampProfileEmail } from "./lib/profile.js";
+import { syncProfileFromCloud, pushProfile, pushSessionMoves, stampProfileEmail } from "./lib/profile.js";
 import { useMigration } from "./lib/useMigration.js";
 import MigrationBanner from "./components/MigrationBanner.jsx";
 import { CalendarEventBadgeSVG } from "./components/CalendarSVGs.jsx";
@@ -670,6 +672,11 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   const [swUpdateFn, setSwUpdateFn] = useState(null);
   const [socialFlashToast, setSocialFlashToast] = useState(null);
   const [registroSync, setRegistroSync] = useState(() => exploringPgp1 ? null : loadRegistroSync());
+  // Sessions this student attends with the other section (lib/sessionMoves.js).
+  // Cached locally for first paint; the profile copy is authoritative.
+  const [sessionMovesStored, setSessionMovesStored] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(SESSION_MOVES_CACHE) || "null"); } catch { return null; }
+  });
   const [pendingRegistroEncoded, setPendingRegistroEncoded] = useState(() => {
     if (exploringPgp1) return null;
     try { return localStorage.getItem(PENDING_REGISTRO_SYNC_KEY) || null; } catch { return null; }
@@ -1171,6 +1178,17 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
         }
         if (p?.archivedCourses) setArchivedCourses(p.archivedCourses);
         if (p?.registroSync) setRegistroSync(p.registroSync);
+        {
+          let local = null;
+          try { local = JSON.parse(localStorage.getItem(SESSION_MOVES_CACHE) || "null"); } catch { }
+          const keep = newerSessionMoves(p?.sessionMoves, local);
+          if (keep && keep === p?.sessionMoves) {
+            setSessionMovesStored(keep);
+            try { localStorage.setItem(SESSION_MOVES_CACHE, JSON.stringify(keep)); } catch { }
+          } else if (keep) {
+            pushSessionMoves(userId, keep); // an offline change the cloud never got
+          }
+        }
         // Which term these courses were picked in (stamped on every
         // pushProfile). Whether that makes them stale is decided by the effect
         // next to `TERM` below, NOT here: this sync is keyed on sign-in, so
@@ -1705,7 +1723,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     document.body.classList.toggle("theme-tricolor", !!specialDay);
   }, [specialDay]);
 
-  const { allocation, status: allocationStatus, retry: retryAllocation } = useStudentAllocation(
+  const { allocation, clashFlags, status: allocationStatus, retry: retryAllocation } = useStudentAllocation(
     isSignedIn && !impersonatedUser ? userId : null,
     scheduleData?.TERM?.start,
     scheduleData?.buildTs,
@@ -1745,7 +1763,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   const waitingForAllocation = !setup && Boolean(userId) && allocationStatus === "checking";
 
   // Apply Admin Overrides (Term data & Cancellations)
-  const sd = useMemo(() => {
+  const sharedSd = useMemo(() => {
     if (!scheduleData) return null;
     let data = { ...scheduleData };
     if (sysConfig?.flags) {
@@ -1756,6 +1774,18 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     }
     return data;
   }, [scheduleData, sysConfig]);
+
+  // This student's own timetable: shared data plus their session moves. Views
+  // of other people's timetables (Compare, Friends) use SHARED_CLASSES.
+  const sessionMoves = useMemo(
+    () => readSessionMoves(sessionMovesStored, scheduleData?.TERM?.number),
+    [sessionMovesStored, scheduleData?.TERM?.number]
+  );
+  const sd = useMemo(() => {
+    if (!sharedSd || !sessionMoves.moves.length) return sharedSd;
+    return { ...sharedSd, CLASSES: applySessionMoves(sharedSd.CLASSES, sessionMoves.moves) };
+  }, [sharedSd, sessionMoves]);
+  const SHARED_CLASSES = sharedSd?.CLASSES || NO_CLASSES;
 
   const { TERM, LEGEND, CLASSES, CHANGES } = sd || { TERM: null, LEGEND: {}, CLASSES: [], CHANGES: [] };
 
@@ -1985,6 +2015,44 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   }, [CLASSES, enrolled, attendance, LEGEND]);
 
   const todayISO = ymd(now);
+
+  // Clash flags from the private roster → "attend with the other section" cards.
+  const clashCards = useMemo(() => {
+    if (isArchivedView || !clashFlags?.length || !enrolled) return [];
+    return clashSuggestions(SHARED_CLASSES, enrolled, clashFlags, { ...sessionMoves, todayISO });
+  }, [isArchivedView, clashFlags, enrolled, SHARED_CLASSES, sessionMoves, todayISO]);
+  // Accepted moves stay listed (with undo) while the session is in the next fortnight.
+  const movedCards = useMemo(() => {
+    if (isArchivedView || !sessionMoves.moves.length) return [];
+    const until = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14));
+    return sessionMoves.moves.map((m) => {
+      const key = moveKey(m.code, m.session);
+      const cls = CLASSES.find((c) => c.movedFrom && moveKey(c.code, c.session) === key);
+      return { ...m, key, cls };
+    }).filter((m) => m.cls && m.cls.date >= todayISO && m.cls.date <= until);
+  }, [isArchivedView, sessionMoves, CLASSES, todayISO, now]);
+
+  const saveSessionMoves = async (actions, toast) => {
+    const term = scheduleData?.TERM?.number;
+    if (!term || !actions.length) return;
+    const value = actions.reduce((acc, action) => nextSessionMoves(acc, term, action), sessionMovesStored);
+    setSessionMovesStored(value);
+    try { localStorage.setItem(SESSION_MOVES_CACHE, JSON.stringify(value)); } catch { }
+    const saved = await pushSessionMoves(userId, value);
+    flashFriendToast(saved ? toast : "Saved on this device. It will sync when you're back online.");
+  };
+  const moveClashSessions = (cards) => saveSessionMoves(
+    cards.map((c) => ({ type: "move", code: c.code, session: c.session, from: c.from, to: c.to })),
+    cards.length === 1 ? `${cards[0].code}-${cards[0].session} moved to Section ${cards[0].to}` : `${cards.length} sessions moved to the other section`,
+  );
+  const dismissClashSession = (card) => saveSessionMoves(
+    [{ type: "dismiss", code: card.code, session: card.session }],
+    `${card.code}-${card.session} left in Section ${card.from}`,
+  );
+  const undoSessionMove = (m) => saveSessionMoves(
+    [{ type: "undo", code: m.code, session: m.session }],
+    `${m.code}-${m.session} is back in Section ${m.from}`,
+  );
 
   // One small award per local day the app is opened. The ledger key IS the day,
   // so this stays idempotent across reloads, tabs and a midnight rollover
@@ -3808,6 +3876,15 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 sectionsByCode={sectionsByCode}
               />
             )}
+            {(view === "today" || view === "tomorrow") && !compareTarget && (clashCards.length > 0 || movedCards.length > 0) && (
+              <ClashMoveNotice
+                suggestions={clashCards}
+                moved={movedCards}
+                onMove={moveClashSessions}
+                onDismiss={dismissClashSession}
+                onUndo={undoSessionMove}
+              />
+            )}
             {(view === "today" || view === "tomorrow") && !compareTarget && (
               <CancellationAlert
                 allClasses={CLASSES}
@@ -3942,7 +4019,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                     groupData={compareTarget.groupData}
                     myClasses={visible}
                     mine={mine}
-                    allClasses={CLASSES}
+                    allClasses={SHARED_CLASSES}
                     enrolled={enrolled}
                     legend={enrolledLegend}
                     now={now}
@@ -3986,7 +4063,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                       groups={groups}
                       setGroups={setGroups}
                       myClasses={visible}
-                      allClasses={CLASSES}
+                      allClasses={SHARED_CLASSES}
                       now={now}
                       friendNotifItems={friendNotifItems}
                       onAcceptFriend={handleAcceptFriendRequest}
@@ -4516,6 +4593,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
 }
 
 const DOMAIN_BLOCKED_KEY = "pgp2.domain-blocked";
+const SESSION_MOVES_CACHE = "pgp2.session-moves";
+const NO_CLASSES = [];
 const LAST_COHORT_KEY = "pgp2.last-cohort";
 const STORAGE_OWNER_EVENT = "pgp2:storage-owner";
 let inMemoryOwner = null;

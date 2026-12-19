@@ -16,6 +16,7 @@ import { filterEventsForExport } from './calendarExport.js';
 import { pushSessionFromParams } from './pushDeepLink.js';
 import { fetchSchedule } from './sheet.js';
 import * as snapshotRooms from './scheduleSnapshotRooms.js';
+import * as sessionMoves from './sessionMoves.js';
 
 // Run the real Edge Function entrypoints with isolated storage/provider doubles.
 function database(tables, { failInsert = false, rpcErrors = {}, tableErrors = {} } = {}) {
@@ -90,6 +91,7 @@ async function invoke(name, db, body = {}, { env = {}, headers = { 'x-push-key':
     if (id.includes('diwali.js')) return diwali;
     if (id.includes('scheduleNormalize')) return scheduleNormalize;
     if (id.includes('scheduleSnapshotRooms')) return snapshotRooms;
+    if (id.includes('sessionMoves')) return sessionMoves;
     if (id.includes('overrides.js')) return overrides;
     if (id.includes('_shared/auth')) return auth ||= loadTsModule('_shared/auth.ts', { ...base, require: requireMock });
     throw new Error(`Unexpected import ${id}`);

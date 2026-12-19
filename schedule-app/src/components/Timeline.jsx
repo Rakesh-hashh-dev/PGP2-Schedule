@@ -405,6 +405,7 @@ export default React.memo(function Timeline({ list, current, now, showNowLine = 
                       ? <>
                           <span className="row-loc"><MapPin size={13} /> {c.room || "TBA"}</span>
                           {c.section === "Single" && <span className="row-sec">All sections</span>}
+                          {c.movedFrom && <span className="row-sec row-sec-moved" title={`You attend this session with Section ${c.movedFrom}`}>With Sec {c.movedFrom}</span>}
                           {c.faculty && <span className="row-faculty" title={c.faculty}>{c.faculty}</span>}
                           {savedNotes?.notes.length > 0 && onOpenSession && <ClassNoteReminder key={`${userId || "device"}:${termNumber}:${sessionKey(c)}`} session={c} now={now} scope={`${userId || "device"}:${termNumber || "current"}`} previous={savedNotes.previous} eligible={showNowLine && isNext && !isCur} onOpen={() => onOpenSession({ ...c, notesFocus: true })} />}
                           {!isCancelled && !canMark && !isPast && attKey && !attStatus && <SkipHint info={skipInfo?.[c.code]} name={c.name} />}

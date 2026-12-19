@@ -42,6 +42,7 @@ export function useStudentAllocation(userId, termStart, feedVersion, offline, ex
     && (expectedVersion === undefined || ownResult.value.sourceVersion === expectedVersion);
   return {
     allocation: value?.allocation ?? null,
+    clashFlags: value?.clashFlags ?? [],
     status: verified ? "verified" : value ? "saved" : offline ? "offline" : finished ? "unavailable" : "checking",
     retry,
   };
