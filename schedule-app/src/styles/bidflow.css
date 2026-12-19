@@ -1455,6 +1455,20 @@ html[data-theme="dark"] :is(.bf-course-area, .bf-faculty-type, .bf-area-filter s
   .bf-rail-toggle { display: inline-flex; white-space: nowrap; }
 }
 @media (max-width: 480px) {
+  .bidflow-page .bf-summary-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .bidflow-page .bf-summary-score-row,
+  .bidflow-page .bf-counter-chips {
+    flex-wrap: wrap;
+  }
+  .bidflow-page .bf-summary-head .bf-review {
+    width: 100%;
+    min-height: 44px;
+  }
+
   .bidflow-modal .bf-layout { padding: 8px; }
   .bf-layout { gap: 10px; }
   .bf-tabs { margin-inline: 10px; }
