@@ -385,6 +385,12 @@
     gap: 10px;
   }
 
+  /* Lets a long page title shrink and end in "…" instead of sliding under
+     the toolbar icons. */
+  .mobile-ui-v2 .bar .brand > div:not(.logo) {
+    min-width: 0;
+  }
+
   .mobile-ui-v2 .bar .logo {
     width: 34px;
     height: 34px;
@@ -3095,6 +3101,11 @@
 
   .mobile-ui-v2 .timeline-today .timeline-overview {
     flex: 1 0 100%;
+    /* Without these the one-line status text sets the row's minimum width
+       and pushes it past the card's right edge. */
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
     gap: 10px;
     margin-left: 0;
     padding: 9px 12px;

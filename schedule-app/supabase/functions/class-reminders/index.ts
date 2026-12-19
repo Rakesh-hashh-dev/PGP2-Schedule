@@ -21,6 +21,7 @@ import { diwaliGreetingRows } from '../_shared/diwali.js';
 import { combinedSectionCodes, normalizeClasses } from '../_shared/scheduleNormalize.js';
 import { applyClassOverrides, parseOverrideKey } from '../_shared/overrides.js';
 import { backfillBundledScheduleRooms } from '../../../src/lib/scheduleSnapshotRooms.js';
+import { attendsSession, readSessionMoves } from '../../../src/lib/sessionMoves.js';
 
 const LEADS = [15, 30, 60];
 // How far back a trigger moment may be and still fire. Wider than the 5-min cron
@@ -159,6 +160,14 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
   // banners, guest-session repair, single-section courses, end-term exams.
   const allocations = feed.COMBINED_SECTIONS ? [] : (profiles || []).map((p) => p.courses || {});
   const classes = normalizeClasses(feed.CLASSES, { legend: feed.LEGEND || {}, combinedSections: feed.COMBINED_SECTIONS, allocations }) as Cls[];
+  // Per-student session moves (clash → attend with the other section).
+  const termNumber = feed.TERM?.number;
+  const movesCache = new Map<string, ReturnType<typeof readSessionMoves>>();
+  const movesFor = (profile: { user_id: string; courses?: Record<string, unknown> }) => {
+    let found = movesCache.get(profile.user_id);
+    if (!found) { found = readSessionMoves(profile.courses, termNumber); movesCache.set(profile.user_id, found); }
+    return found;
+  };
 
   // ── 3. Apply admin class overrides (cancel / room / time / admin-added) ───
   // Same code path as the app: session + legacy keys, admin-added classes, and
@@ -204,12 +213,9 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
       const remindersOn = pref?.class_reminders ?? true; // default on
       const userLead = pref?.lead_minutes ?? 30;         // default 30 min
       if (!remindersOn || userLead !== lead) continue;
+      const { moves } = movesFor(profile);
       for (const cls of due) {
-        const enrolledSection = profile.courses?.[cls.code];
-        if (!enrolledSection) continue;
-        const sectionMatches =
-          cls.section === "Single" || cls.section === "All" || enrolledSection === cls.section;
-        if (sectionMatches) jobs.push({ userId: profile.user_id, cls });
+        if (attendsSession(profile.courses, cls, moves)) jobs.push({ userId: profile.user_id, cls });
       }
     }
   }
@@ -226,11 +232,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
 
     const mine = effectiveToday
       .filter((c) => !c.type || c.type === "class")
-      .filter((c) => {
-        const enrolledSection = profile.courses?.[c.code];
-        if (!enrolledSection) return false;
-        return c.section === "Single" || c.section === "All" || enrolledSection === c.section;
-      })
+      .filter((c) => attendsSession(profile.courses, c, movesFor(profile).moves))
       .sort((a, b) => (a.start || "").localeCompare(b.start || ""));
 
     // One-line day extras: exams today (from the feed) + assignments due today
@@ -271,9 +273,11 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
       if (!subscribed.has(profile.user_id)) continue;
       if (prefByUser.get(profile.user_id)?.prefs?.attendance_check?.push !== true) continue;
       for (const cls of endedNow) {
+        if (!attendsSession(profile.courses, cls, movesFor(profile).moves)) continue;
+        // A moved session is recorded under the student's own section, as the app shows it.
         const enrolledSection = profile.courses?.[cls.code];
-        if (!enrolledSection) continue;
-        if (!(cls.section === "Single" || cls.section === "All" || enrolledSection === cls.section)) continue;
+        const movedIn = cls.section !== enrolledSection && cls.section !== "Single" && cls.section !== "All";
+        if (movedIn) { attendJobs.push({ userId: profile.user_id, cls, key: `${cls.date}_${cls.start}_${cls.code}_${enrolledSection}` }); continue; }
         attendJobs.push({ userId: profile.user_id, cls, key: `${cls.date}_${cls.start}_${cls.code}_${cls.section}` });
       }
     }
@@ -302,10 +306,8 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     const weekOverrides = Object.fromEntries(days.map((d) => [d, allOverrides[d] || {}]));
     const week = (applyClassOverrides(classes.filter((c) => days.includes(c.date)), weekOverrides) as Cls[])
       .filter((c) => c.type !== "cancelled");
-    const mineFor = (courses: Record<string, unknown> | undefined, c: Cls) => {
-      const s = courses?.[c.code];
-      return !!s && (c.section === "Single" || c.section === "All" || !c.section || s === c.section);
-    };
+    const mineFor = (courses: Record<string, unknown> | undefined, c: Cls) =>
+      attendsSession(courses, c, readSessionMoves(courses, termNumber).moves, { allowBlank: true });
     for (const profile of profiles || []) {
       if (!subscribed.has(profile.user_id)) continue;
       if (prefByUser.get(profile.user_id)?.prefs?.weekly_digest?.push !== true) continue;

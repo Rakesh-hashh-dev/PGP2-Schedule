@@ -427,10 +427,36 @@ html[data-theme="dark"] :is(.bf-course-area, .bf-faculty-type, .bf-area-filter s
   border-color: color-mix(in srgb, var(--danger) 45%, var(--bf-line));
   color: var(--danger);
 }
+/* Phones: course details use the full card width. Drag handle, rank and the
+   ordering buttons share one bar along the bottom; credits sit beside the title. */
 @media (max-width: 600px) {
-  .bf-plan li { flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 10px; }
-  .bf-plan-item-info { flex: 1 1 calc(100% - 75px); }
-  .bf-rank-actions { width: 100%; justify-content: flex-end; padding-top: 4px; border-top: 1px dashed var(--bf-line); }
+  .bf-plan li {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "info info info"
+      "handle rank actions";
+    align-items: center;
+    gap: 8px 6px;
+    padding: 10px 10px 8px 12px;
+  }
+  .bf-plan-item-info {
+    grid-area: info;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--bf-line);
+  }
+  .bf-plan-item-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 10px;
+  }
+  .bf-plan-item-head > :not(.bf-course-credit) { grid-column: 1; }
+  .bf-plan-item-head .bf-course-credit { grid-column: 2; grid-row: 1; }
+  .bf-plan .bf-drag-handle { grid-area: handle; margin-inline-start: -4px; }
+  .bf-plan .bf-rank { grid-area: rank; display: inline-flex; align-items: center; min-height: 28px; padding-inline: 8px; white-space: nowrap; }
+  .bf-plan .bf-rank::before { content: "#"; opacity: .7; }
+  .bf-plan .bf-rank-actions { grid-area: actions; justify-content: flex-end; }
 }
 .bf-admin-toolbar h3 { margin: 0 0 7px; font: 700 1rem/1.2 var(--display); }
 .bf-saved { display: grid; gap: 14px; }
@@ -468,6 +494,9 @@ html[data-theme="dark"] :is(.bf-course-area, .bf-faculty-type, .bf-area-filter s
   background: color-mix(in srgb, var(--bf-tint) 45%, var(--bf-surface));
 }
 .bf-saved-info { flex: 1 1 220px; min-width: 0; display: grid; gap: 6px; }
+/* Beats the shared `li > div:first-child { flex: 1; min-width: 0 }` rule, which
+   otherwise zeroes the basis and squeezes the name into a ~24px column. */
+.bf-saved-list li > .bf-saved-info { flex: 1 1 220px; min-width: min(100%, 220px); }
 .bf-saved-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .bf-saved-title-row strong { font-size: .95rem; line-height: 1.25; color: var(--bf-ink); }
 .bf-saved-editing {
@@ -968,114 +997,120 @@ html[data-theme="dark"] :is(.bf-course-area, .bf-faculty-type, .bf-area-filter s
 .bf-results .bf-quiet { min-height: 32px; padding: 4px 8px; }
 .bf-catalog-groups { display: grid; gap: 16px; }
 
-/* ── Term group: collapsible header ───────────────────────── */
+/* ── Term group: sticky progress header ───────────────────────
+   Title + credits on one line, a quiet meta line, and a thin bar showing
+   primary credits against the term maximum (tick = minimum). It sticks to
+   the top while that term's electives scroll past. */
 .bf-catalog-group-head {
-  /* Reset button */
-  display: flex;
-  align-items: center;
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 1;
+  display: grid;
+  gap: 2px;
   width: 100%;
-  gap: 10px;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
+  padding: 7px 10px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 22%, var(--bf-line));
+  border-radius: 12px;
+  /* Opaque: courses scroll underneath it. */
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 9%, transparent), transparent 70%),
+    var(--bf-card);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--bf-ink) 6%, transparent);
+  color: var(--bf-ink);
+  font: inherit;
   text-align: left;
-
-  /* Card styling */
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--bf-term-fill, var(--bf-tint));
-  border: 1.5px solid color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 20%, transparent);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 10%, transparent);
-  transition: box-shadow 0.15s, background 0.15s;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
 .bf-catalog-group-head:hover {
-  background: color-mix(in srgb, var(--bf-term-fill, var(--bf-tint)) 100%, var(--bf-term-color, var(--bf-accent)) 10%);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 18%, transparent);
+  border-color: color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 40%, var(--bf-line));
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--bf-ink) 8%, transparent);
 }
 .bf-catalog-group-head:focus-visible {
   outline: 2px solid var(--bf-term-color, var(--bf-accent));
   outline-offset: 2px;
 }
-
-/* Left accent badge — large Roman numeral */
-.bf-term-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 52px;
-  min-height: 60px;
-  font: 800 1.4rem/1 var(--display);
-  letter-spacing: -0.02em;
-  color: var(--bf-surface, #fff);
-  background: var(--bf-term-color, var(--bf-accent));
-}
-
-/* Info column: title + chips */
-.bf-term-head-info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 12px 4px 12px 0;
-}
+.bf-term-head-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bf-term-title {
-  font: 700 1rem/1.2 var(--display);
-  color: var(--bf-term-color, var(--bf-accent));
-}
-.bf-term-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.bf-term-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 20px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  background: color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 12%, var(--bf-surface, #fff));
+  gap: 8px;
+  margin-inline-end: auto;
   color: var(--bf-term-color, var(--bf-accent));
-  border: 1px solid color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 22%, transparent);
+  font: 750 .78rem/1.2 var(--display);
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
-.bf-term-chip--picked {
+.bf-term-title::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
   background: var(--bf-term-color, var(--bf-accent));
-  color: var(--bf-surface, #fff);
-  border-color: transparent;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 18%, transparent);
 }
-.bf-term-chip--target[data-nonzero="true"] {
-  background: color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 18%, var(--bf-surface, #fff));
-  border-color: color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 38%, transparent);
+.bf-term-credits {
+  color: var(--bf-muted);
+  font-size: .8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.bf-term-chip--target[data-status="within"] {
-  background: var(--live-dim);
-  color: var(--live-text);
-  border-color: color-mix(in srgb, var(--live) 38%, transparent);
+.bf-term-credits strong { color: var(--bf-ink); font: 750 .94rem/1 var(--display); letter-spacing: -.01em; }
+.bf-term-credits[data-status="within"] strong { color: var(--live-text); }
+.bf-term-credits[data-status="over"] strong { color: var(--amber-text); }
+.bf-term-meta { color: var(--bf-muted); font-size: .74rem; line-height: 1.3; }
+.bf-term-meta .bf-term-backup { color: var(--amber-text); font-weight: 600; }
+.bf-term-meta [data-status="within"] { color: var(--live-text); font-weight: 600; }
+.bf-term-meta [data-status="over"] { color: var(--amber-text); font-weight: 600; }
+.bf-term-progress {
+  position: relative;
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 13%, var(--bf-surface));
 }
-.bf-term-chip--target[data-status="over"] {
-  background: var(--amber-dim);
-  color: var(--amber-text);
-  border-color: color-mix(in srgb, var(--amber) 45%, transparent);
+.bf-term-progress > span {
+  display: block;
+  width: var(--bf-fill, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bf-term-color, var(--bf-accent));
+  transition: width .35s cubic-bezier(.2, .8, .2, 1), background-color .2s ease;
 }
-.bf-term-chip--backup {
-  background: color-mix(in srgb, var(--amber) 14%, var(--bf-surface, #fff));
-  color: var(--amber-text);
-  border-color: color-mix(in srgb, var(--amber) 32%, transparent);
+.bf-term-progress[data-status="within"] > span { background: var(--live); }
+.bf-term-progress[data-status="over"] > span { background: var(--amber); }
+/* Tick at the term minimum. */
+.bf-term-progress::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: var(--bf-min, 0%);
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--bf-ink) 35%, transparent);
+  transform: translateX(-1px);
 }
 
 /* Chevron toggle */
 .bf-term-chevron {
-  display: flex;
-  align-items: center;
-  padding-inline: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
   color: var(--bf-term-color, var(--bf-accent));
-  flex-shrink: 0;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform .25s cubic-bezier(.4, 0, .2, 1), background-color .15s ease;
 }
+.bf-catalog-group-head:hover .bf-term-chevron { background: color-mix(in srgb, var(--bf-term-color, var(--bf-accent)) 12%, transparent); }
 .bf-catalog-group[data-collapsed] .bf-term-chevron { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) {
+  .bf-term-progress > span, .bf-term-chevron { transition: none; }
+}
 
 /* Collapsible body */
 .bf-catalog-group-body {
@@ -1110,50 +1145,6 @@ html[data-theme="dark"] :is(.bf-course-area, .bf-faculty-type, .bf-area-filter s
   }
   .bf-catalog[data-layout="list"] .bf-course-credit { justify-self: center; }
   .bf-catalog[data-layout="list"] .bf-course-actions { grid-column: 3; }
-}
-.bf-catalog-quickbar {
-  position: sticky;
-  bottom: 12px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--bf-accent-border);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--bf-card) 92%, transparent);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 8px 24px rgb(0 0 0 / .12);
-}
-.bf-catalog-quickbar-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  min-width: 0;
-  font-size: .8rem;
-  color: var(--bf-muted);
-}
-.bf-catalog-quickbar-meta strong {
-  color: var(--bf-ink);
-  font: 700 .95rem/1 var(--display);
-  font-variant-numeric: tabular-nums;
-}
-.bf-catalog-quickbar-terms { display: flex; flex-wrap: wrap; gap: 5px; }
-.bf-quickbar-term {
-  padding: 2px 7px;
-  border-radius: 99px;
-  border: 1px solid var(--bf-line);
-  background: var(--bf-surface);
-  font-size: .72rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.bf-quickbar-term[data-status="within"] { color: var(--live-text); border-color: color-mix(in srgb, var(--live) 40%, var(--bf-line)); background: var(--live-dim); }
-.bf-quickbar-term[data-status="over"] { color: var(--amber-text); border-color: color-mix(in srgb, var(--amber) 45%, var(--bf-line)); background: var(--amber-dim); }
-@media (max-width: 840px) {
-  .bf-catalog-quickbar { display: none; }
 }
 .bf-course { background: var(--bf-card); }
 .bf-course-actions button:not([aria-pressed="true"])[data-kind="primary"] { background: var(--bf-surface); }
@@ -1454,7 +1445,158 @@ html[data-theme="dark"] :is(.bf-course-area, .bf-faculty-type, .bf-area-filter s
   .bf-summary-actions { grid-row: 1; }
   .bf-rail-toggle { display: inline-flex; white-space: nowrap; }
 }
+.bf-rail-toggle svg { transition: transform .2s ease; }
+.bf-rail-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* Tablet landscape and small laptops: a narrower rail gives the catalog more room. */
+@media (min-width: 841px) and (max-width: 1100px) {
+  .bf-layout { grid-template-columns: minmax(0, 1fr) minmax(250px, 280px); }
+}
+
+/* Laptops with short screens: less chrome above the catalog. */
+@media (min-width: 841px) and (max-height: 820px) {
+  .bidflow-page { padding-top: 14px; }
+  .bidflow-page-nav { margin-bottom: 8px; }
+  .bidflow-page-content { gap: 10px; }
+  .bidflow-page-content > .bf-heading { padding-block: 12px; }
+  .bidflow-page .bf-heading :is(h1, h2) { font-size: 1.4rem; }
+  .bidflow-page .bf-heading .bf-brand { flex-basis: 34px; width: 34px; height: 34px; border-radius: 10px; }
+  .bidflow-page .bf-catalog-freshness { margin-bottom: 0; padding-block: 6px; }
+}
+
+/* Touch screens: controls at least 38px tall, course and rank buttons 40px. */
+@media (pointer: coarse) {
+  :is(.bf-pick-filters, .bf-term-filters) button,
+  .bf-results .bf-quiet,
+  .bf-sort-control select,
+  .bf-area-filter select { min-height: 38px; }
+  .bf-course-actions button { min-height: 40px; }
+  .bf-drag-handle { width: 32px; height: 40px; }
+  .bf-rank-actions .bf-icon, .bf-move-list { min-width: 38px; min-height: 38px; }
+  .bidflow-page :is(.bf-quiet, .bf-primary) { min-height: 40px; }
+}
+
+/* Tablet and up: freshness text and its refresh button share one line. */
+@media (min-width: 641px) {
+  .bf-catalog-freshness { flex-wrap: nowrap; }
+  .bf-catalog-freshness [role="status"] { min-width: 0; }
+  .bf-catalog-freshness .bf-quiet { flex: none; }
+}
+
+/* Phones: smaller type throughout. */
+@media (max-width: 600px) {
+  .bidflow-page .bf-heading :is(h1, h2) { font-size: 1.35rem; }
+  .bf-heading p { font-size: .74rem; }
+  .bf-catalog-freshness { padding: 8px 12px; font-size: .75rem; }
+  .bf-catalog-milestones li { font-size: .75rem; }
+  .bf-view-head h2, .bf-catalog-status h2 { font-size: 1.1rem; }
+  .bf-rules, .bf-details { font-size: .74rem; }
+  .bf-icon, .bf-course-actions button, .bf-quiet, .bf-primary { font-size: .75rem; }
+  .bf-course h4, .bf-plan h3 { font-size: .9rem; }
+  .bf-course p, .bf-course-faculty { font-size: .73rem; }
+  .bf-course-area, .bf-course-code { font-size: .7rem; }
+  .bf-faculty-type { font-size: .68rem; }
+  .bf-course-credit { font-size: .76rem; }
+  .bf-catalog-group-head { padding: 6px 8px 7px 10px; }
+  .bf-term-meta { font-size: .7rem; }
+  .bf-results, .bf-sort-control, .bf-area-filter, .bf-filter-options label { font-size: .72rem; }
+  .bf-plan-item-head > strong { font-size: .85rem; }
+  .bf-plan-item-meta, .bf-review-item-meta { font-size: .7rem; }
+  .bf-review-item-info strong { font-size: .82rem; }
+  .bf-review-panel h3, .bf-area-summary h3, .bf-save-head h3, .bf-compare-title, .bf-backup-panel h3 { font-size: .92rem; }
+  .bf-review-sub, .bf-swap-summary, .bf-swap-note, .bf-area-summary li, .bf-empty, .bf-notice, .bf-plan-hint { font-size: .76rem; }
+  .bf-saved-title-row strong { font-size: .86rem; }
+  /* Saved plans: Load / Update / Rename / Delete as a full-width 2x2 grid. */
+  .bf-saved-list .bf-rank-actions { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .bf-saved-list .bf-rank-actions .bf-quiet { min-height: 40px; justify-content: center; }
+  .bf-plan .bf-move-list { padding-inline: 8px; }
+  .bf-compare-grid select { padding-right: 32px; text-overflow: ellipsis; }
+  .bf-credits-number { font-size: 1.25rem; }
+  .bf-counter-chip { font-size: .68rem; }
+  /* iOS Safari zooms into any field set below 16px when it gets focus. */
+  .bidflow-page :is(input, select, textarea) { font-size: 16px; font-weight: 500; }
+  /* The select is labelled "Sort electives" already; the visible word costs a row. */
+  .bf-sort-control > span { display: none; }
+
+  /* Catalog tools as one aligned grid:
+       search + Filters / term pills / All·Picked·Unpicked / Area | Sort / count.
+     The wrappers dissolve (display: contents) so their children share the grid.
+     List/Grid is hidden: both render the same single column on phones. */
+  .bf-catalog-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "search search"
+      "terms terms"
+      "picks picks"
+      "area sort"
+      "count count";
+    gap: 8px;
+    padding: 10px;
+  }
+  .bf-catalog-refine, .bf-results, .bf-catalog-view-controls { display: contents; }
+  .bf-filters { grid-area: search; }
+  .bf-term-filters {
+    grid-area: terms;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .bf-term-filters button { min-width: 0; gap: 4px; padding-inline: 4px; white-space: nowrap; }
+  .bf-pick-filters { grid-area: picks; display: flex; }
+  .bf-pick-filters button { flex: 1 1 0; }
+  /* The word "Area" stays as the select's accessible label. */
+  .bf-area-filter { grid-area: area; gap: 0; margin: 0; font-size: 0; }
+  .bf-sort-control { grid-area: sort; min-width: 0; }
+  :is(.bf-area-filter, .bf-sort-control) select { width: 100%; min-height: 40px; }
+  .bf-result-count { grid-area: count; flex-wrap: wrap; }
+  .bf-result-count [role="status"] { margin-inline-end: auto; }
+  .bf-layout-picker { display: none; }
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  /* The "/" hint is hidden here, so the field only needs end padding for the
+     clear button once there is text. */
+  .bf-search-field input[type="search"]:placeholder-shown { padding-inline-end: 12px; }
+}
+
+/* Phones and tablets scroll by touch: no visible scrollbars. */
+@media (max-width: 840px), (pointer: coarse) {
+  html:has(.bidflow-page), body:has(.bidflow-page), .bf-summary-details { scrollbar-width: none; }
+  html:has(.bidflow-page)::-webkit-scrollbar,
+  body:has(.bidflow-page)::-webkit-scrollbar,
+  .bf-summary-details::-webkit-scrollbar { display: none; }
+}
+
 @media (max-width: 480px) {
+  /* Catalog notice: text beside an icon-only refresh button. font-size: 0
+     hides the words but keeps them as the button's accessible name. */
+  .bf-catalog-freshness { flex-wrap: nowrap; align-items: flex-start; }
+  .bf-catalog-freshness [role="status"] { display: grid; gap: 2px; min-width: 0; }
+  .bf-catalog-freshness .bf-quiet { flex: none; width: 38px; min-height: 38px; padding: 0; font-size: 0; gap: 0; }
+  .bf-catalog-freshness .bf-quiet svg { width: 16px; height: 16px; }
+}
+
+@media (max-width: 480px) {
+  /* Plan bar: credits, counts and status share one line above a full-width
+     action. The "Current plan" label is dropped; the bar keeps its aria-label. */
+  .bidflow-page .bf-summary-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .bidflow-page .bf-summary-hero { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .bidflow-page .bf-summary-score-row { order: 1; flex-wrap: wrap; gap: 6px 8px; }
+  .bidflow-page .bf-summary-title-row { order: 2; }
+  .bidflow-page .bf-summary-badge { display: none; }
+  .bidflow-page .bf-spec-line { order: 3; flex-basis: 100%; margin: 0; font-size: .74rem; }
+  .bidflow-page .bf-counter-chips { flex-wrap: wrap; }
+  .bidflow-page .bf-summary-head :is(.bf-review, .bf-rail-toggle) {
+    width: 100%;
+    min-height: 44px;
+  }
+
   .bidflow-modal .bf-layout { padding: 8px; }
   .bf-layout { gap: 10px; }
   .bf-tabs { margin-inline: 10px; }
@@ -1466,6 +1608,17 @@ html[data-theme="dark"] :is(.bf-course-area, .bf-faculty-type, .bf-area-filter s
   .bidflow-page-content > .bf-heading { padding-block: 10px; }
   .bf-view-head { margin-bottom: 9px; }
   .bf-catalog-tools { padding: 8px; gap: 6px; }
-  .bf-term-filters { max-width: 100%; flex-wrap: nowrap; gap: 4px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
-  .bf-term-filters button { flex: none; white-space: nowrap; gap: 4px; padding-inline: 5px; font-size: .72rem; }
+  .bf-term-filters button { gap: 3px; padding-inline: 3px; font-size: .7rem; }
+  /* Filters becomes icon-only (its label stays as the accessible name); the
+     active-filter count badge keeps its own size. */
+  .bf-filter-switch { min-width: 42px; padding-inline: 10px; gap: 0; font-size: 0; }
+  .bf-filter-switch span { margin-inline-start: 5px; }
+  .bf-tabs { gap: 2px; padding: 3px; }
+  .bf-tabs button { gap: 3px; padding-inline: 3px; font-size: .7rem; }
+  /* Top nav on one row: theme and Sign out go icon-only (aria-label / text
+     stays as the accessible name). */
+  .bf-account-actions { flex-wrap: nowrap; gap: 6px; }
+  .bf-theme-toggle span { display: none; }
+  .bf-theme-toggle, .bf-account-actions .bf-signout { min-width: 40px; padding-inline: 10px; gap: 0; justify-content: center; }
+  .bf-account-actions .bf-signout { font-size: 0; }
 }

@@ -20,7 +20,7 @@ import { DEVOTION_BASE_XP, DEVOTION_COMPANIONS, UNLOCKS, xpToReach } from "./pet
 // Pinned to Term V (107 days), the term the rates were tuned on. Term VI is
 // only ~60 days: re-tune deliberately (npm run xp-model) rather than letting
 // the live snapshot silently move this test.
-process.env.XP_MODEL_SCHEDULE = "src/data/archive/term5.js";
+globalThis.process.env.XP_MODEL_SCHEDULE = "src/data/archive/term5.js";
 
 // The cap rose from 12 to 20, so the last companion is now Dragon (Lv 20,
 // 5,250 XP) rather than Leafy/Cinder, and devotion is measured from the old

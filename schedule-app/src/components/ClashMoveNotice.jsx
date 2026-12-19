@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { ArrowRightLeft } from "lucide-react";
+import { fmtTime12 } from "../lib/datetime.js";
+import "../styles/provisional.css";
+
+const shortDate = (iso) => {
+  const [Y, M, D] = iso.split("-").map(Number);
+  return new Date(Y, M - 1, D).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+};
+const when = (c) => `${shortDate(c.date)}, ${fmtTime12(c.start).replace(/^0/, "")}`;
+const label = (code, session) => `${code}-${session}`;
+
+// Timetable clashes the admin resolved by listing this student against a
+// session ("CLASHING (3,57,…)" in the sheet): they attend the clashing course
+// as scheduled and take this session with the other section. Each suggestion
+// moves one session in the student's own timetable (lib/sessionMoves.js);
+// "Ignore" hides it. Moved sessions stay listed with an undo while upcoming.
+export default function ClashMoveNotice({ suggestions, moved = [], onMove, onDismiss, onUndo }) {
+  const [busy, setBusy] = useState(false);
+  if (!suggestions.length && !moved.length) return null;
+
+  const run = async (fn) => {
+    if (busy) return;
+    setBusy(true);
+    try { await fn(); } finally { setBusy(false); }
+  };
+  const movable = suggestions.filter((s) => s.target);
+
+  return (
+    <section className="ps-note cm-note" role="status" aria-busy={busy || undefined}>
+      <div className="ps-note-ico"><ArrowRightLeft size={18} /></div>
+      <div className="ps-note-body">
+        {suggestions.length > 0 && (
+          <>
+            <div className="ps-note-title">
+              {suggestions.length === 1
+                ? "A class of yours clashes. Attend it with the other section"
+                : `${suggestions.length} of your sessions clash. Attend them with the other section`}
+            </div>
+            <p className="ps-note-sub">
+              Your roll number is listed against these sessions in the timetable sheet. Per the
+              Academic Committee, attend the clashing course as scheduled and take this session
+              with the other section.
+            </p>
+            <ul className="cm-list">
+              {suggestions.map((s) => (
+                <li key={s.key} className="cm-item">
+                  <div className="cm-item-text">
+                    <strong>{label(s.code, s.session)}</strong>
+                    <span>
+                      {" "}Sec {s.from} · {when(s.flagged)}
+                      {s.clashesWith.length > 0 && <> · clashes with {s.clashesWith.map((c) => label(c.code, (c.session || "").match(/^\d+/)?.[0] || "")).join(", ")}</>}
+                    </span>
+                    <span className="cm-item-to">
+                      {s.target
+                        ? <>Attend with Sec {s.to}: {when(s.target)}{s.target.room ? ` · ${s.target.room}` : ""}</>
+                        : <>Section {s.to} has no matching session yet. Check with your CR.</>}
+                    </span>
+                  </div>
+                  <div className="cm-item-actions">
+                    {s.target && (
+                      <button type="button" className="cm-btn cm-btn-primary" disabled={busy}
+                        onClick={() => run(() => onMove([s]))}>
+                        Move to Sec {s.to}
+                      </button>
+                    )}
+                    <button type="button" className="cm-btn" disabled={busy}
+                      onClick={() => run(() => onDismiss(s))}>
+                      Ignore
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {movable.length > 1 && (
+              <button type="button" className="cm-btn cm-btn-primary cm-all" disabled={busy}
+                onClick={() => run(() => onMove(movable))}>
+                Move all {movable.length}
+              </button>
+            )}
+          </>
+        )}
+        {moved.length > 0 && (
+          <>
+            <div className="ps-note-title" style={suggestions.length ? { marginTop: 8 } : undefined}>
+              {moved.length === 1 ? "Moved to the other section" : `${moved.length} sessions moved to the other section`}
+            </div>
+            <ul className="cm-list">
+              {moved.map((m) => (
+                <li key={m.key} className="cm-item cm-item-moved">
+                  <div className="cm-item-text">
+                    <strong>{label(m.code, m.session)}</strong>
+                    <span> with Sec {m.to}{m.cls ? ` · ${when(m.cls)}` : ""}</span>
+                  </div>
+                  <div className="cm-item-actions">
+                    <button type="button" className="cm-btn" disabled={busy} onClick={() => run(() => onUndo(m))}>Undo</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

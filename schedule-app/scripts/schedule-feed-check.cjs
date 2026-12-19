@@ -93,14 +93,14 @@ test('merged columns retain their end time when no explicit time is written', ()
 // ---- Term VI handover (Dec 2026 – Feb 2027) -------------------------------
 
 const VI_FROM = '2026-12-01';
-function parseVI(rows, legend, merges = []) {
+function parseVI(rows, legend, merges = [], clashNotes) {
   const range = {
     getDisplayValues: () => rows, getValues: () => rows,
     getMergedRanges: () => merges.map(([row, col, height, width]) => ({
       getRow: () => row, getColumn: () => col, getNumRows: () => height, getNumColumns: () => width,
     })),
   };
-  return parser.parseTimetable({ getSheets: () => [{ getDataRange: () => range }] }, legend, VI_FROM);
+  return parser.parseTimetable({ getSheets: () => [{ getDataRange: () => range }] }, legend, VI_FROM, clashNotes);
 }
 const viLegend = {
   SA: { name: 'Sports Analytics', sections: ['A', 'B'] },
@@ -157,4 +157,34 @@ test('roster tabs resolve to course codes by name, alias or title', () => {
     tab('FRM', 'Financial Risk Management', ['a@x.in']),
   ] }, viLegend);
   assert.equal(JSON.stringify(Object.values(out)[0]), JSON.stringify({ SA: 'A', FRM: 'A' }));
+});
+
+test('clash notes become private per-student flags; typos and PhD ids do not', () => {
+  const tab = (name, title, rows) => ({
+    getName: () => name,
+    getDataRange: () => ({ getValues: () => [[title], ['Prof. X'], ['SN', 'Registration Id', 'Student Name', 'Student Email', 'Section'], ...rows] }),
+  });
+  parser.Utilities = { DigestAlgorithm: {}, Charset: {}, computeDigest: (_a, s) => Array.from(require('node:crypto').createHash('sha256').update(s).digest()) };
+  const registrations = {};
+  const students = parser.parseStudentEnrollments({ getSheets: () => [
+    tab('Sports Analytics', 'Sports Analytics', [
+      [1, '2025MBA003', 'S3', 's3@x.in', 'Section A'],
+      [2, '2025MBA057', 'S57', 's57@x.in', 'Section B'],
+      [3, '2025PHD03', 'P3', 'p3@x.in', 'Section A'],
+      [4, '2025MBA010', 'S10', 's10@x.in', 'Section A'],
+    ]),
+  ] }, viLegend, registrations);
+  const notes = [];
+  const rows = [['23-Dec', 'Wed', 'Section A', '', 'SA-1 (Prof. R. Vivekanand) CLASHING (3,57, 99)', '', 'Lunch Break', '', '', '', '']];
+  const classes = parseVI(rows, viLegend, [], notes);
+  assert.equal(classes[0].session, '1 (Prof. R. Vivekanand)');
+  assert.equal(JSON.stringify(notes.map(n => n.nums)), JSON.stringify([[3, 57, 99]]));
+  const flags = {};
+  parser.resolveClashFlags(notes, registrations, students, flags);
+  const hash = Object.keys(students).find(h => students[h].SA === 'A' && Object.keys(flags).includes(h));
+  // #3 → the MBA student (not the PhD id ending 03); #57 is Section B, #99 unknown: both dropped.
+  assert.equal(Object.keys(flags).length, 1);
+  assert.equal(JSON.stringify(flags[hash]), JSON.stringify([{ date: '2026-12-23', code: 'SA', session: '1 (Prof. R. Vivekanand)', section: 'A' }]));
+  assert.equal(JSON.stringify(parser.clashNumbers('FRM-6 (Prof. Y) (26,35, 38) CLASHING')), JSON.stringify([26, 35, 38]));
+  assert.equal(parser.clashNumbers('SA-2 (Prof. R. Vivekanand)'), null);
 });

@@ -90,7 +90,7 @@ export default function BidFlowPage({ userId, studentName, timetable, onApply, o
       </button>
       {standalone && onBack && <button type="button" className="bf-quiet" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> {backLabel}</button>}
       {accountPreview && onSwitchWorkspace && <button type="button" className="bf-quiet" onClick={onSwitchWorkspace}>Switch workspace</button>}
-      {standalone && onSignOut && <button type="button" className="bf-quiet" onClick={onSignOut}><LogOut size={16} aria-hidden="true" /> Sign out</button>}
+      {standalone && onSignOut && <button type="button" className="bf-quiet bf-signout" onClick={onSignOut} title="Sign out"><LogOut size={16} aria-hidden="true" /> Sign out</button>}
       </div>
     </nav>
     <section className="bidflow-page-content" aria-label="Elective workspace">

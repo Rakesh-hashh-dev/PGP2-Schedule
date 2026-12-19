@@ -43,10 +43,12 @@ export default function Pgp1Workspace({ user, signOut, accountPreview = false, o
   const restrictedMessage = access.flags?.bannedUsers?.includes(user.id) ? 'Account suspended. Please contact administration.'
     : isMaintenanceActive(access.flags) ? 'TermFlow is currently under maintenance.'
     : access.error && !access.flags ? 'Unable to verify workspace access. Reconnect and reload to continue.' : null;
-  if (restrictedMessage) return <main className="loading-screen" role="status">
-    <p>{restrictedMessage}</p>
-    {accountPreview && <button type="button" className="admin-btn" onClick={onExitPreview}>Switch workspace</button>}
-    <button type="button" className="admin-btn" onClick={signOut}>Sign out</button>
+  if (restrictedMessage) return <main className="loading-screen tf-gate" role="status">
+    <p className="tf-gate-msg">{restrictedMessage}</p>
+    <div className="tf-gate-actions">
+      {accountPreview && <button type="button" className="pgp1-welcome-secondary" onClick={onExitPreview}>Switch workspace</button>}
+      <button type="button" className="pgp1-welcome-primary" onClick={signOut}>Sign out</button>
+    </div>
   </main>;
 
   const openBidFlow = () => { setBidflowFrom(surface); setSurface('bidflow'); };

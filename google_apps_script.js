@@ -104,7 +104,7 @@ function buildAndCache() { refresh(true); }
  * payload — now including a CHANGES array. Returns a JSON string.
  */
 function refresh(importAllocations) {
-  const { data, allocations } = buildSchedule();
+  const { data, allocations, clashFlags } = buildSchedule();
   if (CHANGES_ENABLED) {
     const baseline = loadChunked('baseline');     // previous { key: signature }
     const current = signatureMap(data.CLASSES);
@@ -117,13 +117,16 @@ function refresh(importAllocations) {
   }
 
   data.buildTs = Date.now();
-  const allocationRevision = identifyAllocationRevision(data.TERM.start, allocations);
+  const allocationRevision = identifyAllocationRevision(data.TERM.start, allocations, clashFlags);
   data.ALLOCATION_VERSION = allocationRevision?.version ?? null;
+  // Outcome of the last roster import attempt (no secrets), so a broken
+  // auto-import shows up in the feed instead of failing silently.
+  try { data.ALLOCATION_IMPORT = JSON.parse(PropertiesService.getScriptProperties().getProperty('allocation_import_status') || 'null'); } catch (_) { data.ALLOCATION_IMPORT = null; }
   PropertiesService.getScriptProperties().setProperty('last_build_ts', data.buildTs.toString());
 
   const json = JSON.stringify(data);
   putCache(json);   // gzipped — the raw payload is larger than CacheService allows per entry
-  if (importAllocations && allocationRevision) syncStudentAllocations(data.TERM.start, allocationRevision, allocations);
+  if (importAllocations && allocationRevision) syncStudentAllocations(data.TERM.start, allocationRevision, allocations, clashFlags);
   return json;
 }
 
@@ -142,8 +145,8 @@ function summarizeAllocations(allocations) {
   };
 }
 
-function identifyAllocationRevision(termStart, allocations) {
-  const fingerprint = sha256(JSON.stringify([termStart, allocations]));
+function identifyAllocationRevision(termStart, allocations, clashFlags) {
+  const fingerprint = sha256(JSON.stringify([termStart, allocations, clashFlags || {}]));
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(3000)) return null;
   try {
@@ -158,28 +161,34 @@ function identifyAllocationRevision(termStart, allocations) {
   }
 }
 
-function syncStudentAllocations(termStart, revision, allocations) {
+function syncStudentAllocations(termStart, revision, allocations, clashFlags) {
   const props = PropertiesService.getScriptProperties();
   const url = props.getProperty('ALLOCATION_IMPORT_URL');
   const secret = props.getProperty('ALLOCATION_IMPORT_KEY');
-  if (!url || !secret || !termStart || !Object.keys(allocations).length) return;
+  const status = (ok, detail) => props.setProperty('allocation_import_status',
+    JSON.stringify({ at: Date.now(), version: revision.version, ok: ok, detail: detail }));
+  if (!url || !secret) { status(false, 'missing ' + (!url ? 'ALLOCATION_IMPORT_URL' : 'ALLOCATION_IMPORT_KEY')); return; }
+  if (!termStart || !Object.keys(allocations).length) return;
   if (props.getProperty('allocation_import_fingerprint') === revision.fingerprint) return;
   try {
     const response = UrlFetchApp.fetch(url, {
       method: 'post',
       contentType: 'application/json',
       headers: { 'x-allocation-import-key': secret },
-      payload: JSON.stringify({ termStart, sourceVersion: revision.version, allocations }),
+      payload: JSON.stringify({ termStart, sourceVersion: revision.version, allocations, clashFlags: clashFlags || {} }),
       muteHttpExceptions: true,
       followRedirects: false,
     });
     if (response.getResponseCode() === 200) {
       props.setProperty('allocation_import_fingerprint', revision.fingerprint);
+      status(true, 'HTTP 200');
     } else {
       console.warn('Allocation import failed with HTTP ' + response.getResponseCode());
+      status(false, 'HTTP ' + response.getResponseCode());
     }
-  } catch (_) {
+  } catch (e) {
     console.warn('Allocation import unavailable. The next scheduled refresh will retry.');
+    status(false, 'fetch failed: ' + String(e && e.message || e).slice(0, 120));
   }
 }
 
@@ -342,20 +351,24 @@ function buildSchedule() {
   const legend = {};                              // code -> {name, faculty, room, credits, sections}
   const classes = [];
   const allocations = {};
+  const clashFlags = {};
   const terms = [];
   SOURCES.forEach(src => {
     const ss = SpreadsheetApp.openById(src.id);
     const own = parseLegend(ss);
     // Each sheet's grid is read against its own legend so a code from one term
     // can never pick up another term's course name or faculty.
-    const rows = parseTimetable(ss, own, src.from);
+    const clashNotes = [];
+    const rows = parseTimetable(ss, own, src.from, clashNotes);
     Object.keys(own).forEach(k => {
       if (legend[k]) throw new Error('Course code ' + k + ' appears in more than one source sheet');
       legend[k] = own[k];
     });
     rows.forEach(r => classes.push(r));
-    const students = parseStudentEnrollments(ss, own);
+    const registrations = {};
+    const students = parseStudentEnrollments(ss, own, registrations);
     Object.keys(students).forEach(h => { allocations[h] = Object.assign(allocations[h] || {}, students[h]); });
+    resolveClashFlags(clashNotes, registrations, students, clashFlags);
     const d = rows.map(c => c.date).sort();
     terms.push({ number: src.term, start: d[0] || '', end: d[d.length - 1] || '' });
   });
@@ -375,10 +388,42 @@ function buildSchedule() {
     ROSTER_SUMMARY: summary
   });
 
-  return { data: sanitizedData, allocations };
+  return { data: sanitizedData, allocations, clashFlags };
 }
 
-function parseTimetable(ss, legend, from) {
+// Clash notes list registration numbers ("CLASHING (3,57,…)" = 2025MBA003,
+// 2025MBA057, …). Each becomes a private flag for that student — only when they
+// really are in that course and section, which drops the admin's typos.
+function resolveClashFlags(notes, registrations, students, out) {
+  // The numbers are MBA serials; a PhD id ("2025PHD03") can share one. On a
+  // collision keep the batch's main prefix (the most common one).
+  const prefixCount = {};
+  Object.keys(registrations).forEach(n => registrations[n].forEach(x => { prefixCount[x.prefix] = (prefixCount[x.prefix] || 0) + 1; }));
+  const main = Object.keys(prefixCount).sort((a, b) => prefixCount[b] - prefixCount[a])[0];
+  notes.forEach(n => {
+    n.nums.forEach(num => {
+      let matches = registrations[num] || [];
+      if (matches.length > 1) matches = matches.filter(x => x.prefix === main);
+      if (matches.length !== 1) return; // unknown or ambiguous number
+      const h = matches[0].hash;
+      const section = students[h] && students[h][n.code];
+      if (n.sections.indexOf(section) === -1 || (section !== 'A' && section !== 'B')) return;
+      const list = out[h] || (out[h] = []);
+      if (list.some(f => f.date === n.date && f.code === n.code && f.session === n.session)) return;
+      list.push({ date: n.date, code: n.code, session: n.session, section: section });
+    });
+  });
+}
+
+// Numbers from a cell's clash note, or null when it has none.
+function clashNumbers(cell) {
+  const m = String(cell).match(/CLASHING\s*\(([\d,\s]*)\)/i) || String(cell).match(/\(([\d,\s]*)\)\s*CLASHING/i);
+  if (!m) return null;
+  const nums = m[1].split(/[,\s]+/).filter(Boolean).map(Number).filter(n => n > 0);
+  return nums.filter((n, i) => nums.indexOf(n) === i);
+}
+
+function parseTimetable(ss, legend, from, clashNotes) {
   // find the sheet/region that has a "Section" column with section labels
   let grid = null;
   ss.getSheets().forEach(sh => {
@@ -425,6 +470,7 @@ function parseTimetable(ss, legend, from) {
     for (let s = 0; s < SLOTS.length; s++) {
       // Admin clash notes list student serial numbers ("SA-1 (Prof. X) CLASHING (3,57,122)",
       // "FRM-6 (Prof. Y) (26,35) CLASHING"). They are not for students: drop them.
+      const clashNums = clashNotes ? clashNumbers(row[3 + s] || '') : null;
       const cell = String(row[3 + s] || '')
         .replace(/\s*CLASHING\s*\([\d,\s]*\)/gi, '')
         .replace(/\s*\([\d,\s]*\)\s*CLASHING\b/gi, '')
@@ -496,6 +542,9 @@ function parseTimetable(ss, legend, from) {
       // wherever the admin typed it (Term VI has IMC-7, AIM-3, … in A/B rows).
       const taught = type === 'class' && legend[code] ? legend[code].sections : null;
       if (taught && taught.length === 1 && taught[0] === 'Single') sectionsToEmit = ['Single'];
+      if (clashNums && clashNums.length && type === 'class' && code) {
+        clashNotes.push({ date: curDate, code: code, session: session, sections: sectionsToEmit, nums: clashNums });
+      }
       for (const sec of sectionsToEmit) {
         out.push({
           date: curDate, day: curDay, section: sec, slot: s,
@@ -555,7 +604,7 @@ function parseLegend(ss) {
 
 /* ---------- student enrollment parsing ---------- */
 
-function parseStudentEnrollments(ss, legend) {
+function parseStudentEnrollments(ss, legend, registrations) {
   legend = legend || {};
   const squash = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
   const byName = {};
@@ -586,6 +635,7 @@ function parseStudentEnrollments(ss, legend) {
     let headerRowIdx = -1;
     let emailColIdx = -1;
     let sectionColIdx = -1;
+    let regColIdx = -1;
 
     for (let r = 0; r < Math.min(10, data.length); r++) {
       for (let c = 0; c < data[r].length; c++) {
@@ -600,6 +650,11 @@ function parseStudentEnrollments(ss, legend) {
         // Find the section column
         if (cellText === "section" || cellText === "sec") {
           sectionColIdx = c;
+        }
+
+        // Registration Id ("2025MBA003"): clash notes cite its number
+        if (cellText.replace(/\s+/g, ' ') === "registration id" || cellText === "roll no" || cellText === "roll number") {
+          regColIdx = c;
         }
       }
       if (emailColIdx !== -1) break; // We found the header row
@@ -652,6 +707,16 @@ function parseStudentEnrollments(ss, legend) {
         // to the app's short forms ("Single" / "A" / "B") so autofill sections
         // match the timetable's section tags. Unmapped values pass through.
         section = SECTION_MAP[section.toLowerCase()] || section;
+      }
+
+      if (registrations && regColIdx !== -1) {
+        const reg = String(data[r][regColIdx]).trim().toUpperCase().match(/^(.*?)(\d+)$/);
+        if (reg) {
+          const num = Number(reg[2].slice(-3)); // batch-wide serial: 2025MBA003 → 3
+          const hash = sha256(email);
+          const list = registrations[num] || (registrations[num] = []);
+          if (!list.some(x => x.hash === hash)) list.push({ hash: hash, prefix: reg[1] });
+        }
       }
 
       // Only record valid sections (blank = not yet assigned by admin → skip)
