@@ -17,3 +17,7 @@ backup_*.sql
 .env*
 __pycache__/
 *.pyc
+
+# Credentials scratch files: never commit
+docs/data.txt
+docs/data.xlsx
