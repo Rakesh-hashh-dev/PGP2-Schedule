@@ -24,6 +24,37 @@ const NECKWEAR = {
       <path d="m12 25 .7.7m2.6.1.7.6m2.8-1 .7.6m.4 3.1.3 1.2m1-.9.3 1" stroke="#ffe2a0" strokeWidth=".4" strokeLinecap="round" />
     </g>
   ),
+  // Seasonal muffler (seasonalNeck in lib/pet.js); never stored either.
+  winter: (
+    <g stroke="#1d3350" strokeWidth=".65" strokeLinejoin="round">
+      <path d="M18.4 25.6l3.2.7.7 5-3.4.5Z" fill="#3f6f9f" />
+      <path d="M9.8 23.1q6.2 3 12.4 0l.5 3.2q-6.7 3.4-13.4 0Z" fill="#5b8fc2" />
+      <path d="M12.3 24.4l-.2 2.6M15 25l-.1 2.6M17.8 24.9l.1 2.6M20.2 24.2l.3 2.4M19 28.4l3-.4M19.1 29.9l3.1-.4" fill="none" stroke="#e4f0fb" strokeWidth=".6" strokeLinecap="round" />
+    </g>
+  ),
+  // Earned winter piece: a double-wrapped plum muffler with cream fair-isle
+  // bands, its tail on the left (the red scarf's hangs on the right).
+  muffler: (
+    <g strokeLinejoin="round">
+      {/* Hanging tail, drawn first so the wrap folds over it */}
+      <path d="M11.2 25.4h4.6l.2 6.1-5.6.1z" fill="#6d3170" stroke="#2b1030" strokeWidth=".65" />
+      <path d="M11 27.5h4.9v1.7H10.8z" fill="#f3e6cc" />
+      <path d="m11.5 28.35.6-.55.6.55.6-.55.6.55.6-.55.6.55" fill="none" stroke="#7d3b80" strokeWidth=".35" />
+      <path d="M10.7 30h5.3" stroke="#e8c98f" strokeWidth=".45" />
+      <path d="M14.8 25.8l.3 5.5" stroke="#47184b" strokeWidth=".7" opacity=".7" />
+      <path d="M11 31.6l-.3 1.5M12.1 31.6l-.1 1.6M13.2 31.6v1.6M14.3 31.5l.1 1.6M15.5 31.5l.3 1.4" fill="none" stroke="#f3e6cc" strokeWidth=".55" strokeLinecap="round" />
+      {/* Lower wrap */}
+      <path d="M9.3 23.9q6.7 3.3 13.4 0l.3 2.6q-7 3.9-14 0z" fill="#5b2a5e" stroke="#2b1030" strokeWidth=".7" />
+      <path d="M9.2 25.5q6.8 3.6 13.6 0" fill="none" stroke="#f3e6cc" strokeWidth=".9" />
+      <path d="M11 26.4v.9M13 27.1v1M15 27.4v1.1M17 27.4v1.1M19 27.1v1M21 26.4v.9" stroke="#8d4a90" strokeWidth=".5" strokeLinecap="round" />
+      {/* Upper fold */}
+      <path d="M10 22.4q6 2.5 12 0 1.3 1 .8 2.4-6.8 3.4-13.6 0-.5-1.4.8-2.4z" fill="#7d3b80" stroke="#2b1030" strokeWidth=".7" />
+      <path d="M9.9 23.8q6.1 2.9 12.2 0" fill="none" stroke="#f3e6cc" strokeWidth=".8" strokeDasharray="1.1 .55" />
+      <path d="M11 23.1q5 1.8 10 0" fill="none" stroke="#c690c8" strokeWidth=".45" strokeLinecap="round" />
+      {/* Fold shadow where the tail tucks under */}
+      <path d="M11.3 26q2.2.9 4.5 1" fill="none" stroke="#2b1030" strokeWidth=".5" opacity=".55" strokeLinecap="round" />
+    </g>
+  ),
   scarf: (
     <g>
       {/* Knit wrap contour */}

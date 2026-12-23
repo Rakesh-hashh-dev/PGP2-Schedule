@@ -1059,9 +1059,9 @@ describe("devotion wardrobe", () => {
     }
   });
 
-  it("keeps every wearable gated on exactly one of level or devotion", () => {
+  it("keeps every wearable gated on exactly one of level, devotion or winter moments", () => {
     for (const item of [...HATS, ...COATS, ...NECKWEAR]) {
-      const gates = [item.level, item.devotion].filter(v => v != null);
+      const gates = [item.level, item.devotion, item.moments].filter(v => v != null);
       expect(gates.length, `${item.key} is gated on ${gates.length} things`).toBe(1);
     }
   });

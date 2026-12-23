@@ -1,3 +1,4 @@
+import { SnowCard } from "./WinterTouches.jsx";
 import { useState, useEffect, useCallback, useRef } from "react";
 import GroupChat from "./GroupChat.jsx";
 import "../styles/friends.css";
@@ -244,7 +245,7 @@ export default function FriendsPanel({
   userId, userName, enrolled, friends, setFriends,
   groups, setGroups, allClasses, now, onCompare, onGroupCompare, onOpenLeave,
   statusEnabled = true, meetupsEnabled = true, nudgeEnabled = true, awayEnabled = true,
-  petsEnabled = true,
+  petsEnabled = true, snow = false,
   planDraft = null, onPlanDraftConsumed, onSplitDraft,
   friendNotifItems = [], onAcceptFriend, onDeclineFriend,
   groupInviteToken = null, onGroupInviteConsumed,
@@ -1731,6 +1732,7 @@ export default function FriendsPanel({
       )}
 
       {/* ── Page Header ── */}
+      <SnowCard snow={snow} on="social">
       <header className="fr-workspace-head">
         <div className="fr-workspace-copy">
           <span className="fr-eyebrow">Campus connections</span>
@@ -1788,6 +1790,7 @@ export default function FriendsPanel({
           )}
         </div>
       </header>
+      </SnowCard>
 
       <nav className="fr-view-tabs" aria-label="Social sections">
         {SOCIAL_VIEW_ITEMS.map(({ id, label }) => {

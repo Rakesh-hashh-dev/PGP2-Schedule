@@ -128,9 +128,9 @@ export const MAX_DEVOTION = 10;
  * stays a boolean for backwards compatibility; `hat` is a slot that holds one
  * key from here, drawn as a shared overlay so no pet needed new art.
  *
- * Gated by `level` or by `devotion` — never by both. The devotion hats are
- * the only thing in the feature that a maxed-out pet can still be working
- * toward, which is the whole point of them.
+ * Gated by exactly one of `level`, `devotion` or `moments` (winter moments,
+ * see WINTER_SEASON below). The devotion hats are what a maxed-out pet can
+ * still be working toward, which is the whole point of them.
  */
 export const HATS = [
   { key: "bow", label: "Ribbon", level: 2 },
@@ -161,6 +161,9 @@ export const HATS = [
   { key: "moon", label: "Crescent", devotion: 8 },
   { key: "aurora", label: "Aurora", devotion: 9 },
   { key: "stars", label: "Constellation", devotion: MAX_DEVOTION },
+  // Winter pieces: earned in the season, kept forever.
+  { key: "bobble", label: "Bobble hat", moments: 18 },
+  { key: "frostcrown", label: "Frost crown", moments: 30 },
 ];
 
 /** Fast membership test for `normalize`, which runs on every storage read. */
@@ -204,6 +207,8 @@ export const NECKWEAR = [
   { key: "bell", label: "Bell collar", level: 9 },
   { key: "medal", label: "Gold medal", level: 15 },
   { key: "chain", label: "Charm chain", devotion: 5 },
+  // Not the seasonal "winter" muffler (seasonalNeck), which nobody earns.
+  { key: "muffler", label: "Knitted muffler", moments: 8 },
 ];
 const NECK_KEYS = new Set(NECKWEAR.map(n => n.key));
 
@@ -279,6 +284,8 @@ export function nextUnlockFor(state) {
   }
   for (const [list, kind] of [[HATS, "hat"], [COATS, "coat"], [NECKWEAR, "collar"]]) {
     for (const item of list) {
+      // Winter pieces cost attendance, not XP, so they cannot be ranked here.
+      if (item.moments) continue;
       const row = { kind, key: item.key, label: item.label };
       if (item.devotion) byDevotion.push({ ...row, at: item.devotion });
       else byLevel.push({ ...row, at: item.level });
@@ -686,6 +693,60 @@ export function hasXpRecount(state) {
   return isAdopted(s) && s.legacyXp > xpOf(s);
 }
 
+// ── Winter moments ──────────────────────────────────────────────
+
+/**
+ * The season winter wearables are earned in (inclusive `ymd` days). A constant
+ * on purpose, NOT the admin-editable theme dates: moving those must never take
+ * an earned piece away.
+ */
+export const WINTER_SEASON = Object.freeze({ start: "2026-12-23", end: "2027-01-31" });
+const MOMENT_KEY = /^(att|focus):/;
+
+/**
+ * Class marks and focus sessions recorded during the season. Purely derived
+ * from the ledger (one entry per key, so re-marks and two-device merges cannot
+ * count twice): nothing new is stored, and the ledger is never pruned, so the
+ * count stays after the season ends.
+ */
+export function winterMoments(state) {
+  let count = 0;
+  for (const [key, [day]] of Object.entries(normalize(state).awarded)) {
+    if (MOMENT_KEY.test(key) && day >= WINTER_SEASON.start && day <= WINTER_SEASON.end) count++;
+  }
+  return count;
+}
+
+export function isWinterSeason(now = new Date()) {
+  const day = ymd(now);
+  return day >= WINTER_SEASON.start && day <= WINTER_SEASON.end;
+}
+
+/** Whether the wardrobe should list an item: once the season is over, a winter
+ *  piece that was never earned can no longer be, so it is not shown. */
+export function isObtainable(item, earned, now = new Date()) {
+  return !item.moments || earned || ymd(now) <= WINTER_SEASON.end;
+}
+
+/** Does `state` meet the one gate a registry row declares? */
+function gateFor(state) {
+  const { level, tier } = unlockStanding(state);
+  const moments = winterMoments(state);
+  return item => (item.moments ? moments >= item.moments
+    : item.devotion ? tier >= item.devotion
+    : level >= item.level);
+}
+
+/** "Level 3", "Devotion 2" or "18 winter moments" ("5 of 18 …" given a count). */
+function requirementFor(item, moments) {
+  if (item.moments) {
+    return Number.isFinite(moments)
+      ? `${Math.min(moments, item.moments)} of ${item.moments} winter moments`
+      : `${item.moments} winter moments`;
+  }
+  return item.devotion ? `Devotion ${item.devotion}` : `Level ${item.level}`;
+}
+
 /**
  * Hat keys this pet can wear right now, in registry order.
  *
@@ -695,10 +756,9 @@ export function hasXpRecount(state) {
  */
 export function hatsFor(state, { wardrobe = true, hatsOff = [] } = {}) {
   if (wardrobe === false) return [];
-  const { level, tier } = unlockStanding(state);
   return HATS
     .filter(h => !hatsOff.includes(h.key))
-    .filter(h => (h.devotion ? tier >= h.devotion : level >= h.level))
+    .filter(gateFor(state))
     .map(h => h.key);
 }
 
@@ -718,23 +778,21 @@ export function visibleHat(state, opts = {}) {
 }
 
 /** The requirement line for a hat that is still locked, or null once earned. */
-export function hatRequirement(key) {
+export function hatRequirement(key, moments) {
   const hat = HATS.find(h => h.key === key);
-  if (!hat) return null;
-  return hat.devotion ? `Devotion ${hat.devotion}` : `Level ${hat.level}`;
+  return hat ? requirementFor(hat, moments) : null;
 }
 
 /**
- * Every wearable gate is the same shape — a `level` or a `devotion` on the
- * registry row — so one helper serves the hats, the coats and the neckwear
+ * Every wearable gate is the same shape — a `level`, a `devotion` or a
+ * `moments` count on the registry row — so one helper serves the hats, the coats and the neckwear
  * instead of three near-identical filters that drift apart.
  */
 function earnedFrom(list, state, { wardrobe = true, off = [] } = {}) {
   if (wardrobe === false) return [];
-  const { level, tier } = unlockStanding(state);
   return list
     .filter(item => !off.includes(item.key))
-    .filter(item => (item.devotion ? tier >= item.devotion : level >= item.level))
+    .filter(gateFor(state))
     .map(item => item.key);
 }
 
@@ -752,13 +810,12 @@ export function coatRequirement(key) {
   const coat = COATS.find(c => c.key === key);
   if (!coat) return null;
   if (coat.level === 1) return "Free";
-  return coat.devotion ? `Devotion ${coat.devotion}` : `Level ${coat.level}`;
+  return requirementFor(coat);
 }
 
-export function neckwearRequirement(key) {
+export function neckwearRequirement(key, moments) {
   const neck = NECKWEAR.find(n => n.key === key);
-  if (!neck) return null;
-  return neck.devotion ? `Devotion ${neck.devotion}` : `Level ${neck.level}`;
+  return neck ? requirementFor(neck, moments) : null;
 }
 
 /** The coat actually worn right now, after policy — `null` for the pet's own. */
@@ -773,6 +830,18 @@ export function visibleNeckwear(state, opts = {}) {
   const neck = normalize(state).cosmetics.neck;
   if (!neck) return null;
   return neckwearFor(state, opts).includes(neck) ? neck : null;
+}
+
+/**
+ * Neckwear with the season applied; display only, never stored. Diwali is a
+ * three-day costume and wins outright. The winter muffler lasts weeks, so it
+ * only fills an empty slot and respects a pet whose collar was taken off.
+ */
+export function seasonalNeck(state, { festive = false, winter = false, wardrobe = true } = {}) {
+  if (festive && wardrobe) return "diwali";
+  const chosen = visibleNeckwear(state, { wardrobe });
+  if (chosen || !winter || !wardrobe) return chosen;
+  return normalize(state).cosmetics.accessory === false ? null : "winter";
 }
 
 /** Days since adoption, floored. 0 when never adopted. */
@@ -1328,6 +1397,9 @@ export function friendCosmetics({ hat = null, neck = null, coat = null, title = 
   const ok = (list, key) => {
     const item = list.find(i => i.key === key);
     if (!item) return null;
+    // Winter pieces are gated on the owner's ledger, which the projection does
+    // not carry, so they are let through unverified, like the titles below.
+    if (item.moments) return key;
     return (item.devotion ? tier >= item.devotion : level >= item.level) ? key : null;
   };
   let shownTitle = null;

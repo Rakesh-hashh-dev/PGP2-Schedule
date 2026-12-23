@@ -12,6 +12,7 @@ import {
   Check, X, ArrowUp, ArrowDown,
 } from "lucide-react";
 import IndiaFlagIcon from "./IndiaFlagIcon.jsx";
+import { WinterSnowCap, WinterSnowman } from "./WinterSidebar.jsx";
 import SbLink from "./SbLink.jsx";
 import { useNavView } from "../lib/navView.js";
 
@@ -34,7 +35,7 @@ export default function DesktopSidebar({
   showSbTools, wrappedActive, companionEnabled, setSbToolsOpen,
   setMessMenuOpen, activeQuickLinks, showAdminUI, renderSbUtilStrip,
   renderSbAvatarWrap, syncing, scheduleStatus = { label: "Saved timetable", live: false }, toggleSidebar, isTablet,
-  tabletControls = false, tabletSidebarOpen = false, onCloseTabletSidebar,
+  tabletControls = false, tabletSidebarOpen = false, onCloseTabletSidebar, snow = false,
 }) {
   const { payload: appControls } = useAppControls();
   const sidebarRef = useRef(null);
@@ -162,6 +163,7 @@ export default function DesktopSidebar({
       {sbStyle === "aurora" && (
         <div className="sb-fx" aria-hidden="true"><i /><i /><span className="sb-grain" /></div>
       )}
+      {snow && <WinterSnowCap aurora={sbStyle === "aurora"} />}
       <div className="sb-brand">
         <div className="sb-brand-mark" aria-hidden="true" />
         <div className="logo"><img src="/termflow-icon.svg" alt="TermFlow" width={20} height={20} /></div>
@@ -405,6 +407,7 @@ export default function DesktopSidebar({
       </div>
 
       <div className="sb-bottom">
+        {snow && <WinterSnowman />}
         <div className="sb-footer-card">
           {sbCollapsed ? (
             <>

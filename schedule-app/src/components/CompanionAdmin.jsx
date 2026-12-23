@@ -327,7 +327,7 @@ export default function CompanionAdmin({ flags, setFlags, originalFlags, readOnl
               />
               <Switch
                 label="Wardrobe"
-                hint={`${HATS.length} hats, ${COATS.length} coats and ${NECKWEAR.length} collars, earned by level and devotion. Off hides every wearable on every pet.`}
+                hint={`${HATS.length} hats, ${COATS.length} coats and ${NECKWEAR.length} collars, earned by level, devotion or winter moments. Off hides every wearable on every pet.`}
                 checked={gp.wardrobe !== false}
                 disabled={!companionOn}
                 onChange={v => update({ wardrobe: v })}

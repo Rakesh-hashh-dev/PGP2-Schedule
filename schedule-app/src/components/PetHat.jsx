@@ -276,6 +276,53 @@ const HATS = {
       <path d="M10.8 10.8c1.1-2.2 2.9-3.4 5.4-3.4s4.3 1.2 5.4 3.4" stroke="#f472b6" strokeWidth="1" opacity=".75" />
     </g>
   ),
+  bobble: (
+    <g strokeLinejoin="round">
+      {/* Fair-isle dome */}
+      <path d="M8.3 8.9c0-4.4 3.3-6.9 7.7-6.9s7.7 2.5 7.7 6.9z" fill="#1f6b70" stroke="#0d2e33" strokeWidth=".8" />
+      <path d="M9.2 5.5q6.8-1.5 13.6 0l.6 2.2q-7.4-1.3-14.8 0z" fill="#f4ead5" />
+      <path d="m10.6 6.1.7.8-.7.8-.7-.8zm3.6-.3.8.8-.8.8-.8-.8zm3.6 0 .8.8-.8.8-.8-.8zm3.6.3.7.8-.7.8-.7-.8z" fill="#b83a4b" />
+      <path d="m12.4 6.2.45.45-.45.45-.45-.45zm3.6-.2.45.45-.45.45-.45-.45zm3.6.2.45.45-.45.45-.45-.45z" fill="#1f6b70" />
+      <path d="M10.4 4.6q5.6-1.5 11.2 0" fill="none" stroke="#f4ead5" strokeWidth=".55" strokeDasharray=".6 .8" />
+      {/* Knit ribs and side shade */}
+      <path d="M13.3 2.9l-.6 1.6M16 2.4v1.8M18.7 2.9l.6 1.6" stroke="#3f929a" strokeWidth=".55" strokeLinecap="round" />
+      <path d="M19.4 2.8c2.6 1.1 4 3.3 4 5.6h-2.2c0-2.2-.5-4.2-1.8-5.6z" fill="#0d2e33" opacity=".25" />
+      {/* Ribbed turn-up */}
+      <rect x="7.4" y="8.2" width="17.2" height="3" rx="1.45" fill="#f4ead5" stroke="#0d2e33" strokeWidth=".8" />
+      <path d="M9.6 8.9v1.7M11.7 8.8v1.9M13.8 8.8v1.9M16 8.8v1.9M18.2 8.8v1.9M20.3 8.8v1.9M22.4 8.9v1.7" stroke="#c9b794" strokeWidth=".6" strokeLinecap="round" />
+      <path d="M9 8.9h13.6" stroke="#ffffff" strokeWidth=".4" strokeLinecap="round" opacity=".8" />
+      {/* Snowy pom-pom */}
+      <path d="M13.6 1.7q-.9-.9.2-1.7-.3-1.2 1.1-1.3.5-1 1.6-.4 1.3-.5 1.7.7 1.3.3.8 1.5.8 1.1-.5 1.7-.2 1.1-1.5.8-.9.8-1.8 0-1.3.2-1.6-1.3z" fill="#eef5ff" stroke="#3c6076" strokeWidth=".55" />
+      <path d="M17.6.1q.9 1.1.1 2.2-1.2.9-2.8.5 2.4-.4 2.7-2.7z" fill="#bcd3ea" />
+      <circle cx="15.2" cy=".3" r=".8" fill="#ffffff" />
+      <circle cx="17" cy="-.4" r=".35" fill="#ffffff" />
+    </g>
+  ),
+  frostcrown: (
+    <g strokeLinejoin="round">
+      {/* Soft frost glow */}
+      <ellipse cx="16" cy="6.4" rx="10.4" ry="5.6" fill="#a9ddff" opacity=".22" />
+      {/* Translucent ice points */}
+      <g stroke="#2c6690" strokeWidth=".6">
+        <path d="M8.4 9.4 6.7 3.6l3.9 3.2.6 2.6z" fill="#a8d8f8" fillOpacity=".9" />
+        <path d="M23.6 9.4l1.7-5.8-3.9 3.2-.6 2.6z" fill="#8cc6ee" fillOpacity=".9" />
+        <path d="M10.4 9.4l.5-7.2 3.5 7.2z" fill="#c4e8ff" fillOpacity=".88" />
+        <path d="M21.6 9.4l-.5-7.2-3.5 7.2z" fill="#a8d8f8" fillOpacity=".88" />
+        <path d="M13.2 9.4 14.4 3.2 16-.6l1.6 3.8 1.2 6.2z" fill="#d6f0ff" fillOpacity=".92" />
+      </g>
+      {/* Facets */}
+      <path d="M16-.2v9.4h-2.4l1.1-5.8zM10.9 2.7l.8 6.5h-1zM21.1 2.7l-.8 6.5h1zM7.1 4.2l2.4 4.9h-.9z" fill="#ffffff" opacity=".75" />
+      <path d="M16-.2l1.4 3.6 1.1 5.8H16zM23.2 6.9l1.7-2.7-1.4 4.9h-.9zM19.4 6.4l1.5-3.7-.6 6.5h-2.2z" fill="#4a93c4" opacity=".35" />
+      {/* Frozen band */}
+      <path d="M7.9 9q8.1-1.6 16.2 0l-.3 2.2q-7.8-1.5-15.6 0z" fill="#7dbce6" stroke="#2c6690" strokeWidth=".65" />
+      <path d="M8.7 9.4q7.3-1.3 14.6 0" fill="none" stroke="#ffffff" strokeWidth=".55" strokeLinecap="round" />
+      <path d="m16 8.4 1.1 1.2-1.1 1.2-1.1-1.2z" fill="#e8f8ff" stroke="#2c6690" strokeWidth=".4" />
+      <circle cx="11.6" cy="10" r=".55" fill="#ffffff" />
+      <circle cx="20.4" cy="10" r=".55" fill="#ffffff" />
+      {/* Glints */}
+      <path d="M19 .3v2.2M17.9 1.4h2.2M7.2 1.2v1.6M6.4 2h1.6" stroke="#ffffff" strokeWidth=".45" strokeLinecap="round" />
+    </g>
+  ),
   stars: (
     <g>
       {/* Starlight constellation tiara */}

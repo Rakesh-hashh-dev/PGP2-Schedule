@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChaiCup } from "./WinterTouches.jsx";
 import { getGreetingBucket, getTimeGreeting } from "../lib/datetime.js";
 import { dayKey, getPetByKey } from "./greetingPets.jsx";
 import {
   CARE_ACTIONS, REUNION_HOURS, careLeft, careUsedToday, growthStageFor, hoursSince, isAdopted, levelProgress, moodExplainFor,
-  visibleCoat, visibleNeckwear,
+  visibleCoat, seasonalNeck,
   visibleHat, xpOf,
 } from "../lib/pet.js";
 import PetSleepCue from "./PetSleepCue.jsx";
@@ -49,6 +50,7 @@ const MOOD_LINE = {
 export default function DayGreeting({
   now, name, petSettings, userPetsEnabled = true, pet, petActions, petContext,
   companionEnabled = true, onOpenPet, festive = false, festiveOutfit = festive,
+  winter = null, seasonalGreeting = null,
 }) {
   const [greeting, setGreeting] = useState(null);
   // Which (day, time-band) the current greeting line was picked for.
@@ -59,6 +61,9 @@ export default function DayGreeting({
   // Tagged with the pet it was written about, so a message can't outlive its pet.
   const [petMessage, setPetMessage] = useState(null);
   const reactionTimer = useRef(null);
+  const [chai, setChai] = useState(false);
+  const chaiTimer = useRef(null);
+  useEffect(() => () => window.clearTimeout(chaiTimer.current), []);
   const shellRef = useRef(null);
 
   // `now` ticks every second, but the greeting only goes stale when the day or
@@ -90,7 +95,7 @@ export default function DayGreeting({
   const mood = adopted ? moodExplainFor(pet, now, petContext).mood : "content";
   // Cohort policy, defaulting ON — same rule as the pet page.
   const wardrobeOn = petSettings?.wardrobe !== false;
-  const neck = adopted && festiveOutfit && wardrobeOn ? 'diwali' : adopted ? visibleNeckwear(pet, { wardrobe: wardrobeOn }) : null;
+  const neck = adopted ? seasonalNeck(pet, { festive: festiveOutfit, winter: !!winter, wardrobe: wardrobeOn }) : null;
   const { bind: petRef, beat, action, source, replay, touch } = usePetPerformance(mood, adopted && motionEnabled, displayPet?.key, petReaction, petSettings?.signatures !== false, reactionId);
   const gaze = usePetGaze(adopted && motionEnabled);
   const progress = adopted ? levelProgress(xpOf(pet)) : null;
@@ -160,6 +165,18 @@ export default function DayGreeting({
     reactionTimer.current = window.setTimeout(() => setPetReaction(""), displayPet?.key === "luna" ? 1920 : reunion ? 1400 : 1150);
   };
 
+  // Shares the pat animation but never touches care or XP.
+  const sipChai = () => {
+    setChai(true);
+    window.clearTimeout(chaiTimer.current);
+    chaiTimer.current = window.setTimeout(() => setChai(false), 4500);
+    if (!petsEnabled || !displayPet) return;
+    setReactionId(id => id + 1);
+    setPetReaction("pet");
+    window.clearTimeout(reactionTimer.current);
+    reactionTimer.current = window.setTimeout(() => setPetReaction(""), displayPet.key === "luna" ? 1920 : 1150);
+  };
+
   if (!greeting) return null;
 
   return (
@@ -197,6 +214,7 @@ export default function DayGreeting({
             <PetNeckwear neck={neck} />
             <PetSleepCue />
           </button>
+          {winter?.phase === "fog" && motionEnabled && <span className="winter-breath" aria-hidden="true" />}
 
           {isPetTrayOpen && (
             <span
@@ -257,7 +275,9 @@ export default function DayGreeting({
           )}
         </span>
       )}
-      <span className="day-greeting-text">{festive ? `A little light for your day${name ? `, ${name}` : ''}` : greeting}</span>
+      <span className="day-greeting-text">{winter && chai ? "Chai break. Hands warmed." : festive ? `A little light for your day${name ? `, ${name}` : ''}` : seasonalGreeting || greeting}</span>
+      {winter && <span className="sr-only" role="status">{chai ? "Chai break. Hands warmed." : ""}</span>}
+      {winter && <ChaiCup steaming={chai} onSip={sipChai} />}
     </div>
   );
 }

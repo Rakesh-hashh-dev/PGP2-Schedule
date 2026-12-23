@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { advanceFireworks, fireworkBurst, MAX_FIREWORK_PARTICLES } from '../lib/fireworks.js';
-export default function DiwaliFireworks({ enabled, motion = true }) {
+// New Year tones for the burst colours: deep on the pale winter sky, bright on the dark one.
+const ON_LIGHT = { '232,185,109': '176,108,12', '205,128,165': '184,46,112', '181,157,224': '98,66,190' };
+const ON_DARK = { '232,185,109': '255,206,122', '205,128,165': '255,138,194', '181,157,224': '190,166,255' };
+
+/** `bold` (New Year) draws bigger, brighter sparks over the page; Diwali keeps its softer original behind it. */
+export default function DiwaliFireworks({ enabled, motion = true, bold = false }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!enabled || !motion || !ref.current) return;
@@ -23,17 +28,22 @@ export default function DiwaliFireworks({ enabled, motion = true }) {
       const elapsed = previous ? (stamp - previous) / 1000 : 1 / 24; previous = stamp;
       particles = advanceFireworks(particles, elapsed);
       context.clearRect(0, 0, width, height);
+      const tones = document.documentElement.dataset.theme === 'dark' ? ON_DARK : ON_LIGHT;
+      const alpha = bold ? .9 : .48, trail = bold ? .16 : .035;
       for (const p of particles) {
-        context.strokeStyle = `rgba(${p.color},${.48 * (1 - p.age / p.life)})`;
-        context.lineWidth = 1.3; context.beginPath(); context.moveTo(p.x, p.y);
-        context.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); context.stroke();
+        context.strokeStyle = `rgba(${bold && tones[p.color] || p.color},${alpha * (1 - (p.age / p.life) ** (bold ? 2 : 1))})`;
+        context.lineWidth = bold ? 2.5 : 1.3; context.lineCap = bold ? 'round' : 'butt'; context.beginPath(); context.moveTo(p.x, p.y);
+        context.lineTo(p.x - p.vx * trail, p.y - p.vy * trail); context.stroke();
       }
       if (particles.length) frame = requestAnimationFrame(draw);
       else previous = 0; // No animation loop while the sky is empty.
     };
     const burst = () => {
       if (document.hidden || reduced.matches) return;
-      particles = [...particles, ...fireworkBurst(width, height, width < 600)].slice(-MAX_FIREWORK_PARTICLES);
+      // The sidebar paints above the sparks, so bold bursts start to the right of it.
+      const edge = bold ? document.querySelector('.sidebar')?.getBoundingClientRect().right || 0 : 0;
+      const left = edge > 0 && edge < width / 2 ? edge : 0;
+      particles = [...particles, ...fireworkBurst(width, height, width < 600, Math.random, { bold, left })].slice(-MAX_FIREWORK_PARTICLES);
       if (!frame) frame = requestAnimationFrame(draw);
       timer = window.setTimeout(burst, width < 600 ? 6500 : 4800);
     };
@@ -41,6 +51,6 @@ export default function DiwaliFireworks({ enabled, motion = true }) {
     const sync = () => { stop(); if (!document.hidden && !reduced.matches) { resize(); canvas.hidden = false; timer = window.setTimeout(burst, 1000); } };
     document.addEventListener('visibilitychange', sync); reduced.addEventListener('change', sync); window.addEventListener('resize', resize); sync();
     return () => { stop(); document.removeEventListener('visibilitychange', sync); reduced.removeEventListener('change', sync); window.removeEventListener('resize', resize); };
-  }, [enabled, motion]);
-  return enabled && motion ? <canvas ref={ref} className="diwali-fireworks" aria-hidden="true" /> : null;
+  }, [enabled, motion, bold]);
+  return enabled && motion ? <canvas ref={ref} className="diwali-fireworks" style={bold ? { zIndex: 99 } : undefined} aria-hidden="true" /> : null;
 }

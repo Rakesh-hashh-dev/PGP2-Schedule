@@ -556,7 +556,7 @@
     animation: mobile-v2-menu-in 200ms var(--mobile-v2-motion) backwards;
   }
 
-  .mobile-ui-v2 .over-menu.mobile-v2-quick-menu > :not(.mobile-ui-version-menu) {
+  .mobile-ui-v2 .over-menu.mobile-v2-quick-menu > :not(.mobile-ui-version-menu, .winter-menu) {
     display: none !important;
   }
 

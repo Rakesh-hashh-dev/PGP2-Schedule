@@ -21,6 +21,9 @@ import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, C
 import { useUser, useClerk } from "@clerk/clerk-react";
 import Hero from "./components/Hero.jsx";
 import { useDiwali } from './hooks/useDiwali.js';
+import { useWinter } from './hooks/useWinter.js';
+import { firstClassStart, winterGreeting } from './lib/winter.js';
+import { SnowCard, WinterIntro, WinterLights, WinterMenu } from './components/WinterTouches.jsx';
 import SemSummary from "./components/SemSummary.jsx";
 import Timeline from "./components/Timeline.jsx";
 import WeekAgenda from "./components/WeekAgenda.jsx";
@@ -79,8 +82,11 @@ const DayGreeting = lazy(() => import("./components/DayGreeting.jsx"));
 const PetCameo = lazy(() => import("./components/PetCameo.jsx"));
 const XpToast = lazy(() => import("./components/XpToast.jsx"));
 const DiwaliCelebration = lazy(() => import("./components/DiwaliCelebration.jsx"));
-const DiwaliFireworks = lazy(() => import("./components/DiwaliFireworks.jsx"));
+const DiwaliFireworks = lazy(() => import("./components/DiwaliFireworks.jsx").catch(() => ({ default: () => null })));
+// Decoration must never take the app down: a chunk that fails to load is skipped.
+const WinterAmbience = lazy(() => import("./components/WinterAmbience.jsx").catch(() => ({ default: () => null })));
 const DiwaliAmbience = lazy(() => import("./components/DiwaliAmbience.jsx"));
+const NewYearCelebration = lazy(() => import("./components/NewYearCelebration.jsx").catch(() => ({ default: () => null })));
 const LeavePlanner = lazy(() => import("./components/LeavePlanner.jsx"));
 const FriendsPanel = lazy(() => import("./components/FriendsPanel.jsx"));
 const CompareView = lazy(() => import("./components/CompareView.jsx"));
@@ -167,6 +173,7 @@ import MobileV2Breadcrumbs from "./components/mobile/MobileV2Breadcrumbs.jsx";
 import "./styles/mobile-v2.css";
 import "./styles/tablet-layout.css";
 import "./styles/tomorrow-timeline.css";
+import "./styles/winter.css";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
 
@@ -1714,6 +1721,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   const enableSpecialDayTheme = sysConfig?.flags?.features?.specialDayTheme !== false;
   const specialDay = enableSpecialDayTheme ? getSpecialDay(now) : null;
   const diwali = useDiwali(userId, now, sysConfig?.flags);
+  // Winter is the backdrop season: any single-day event takes the screen over.
+  const winter = useWinter(userId || user?.id || storageOwner(), now, sysConfig?.flags ?? exploration?.flags, specialDay || diwali.campaign);
+  useEffect(() => {
+    document.body.classList.toggle('theme-winter', isSignedIn && winter.enabled);
+    return () => document.body.classList.remove('theme-winter');
+  }, [isSignedIn, winter.enabled]);
   const [boardInitialKind, setBoardInitialKind] = useState(null);
   useEffect(() => {
     document.body.classList.toggle('theme-diwali', isSignedIn && diwali.enabled);
@@ -3111,6 +3124,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
         <button className="sb-pop-pref" onClick={toggleGreetingPets} aria-pressed={greetingPetsEnabled}>
           Your Pet <strong>{greetingPetsEnabled ? "On" : "Off"}</strong>
         </button>
+        <WinterMenu winter={winter} variant="sidebar" />
         {exploringPgp1 && <button className="sb-pop-pref" onClick={exploration.onBack}>Welcome page</button>}
         {onChooseWorkspace && <button className="sb-pop-pref" onClick={onChooseWorkspace}>Switch workspace</button>}
         <button className="sb-pop-signout" onClick={() => signOut()}>
@@ -3195,7 +3209,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
           </>
   );
   const todayCards = view === "today" && !compareTarget ? {
-    upcoming: <Hero current={current} next={next} now={now} todayISO={todayISO} tomorrowISO={tomorrowISO} premiumMode={premiumMode} onMarkAttendance={markAttendance} attendance={attendance} sysConfig={sysConfig} onTap={() => setView("fullSchedule")} todayList={todayList} />,
+    upcoming: <SnowCard snow={winter.full} on="hero"><Hero current={current} next={next} now={now} todayISO={todayISO} tomorrowISO={tomorrowISO} premiumMode={premiumMode} onMarkAttendance={markAttendance} attendance={attendance} sysConfig={sysConfig} onTap={() => setView("fullSchedule")} todayList={todayList} /></SnowCard>,
     summary: <div className={`dashboard-widgets dashboard-widgets-today${dashboardPrefs.density === "compact" ? " is-compact" : ""}`}><div className="dashboard-widget-summary"><SemSummary enrolled={enrolled} legend={LEGEND} attendance={attendance} visible={visible} todayISO={todayISO} now={now} classes={CLASSES} onAttendanceClick={enableAttendance ? () => setView("attendance") : undefined} onExamsClick={enableExams ? () => setView("exams") : undefined} onSessionsClick={() => setView("fullSchedule")} /></div></div>,
     timeline: todayTimeline,
     mess: <MessCard now={now} userId={userId} friends={enableStatus ? friends : []} />,
@@ -3235,6 +3249,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
 
   return (
     <div className={`app-shell${v2Active ? " mobile-ui-v2" : " mobile-ui-v1"}`}>
+      {winter.full && <Suspense fallback={null}>
+        <WinterAmbience phase={winter.campaign.phase} occasion={winter.campaign.occasion} motion={sysConfig?.flags?.greetingPets?.motion !== false} />
+        {winter.campaign.fireworks && <DiwaliFireworks enabled bold motion={sysConfig?.flags?.greetingPets?.motion !== false} />}
+      </Suspense>}
       {diwali.enabled && <Suspense fallback={null}>
         <DiwaliAmbience enabled motion={sysConfig?.flags?.greetingPets?.motion !== false} />
         {diwali.prefs.fireworks && <DiwaliFireworks enabled motion={sysConfig?.flags?.greetingPets?.motion !== false} />}
@@ -3400,6 +3418,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
         renderSbUtilStrip={renderSbUtilStrip} renderSbAvatarWrap={renderSbAvatarWrap} syncing={syncing}
         scheduleStatus={scheduleStatus} isTablet={isTablet} sidebarCollapsed={sidebarCollapsed} toggleSidebar={toggleSidebar}
         tabletControls={isTablet} tabletSidebarOpen={tabletSidebarOpen} onCloseTabletSidebar={closeTabletSidebar}
+        snow={winter.full}
       />
 
       <SbFloatTip />
@@ -3486,6 +3505,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                         </button>
                       </div>
                     )}
+                    <WinterMenu winter={winter} />
                     <div className="over-sep" />
                     <button onClick={() => { setWhatsNewOpen(true); setProfileOpen(false); }}>
                       <Sparkles size={14} /> What&rsquo;s New
@@ -3529,6 +3549,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                       onThemeChange={pickTheme}
                       showAppearance={v2Active}
                     />
+                    <WinterMenu winter={winter} />
                     <div className="over-profile">
                       <UserAvatar user={user} size={36} />
                       <div className="over-profile-info">
@@ -3818,9 +3839,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                     ))}
                   </div>
                 )}
-                {view === "today" && <Suspense fallback={null}><DayGreeting now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={!exploringPgp1 && greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} /></Suspense>}
+                {view === "today" && winter.full && winter.campaign.occasion === "christmas" && <WinterLights />}
+                {view === "today" && <Suspense fallback={null}><DayGreeting winter={winter.full ? winter.campaign : null} seasonalGreeting={winter.full ? winterGreeting({ campaign: winter.campaign, name: user?.firstName || user?.username, firstClass: firstClassStart({ classes: CLASSES, enrolled, provisional: provisionalSections, todayISO, now }), weatherCode: weather?.code }) : null} now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={!exploringPgp1 && greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} /></Suspense>}
+                {view === "today" && <WinterIntro winter={winter} />}
                 {exploringPgp1 && view === "today" && <BidFlowEntry awaitingAllocation onOpen={exploration.onOpenBidFlow} />}
                 {view === "today" && diwali.campaign && <Suspense fallback={null}><DiwaliCelebration festival={diwali} name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} onOpenBoard={navVisible("board", appControls.payload.navigation) ? () => { setBoardInitialKind("celebrate"); setView("board"); } : undefined} /></Suspense>}
+                {view === "today" && winter.full && winter.campaign.occasion === "newyear" && <Suspense fallback={null}><NewYearCelebration name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} /></Suspense>}
                 <div className="view-date-header">
                   <span className="vdh-label">
                     {view === "notifications" ? `${filteredChanges.length} update${filteredChanges.length !== 1 ? "s" : ""}`
@@ -4051,6 +4075,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                   />
                   : view === "friends"
                     ? <FriendsPanel
+                        snow={winter.full}
                       onSplitDraft={navVisible("split", appControls.payload.navigation) ? openSplitExpenseDraft : undefined}
                       groupInviteToken={pendingGroupInvite}
                       onGroupInviteConsumed={() => { setPendingGroupInvite(null); try { localStorage.removeItem("pgp2.pending-group-invite"); } catch { } }}
@@ -4244,6 +4269,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                                     pet={myPet}
                                     companionMemory={companionMemory}
                                     festive={diwali.outfit}
+                                    winter={winter.full}
                                     petActions={petActions}
                                     petContext={petContext}
                                     petSettings={sysConfig?.flags?.greetingPets}

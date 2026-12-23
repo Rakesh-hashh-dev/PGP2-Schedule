@@ -32,6 +32,7 @@ export function unlockRoadmap(state, { wardrobe = true, hatsOff = [] } = {}) {
     for (const [items, kind] of [[HATS, "hat"], [COATS, "coat"], [NECKWEAR, "collar"]]) {
       for (const item of items) {
         if (kind === "hat" && hatsOff.includes(item.key)) continue;
+        if (item.moments) continue; // earned by winter moments: no XP gate to count down to
         add(item.devotion ? "devotion" : "level", item.devotion || item.level, kind, item.label);
       }
     }

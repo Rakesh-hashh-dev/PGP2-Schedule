@@ -10,7 +10,7 @@ function loadVector(svg) {
 
 // Freeze the actual rendered vector layers, including the temporary scarf.
 // No screenshot service, external upload, or personal-data transmission.
-async function drawVectors(context, element, x, y, size) {
+export async function drawVectors(context, element, x, y, size) {
   if (!element) return;
   const bounds = element.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;

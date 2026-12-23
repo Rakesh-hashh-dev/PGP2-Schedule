@@ -1,4 +1,5 @@
 import AdminDiwaliControls from './AdminDiwaliControls.jsx';
+import AdminWinterControls from './AdminWinterControls.jsx';
 import { diwaliDecorEnabled } from '../../supabase/functions/_shared/diwali.js';
 import { istDate } from "../lib/messControls.js";
 import AdminMessControls from './AdminMessControls.jsx';
@@ -157,6 +158,7 @@ const CORE_MODULES = [
   { key: "polls", label: "Group polls", hint: "Poll creation in groups." },
   { key: "specialDayTheme", label: "Independence/Republic Day décor", hint: "Tricolor accents and greetings on 15 Aug and 26 Jan." },
   { key: "diwaliDecor", label: "Diwali décor", hint: "Diwali banner, lanterns, fireworks, bottom diya and festive companion outfit during the event window." },
+  { key: "winterDecor", label: "Winter theme", hint: "Frosty colours, morning fog, evening flakes, chai cup, companion muffler, and Christmas, New Year and Sankranti touches during the winter dates." },
 ];
 
 // System tab sections — ids match the `system-<id>` anchors the nav jumps to.
@@ -6285,6 +6287,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             })()}
           </section>
 
+          <AdminWinterControls flags={flags} onChange={setFlags} disabled={isReadOnlyAdmin} />
           <AdminDiwaliControls flags={flags} onChange={setFlags} disabled={isReadOnlyAdmin} />
           {/* A/B testing — percentage rollouts stored in flags.abTests */}
           <section className="admin-card admin-g-system system-control-card system-experiments-card">

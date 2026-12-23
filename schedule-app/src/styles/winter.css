@@ -1,0 +1,72 @@
+/* Winter season (body.theme-winter). Only page neutrals move; status, attendance
+   and warning accents keep their meaning and their colours. Doubled class so
+   these outrank the time-of-day gradients whatever the stylesheet order. */
+body.theme-winter.theme-winter{
+  --bg:#EDF2F8;--surface:#E4EBF3;--card-hi:#F4F8FC;--border:#D5DFEA;--border-hi:#B7C5D5;--border-input:#728296;--bone:#EDF2F8;--line:#D5DFEA;
+  --bg-start:#F6FAFE;--bg-mid:#E9F0F8;--bg-end:#D9E4F0;
+}
+body.theme-winter.theme-night,body.theme-winter.theme-evening{--bg-start:#EDF3FA;--bg-mid:#DDE7F2;--bg-end:#CFDBEA}
+html[data-theme="dark"] body.theme-winter.theme-winter{
+  --bg:#0D131E;--surface:#121A27;--card:#182231;--card-hi:#1E2A3B;--border:#28364A;--border-hi:#3A4B63;--border-input:#6B7D95;--bone:#0D131E;--line:#28364A;
+  --bg-start:#101A2A;--bg-mid:#0C1420;--bg-end:#080E18;
+}
+/* On body, not .app-shell: toasts inside the shell must still stack above
+   dialogs that are portaled beside it. */
+body.theme-winter{isolation:isolate}
+/* The classic phone header and tab strip hard-code ivory. */
+html:not([data-theme="dark"]) .theme-winter .mobile-ui-v1 :is(.bar,.tabs-wrapper){background:rgba(237,242,248,.95)}
+
+/* Frost: one lit edge on the Today hero, nowhere else. */
+.theme-winter .hero{border-top-color:#cfe4fa8c;background-image:radial-gradient(ellipse 75% 34px at 50% 0,#d6e9ff38,transparent),radial-gradient(circle at top right,rgba(var(--hero-accent),.14),transparent 45%),linear-gradient(135deg,#0e1626 0%,#13203a 55%,#172444 100%)}
+
+.winter-menu{padding:8px 10px;color:var(--text)}
+.winter-menu-label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.winter-options{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:5px;margin-top:8px}
+.over-menu .winter-options button,.winter-options button{display:block;width:100%;min-height:44px;padding:6px 4px;border:1px solid var(--border);border-radius:9px;background:var(--card-hi);color:var(--text);font:600 12px var(--body);text-align:center;cursor:pointer}
+.over-menu .winter-options button[aria-pressed=true],.winter-options button[aria-pressed=true]{border-color:var(--blue-text);color:var(--blue-text);box-shadow:inset 0 0 0 1px var(--blue-text)}
+
+.winter-pop{padding:8px 10px}
+.winter-pop .sb-pop-seg{margin-top:6px}
+.winter-pop .sb-pop-seg button{flex:auto;min-height:32px;padding:4px 8px;white-space:nowrap}
+.winter-pop .sb-pop-seg button:focus-visible{outline:2px solid #b4a8f5;outline-offset:1px}
+
+.winter-intro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin:10px 0 4px;padding:10px 14px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);font-size:13px}
+.winter-intro>span:first-child{display:flex;align-items:center;gap:8px}
+.winter-intro svg{flex:none;color:var(--blue-text)}
+.winter-intro-actions{display:flex;flex-wrap:wrap;gap:6px}
+.winter-intro button{min-height:44px;padding:0 12px;border:1px solid var(--border-hi);border-radius:9px;background:transparent;color:var(--text);font:600 12px var(--body);cursor:pointer}
+:is(.winter-intro,.winter-options) button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+
+.winter-lights{display:flex;justify-content:space-around;height:20px;margin:4px 0 8px;border-top:1.5px solid var(--border-hi);border-radius:50%/6px;pointer-events:none}
+.winter-lights i{width:7px;height:11px;margin-top:1px;border-radius:45% 45% 50% 50%;background:var(--bulb);box-shadow:0 3px 9px var(--bulb);animation:winter-twinkle 3.6s ease-in-out infinite alternate}
+.winter-lights i{--bulb:#e9a83c}
+.winter-lights i:nth-child(3n+1){--bulb:#d9534f;animation-delay:-1.2s}
+.winter-lights i:nth-child(3n+2){--bulb:#3f9d6b;animation-delay:-2.4s}
+@keyframes winter-twinkle{to{opacity:.45}}
+@media(max-width:600px){.winter-lights i:nth-child(n+10){display:none}}
+
+/* One soft puff every few seconds, mornings only. */
+.winter-breath{position:absolute;z-index:3;right:-5px;top:45%;width:10px;height:7px;border-radius:50%;background:#9db7d3;opacity:0;pointer-events:none;animation:winter-breath 6s ease-out infinite}
+@keyframes winter-breath{0%,55%{transform:scale(.3);opacity:0}66%{opacity:.6}100%{transform:translate(11px,-6px) scale(1.5);opacity:0}}
+@media(prefers-reduced-motion:reduce){.winter-lights i{animation:none}.winter-breath{display:none}}
+
+/* The scrollbar gutter paints the root colour, outside body's tokens. */
+html:has(body.theme-winter){background-color:#E9F0F8}
+html[data-theme="dark"]:has(body.theme-winter){background-color:#0C1420}
+
+/* New Year reuses the Diwali canvas, whose own stylesheet isn't loaded then. */
+.theme-winter .diwali-fireworks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.theme-winter .diwali-fireworks[hidden]{display:none}
+
+.winter-chai{position:relative;display:grid;place-items:center;flex:none;width:48px;height:52px;padding:0;border:0;border-radius:16px;background:radial-gradient(closest-side at 50% 58%,#e9a45c38,transparent);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.winter-chai:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.winter-kulhad{display:block;width:42px;height:49px;overflow:visible;transform-origin:50% 92%;transition:transform var(--motion-base) var(--motion-ease-standard)}
+@media(hover:hover){.winter-chai:hover .winter-kulhad{transform:translateY(-2px) rotate(-3deg)}}
+.winter-chai:active .winter-kulhad{transform:scale(.94)}
+.winter-steam{color:var(--muted);opacity:.32}
+.winter-chai[data-steaming] .winter-steam{opacity:1}
+.winter-chai[data-steaming] .winter-steam path{opacity:0;animation:winter-steam 1.5s ease-out 3}
+.winter-chai[data-steaming] .winter-steam path:nth-child(2){animation-delay:.22s}
+.winter-chai[data-steaming] .winter-steam path:nth-child(3){animation-delay:.44s}
+@keyframes winter-steam{0%{transform:translateY(6px);opacity:0}40%{opacity:.75}100%{transform:translateY(-7px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.winter-kulhad{transition:none}.winter-chai[data-steaming] .winter-steam path{animation:none;opacity:.8}}
