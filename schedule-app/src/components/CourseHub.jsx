@@ -100,6 +100,17 @@ function WorkloadRhythm({ course, now, estimates, onOpenTask }) {
   </section>;
 }
 
+/** Card label for the next class; `soon` (now, today, tomorrow) stands out more. */
+function nextClassStatus(cls, now) {
+  if (!cls) return { label: "No class ahead" };
+  const start = String(cls.start || "").padStart(5, "0");
+  const time = cls.start ? `, ${fmtTime12(cls.start).replace(/^0/, "")}` : "";
+  const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  if (cls.date === isoDate(now)) return cls.start && start <= clock ? { label: "In class now", soon: true } : { label: `Today${time}`, soon: true };
+  if (cls.date === isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))) return { label: `Tomorrow${time}`, soon: true };
+  return { label: `Next class ${dateLabel(cls.date)}` };
+}
+
 export default function CourseHub({ allClasses = [], enrolled = {}, legend = {}, attendance = {}, now = new Date(), termNumber = "current", onOpenBidFlow, isOffline, isArchived = false, selectedCode, onSelectCode, onOpenSchedule, onNavigate, onOpenTask, v2Navigation, notesSync, awaitingAllocation = false }) {
   const [assignments, setAssignments] = useState(loadAssignments);
   const items = useTodayCourseNotes();
@@ -155,9 +166,11 @@ export default function CourseHub({ allClasses = [], enrolled = {}, legend = {},
     <label className="ch-search"><Search size={17} /><input aria-label="Search courses" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a course" /></label>
     {courses.length ? visibleCourses.length ? <div className="ch-course-grid">{visibleCourses.map((item) => {
       const attention = isArchived ? null : courseAttention(item, now);
-      const status = attention?.label || (item.nextClass ? `Next class ${dateLabel(item.nextClass.date)}` : "No class ahead");
+      const next = nextClassStatus(item.nextClass, now);
+      const status = attention?.label || next.label;
+      const pill = !attention && item.nextClass ? ` is-next${next.soon ? " is-soon" : ""}` : "";
       return <button type="button" className={`ch-course-card${attention ? " has-attention" : ""}`} key={item.code} onClick={() => onSelectCode(item.code)} aria-label={`Open ${item.name}. ${status}`}>
-        <span className="ch-course-card-top"><span className={`ch-course-code ${subjectClass(item.code)}`}>{item.code}</span><span className="ch-card-status">{status}</span></span>
+        <span className="ch-course-card-top"><span className={`ch-course-code ${subjectClass(item.code)}`}>{item.code}</span><span className={`ch-card-status${pill}`}>{status}</span></span>
         <h2>{item.name}</h2><small>{item.area}{item.credits ? ` · ${item.credits} credits` : ""}</small>
         {attention && <span className="ch-attention">{attention.detail}</span>}
         <div className="ch-course-card-stats"><span>{item.nextClass ? dateLabel(item.nextClass.date) : "—"}<b>Next class</b></span><span>{item.openTasks.length}<b>Open tasks</b></span><span>{item.stats.pct == null ? "—" : `${item.stats.pct}%`}<b>Attendance</b></span></div><span className="ch-card-open" aria-hidden="true"><ArrowRight size={16} /></span>

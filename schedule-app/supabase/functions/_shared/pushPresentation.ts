@@ -51,7 +51,7 @@ export function buildPushPayload(row: PushRow) {
       friend_request: "View request", friend_accepted: "Open Friends", group_invite: "View group",
       group_poll: "View poll", meetup_reminder: "View meetup", free_nudge: "Open Friends",
       board_contact: "View post", board_comment: "View comment", board_reply: "View reply",
-      festive_greeting: "See greeting",
+      festive_greeting: "See greeting", clash_reminder: "Review clash",
     };
     if (label[row.type]) actions = [{ action: "open", title: label[row.type], url }];
   }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { firstClassStart, readWinterFlags, readWinterPrefs, saveWinterFlags, saveWinterPrefs, winterCampaign, winterGreeting, winterPhase, winterStorageKey } from './winter.js';
+import { firstClassStart, readWinterFlags, readWinterPrefs, winterDefaults, winterEffects, saveWinterFlags, saveWinterPrefs, winterCampaign, winterGreeting, winterPhase, winterStorageKey } from './winter.js';
 import { adopt, emptyPet, seasonalNeck } from './pet.js';
 afterEach(() => vi.unstubAllGlobals());
 const ist = value => new Date(`${value}+05:30`);
@@ -51,6 +51,27 @@ describe('winter season', () => {
     data.set(b, '{"level":"blizzard"}'); expect(readWinterPrefs(b)).toEqual({ level: 'full', seen: false });
     vi.stubGlobal('localStorage', { getItem() { throw new Error(); }, setItem() { throw new Error(); } });
     expect(() => saveWinterPrefs(a, {})).not.toThrow(); expect(readWinterPrefs(a).level).toBe('full');
+  });
+});
+
+describe('winter rendering limits', () => {
+  const evening = winterCampaign(ist('2026-12-23T19:00:00'));
+  const heavy = { ...winterDefaults, snowfall: 'heavy' };
+  const desktop = { allowed: true, limited: false, small: false, reduced: false };
+  it('caps heavy snow and depth on phones and limited devices', () => {
+    expect(winterEffects(evening, heavy, desktop)).toMatchObject({ snow: 28, layers: 3, sky: 'aurora' });
+    expect(winterEffects(evening, heavy, { ...desktop, small: true })).toMatchObject({ snow: 16, layers: 2 });
+    expect(winterEffects(evening, heavy, { ...desktop, limited: true })).toMatchObject({ snow: 8, layers: 1 });
+  });
+  it('keeps motion restrictions independent of the detail setting', () => {
+    const full = { ...heavy, performance: 'full' };
+    expect(winterEffects(evening, full, { ...desktop, reduced: true }).motion).toBe(false);
+    expect(winterEffects(evening, full, { ...desktop, allowed: false }).motion).toBe(false);
+    expect(winterEffects(evening, { ...full, motion: false }, desktop).motion).toBe(false);
+  });
+  it('respects the snow override even on Christmas', () => {
+    const christmas = winterCampaign(ist('2026-12-25T12:00:00'));
+    expect(winterEffects(christmas, { ...heavy, snowfall: 'none' }, desktop).snow).toBe(0);
   });
 });
 

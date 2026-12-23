@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
+import { subscriptionHasMove } from "../lib/calendarSubscribe.js";
 import { fmtTime12 } from "../lib/datetime.js";
 import "../styles/provisional.css";
 
@@ -15,7 +16,7 @@ const label = (code, session) => `${code}-${session}`;
 // as scheduled and take this session with the other section. Each suggestion
 // moves one session in the student's own timetable (lib/sessionMoves.js);
 // "Ignore" hides it. Moved sessions stay listed with an undo while upcoming.
-export default function ClashMoveNotice({ suggestions, moved = [], onMove, onDismiss, onUndo }) {
+export default function ClashMoveNotice({ suggestions, moved = [], onMove, onDismiss, onUndo, onOpenCalendar }) {
   const [busy, setBusy] = useState(false);
   if (!suggestions.length && !moved.length) return null;
 
@@ -24,6 +25,8 @@ export default function ClashMoveNotice({ suggestions, moved = [], onMove, onDis
     setBusy(true);
     try { await fn(); } finally { setBusy(false); }
   };
+  // A calendar link is fixed when it is made, so older subscriptions miss new moves.
+  const calendarBehind = moved.some((m) => !subscriptionHasMove(m));
   const movable = suggestions.filter((s) => s.target);
 
   return (
@@ -98,6 +101,13 @@ export default function ClashMoveNotice({ suggestions, moved = [], onMove, onDis
                 </li>
               ))}
             </ul>
+            {calendarBehind && (
+              <p className="ps-note-sub">
+                Using TermFlow in your phone or laptop calendar? Subscribe again so it shows
+                {moved.length === 1 ? " this move" : " these moves"}, then remove the old TermFlow calendar.
+                {onOpenCalendar && <> <button type="button" className="cm-link" onClick={() => onOpenCalendar()}>Open calendar options</button></>}
+              </p>
+            )}
           </>
         )}
       </div>

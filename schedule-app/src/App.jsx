@@ -22,8 +22,8 @@ import { useUser, useClerk } from "@clerk/clerk-react";
 import Hero from "./components/Hero.jsx";
 import { useDiwali } from './hooks/useDiwali.js';
 import { useWinter } from './hooks/useWinter.js';
-import { firstClassStart, winterGreeting } from './lib/winter.js';
-import { SnowCard, WinterIntro, WinterLights, WinterMenu } from './components/WinterTouches.jsx';
+import { firstClassStart, winterGreeting, winterAttributes } from './lib/winter.js';
+import { SnowCard, WinterIntro, WinterLights, WinterMenu, WinterPreferences } from './components/WinterTouches.jsx';
 import SemSummary from "./components/SemSummary.jsx";
 import Timeline from "./components/Timeline.jsx";
 import WeekAgenda from "./components/WeekAgenda.jsx";
@@ -108,6 +108,7 @@ const SplitPage = lazy(() => import("./components/SplitPage.jsx"));
 const PetPage = lazy(() => import("./components/PetPage.jsx"));
 const StudentPlanner = lazy(() => import("./components/StudentPlanner.jsx"));
 const CourseHub = lazy(() => import("./components/CourseHub.jsx"));
+const AttendancePrompt = lazy(() => import("./components/AttendancePrompt.jsx"));
 const CalendarExportModal = lazy(() => import("./components/CalendarExportModal.jsx"));
 // Fetch a destination only when someone aims at its navigation row. This
 // removes the first-visit loader for common pages without loading every page
@@ -134,6 +135,7 @@ import DeadlineStrip from "./components/DeadlineStrip.jsx";
 import CancellationAlert from "./components/CancellationAlert.jsx";
 import FeedbackAlert from "./components/FeedbackAlert.jsx";
 import ProvisionalSectionNotice from "./components/ProvisionalSectionNotice.jsx";
+import { attendKeyFromParams, classForAttendKey } from "./lib/attendanceLink.js";
 import ClashMoveNotice from "./components/ClashMoveNotice.jsx";
 import { applySessionMoves, clashSuggestions, moveKey, newerSessionMoves, nextSessionMoves, readSessionMoves } from "./lib/sessionMoves.js";
 import { loadMyAway, isAwayNow, fmtAwayEnd } from "./lib/status.js";
@@ -189,6 +191,7 @@ const ALERT_DOT = {
   class_cancelled: "rc-removed",
   class_reminder: "rc-alert",
   schedule_change: "rc-moved",
+  clash_reminder: "rc-moved",
   admin_broadcast: "rc-course",
   daily_summary: "rc-update",
 };
@@ -813,6 +816,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   // too so the user sees their own on-leave state, not just friends.
   const [myAway, setMyAway] = useState(() => loadMyAway());
   const [friendToast, setFriendToast] = useState(null);
+  // Class opened from a calendar event's "Mark attendance" link. Kept for this
+  // tab so it survives signing in.
+  const [attendKey, setAttendKey] = useState(() => { try { return sessionStorage.getItem(ATTEND_LINK_KEY); } catch { return null; } });
+  const closeAttendPrompt = () => { setAttendKey(null); try { sessionStorage.removeItem(ATTEND_LINK_KEY); } catch { } };
   const [pendingPushMark, setPendingPushMark] = useState(null); // { key, status } from a check-in push
   useEffect(() => { if (typeof friendToast === "string") announce(friendToast); }, [friendToast]);
   // XP toast queue: each item is { id, xp, label, firstOfDay }. The head of the
@@ -1023,6 +1030,13 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
       const params = new URLSearchParams(window.location.search);
       const code = params.get("f");
       const groupToken = params.get("group_invite");
+      const attend = attendKeyFromParams(params);
+      if (attend) {
+        try { sessionStorage.setItem(ATTEND_LINK_KEY, attend); } catch { }
+        setAttendKey(attend);
+        params.delete("attend");
+        window.history.replaceState(window.history.state, "", window.location.pathname + `?${params}`);
+      }
       if (!isSignedIn && !code && !groupToken && !params.get("join")) return;
       // ?view= now mirrors the current view on every entry, so on back/forward
       // it's the popstate handler's job, and a URL naming the view already
@@ -2880,6 +2894,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
 
   function openScheduleNotice(alert) {
     markAlertRead(alert.id);
+    if (alert.type === "clash_reminder") { setNotifOpen(false); setView("today"); return; }
     if (!["schedule_change", "class_cancelled", "class_reminder"].includes(alert.type)) return;
     setNotifOpen(false);
     const session = scheduleNotificationSession(alert.type, alert.data, alert.id, alert.dedup_key);
@@ -3126,7 +3141,11 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
         <button className="sb-pop-pref" onClick={toggleGreetingPets} aria-pressed={greetingPetsEnabled}>
           Your Pet <strong>{greetingPetsEnabled ? "On" : "Off"}</strong>
         </button>
-        <WinterMenu winter={winter} variant="sidebar" />
+        <WinterMenu winter={winter} variant="sidebar" onCustomise={() => {
+          setSbProfileOpen(false);
+          closeTabletSidebar();
+          winter.openSettings();
+        }} />
         {exploringPgp1 && <button className="sb-pop-pref" onClick={exploration.onBack}>Welcome page</button>}
         {onChooseWorkspace && <button className="sb-pop-pref" onClick={onChooseWorkspace}>Switch workspace</button>}
         <button className="sb-pop-signout" onClick={() => signOut()}>
@@ -3211,7 +3230,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
           </>
   );
   const todayCards = view === "today" && !compareTarget ? {
-    upcoming: <SnowCard snow={winter.full} on="hero"><Hero current={current} next={next} now={now} todayISO={todayISO} tomorrowISO={tomorrowISO} premiumMode={premiumMode} onMarkAttendance={markAttendance} attendance={attendance} sysConfig={sysConfig} onTap={() => setView("fullSchedule")} todayList={todayList} /></SnowCard>,
+    upcoming: <SnowCard snow={winter.full && winter.prefs.cards} on="hero"><Hero current={current} next={next} now={now} todayISO={todayISO} tomorrowISO={tomorrowISO} premiumMode={premiumMode} onMarkAttendance={markAttendance} attendance={attendance} sysConfig={sysConfig} onTap={() => setView("fullSchedule")} todayList={todayList} /></SnowCard>,
     summary: <div className={`dashboard-widgets dashboard-widgets-today${dashboardPrefs.density === "compact" ? " is-compact" : ""}`}><div className="dashboard-widget-summary"><SemSummary enrolled={enrolled} legend={LEGEND} attendance={attendance} visible={visible} todayISO={todayISO} now={now} classes={CLASSES} onAttendanceClick={enableAttendance ? () => setView("attendance") : undefined} onExamsClick={enableExams ? () => setView("exams") : undefined} onSessionsClick={() => setView("fullSchedule")} /></div></div>,
     timeline: todayTimeline,
     mess: <MessCard now={now} userId={userId} friends={enableStatus ? friends : []} />,
@@ -3250,10 +3269,11 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   } : {};
 
   return (
-    <div className={`app-shell${v2Active ? " mobile-ui-v2" : " mobile-ui-v1"}`}>
+    <div {...winterAttributes(winter)} className={`app-shell${v2Active ? " mobile-ui-v2" : " mobile-ui-v1"}`}>
+      <WinterPreferences winter={winter} />
       {winter.full && <Suspense fallback={null}>
-        <WinterAmbience phase={winter.campaign.phase} occasion={winter.campaign.occasion} motion={sysConfig?.flags?.greetingPets?.motion !== false} />
-        {winter.campaign.fireworks && <DiwaliFireworks enabled bold motion={sysConfig?.flags?.greetingPets?.motion !== false} />}
+        <WinterAmbience phase={winter.campaign.phase} occasion={winter.campaign.occasion} effects={winter.effects} />
+        {winter.campaign.fireworks && winter.effects.motion && <DiwaliFireworks enabled bold saver={winter.effects.saver} />}
       </Suspense>}
       {diwali.enabled && <Suspense fallback={null}>
         <DiwaliAmbience enabled motion={sysConfig?.flags?.greetingPets?.motion !== false} />
@@ -3420,7 +3440,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
         renderSbUtilStrip={renderSbUtilStrip} renderSbAvatarWrap={renderSbAvatarWrap} syncing={syncing}
         scheduleStatus={scheduleStatus} isTablet={isTablet} sidebarCollapsed={sidebarCollapsed} toggleSidebar={toggleSidebar}
         tabletControls={isTablet} tabletSidebarOpen={tabletSidebarOpen} onCloseTabletSidebar={closeTabletSidebar}
-        snow={winter.full}
+        snow={winter.full && winter.prefs.sidebar}
         christmas={christmasLogo}
       />
 
@@ -3843,11 +3863,11 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                   </div>
                 )}
                 {view === "today" && winter.full && winter.campaign.occasion === "christmas" && <WinterLights />}
-                {view === "today" && <Suspense fallback={null}><DayGreeting winter={winter.full ? winter.campaign : null} seasonalGreeting={winter.full ? winterGreeting({ campaign: winter.campaign, name: user?.firstName || user?.username, firstClass: firstClassStart({ classes: CLASSES, enrolled, provisional: provisionalSections, todayISO, now }), weatherCode: weather?.code }) : null} now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={!exploringPgp1 && greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} /></Suspense>}
+                {view === "today" && <Suspense fallback={null}><DayGreeting winter={winter.full ? winter.campaign : null} winterOutfits={winter.prefs.outfits} winterMotion={winter.effects?.motion} seasonalGreeting={winter.full && winter.campaign.occasion !== "newyear" ? winterGreeting({ campaign: winter.campaign, name: user?.firstName || user?.username, firstClass: firstClassStart({ classes: CLASSES, enrolled, provisional: provisionalSections, todayISO, now }), weatherCode: weather?.code }) : null} now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={!exploringPgp1 && greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} /></Suspense>}
                 {view === "today" && <WinterIntro winter={winter} />}
                 {exploringPgp1 && view === "today" && <BidFlowEntry awaitingAllocation onOpen={exploration.onOpenBidFlow} />}
                 {view === "today" && diwali.campaign && <Suspense fallback={null}><DiwaliCelebration festival={diwali} name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} onOpenBoard={navVisible("board", appControls.payload.navigation) ? () => { setBoardInitialKind("celebrate"); setView("board"); } : undefined} /></Suspense>}
-                {view === "today" && winter.full && winter.campaign.occasion === "newyear" && <Suspense fallback={null}><NewYearCelebration name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} /></Suspense>}
+                {view === "today" && winter.full && winter.campaign.occasion === "newyear" && <Suspense fallback={null}><NewYearCelebration name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={winter.now} /></Suspense>}
                 <div className="view-date-header">
                   <span className="vdh-label">
                     {view === "notifications" ? `${filteredChanges.length} update${filteredChanges.length !== 1 ? "s" : ""}`
@@ -3910,6 +3930,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 onMove={moveClashSessions}
                 onDismiss={dismissClashSession}
                 onUndo={undoSessionMove}
+                onOpenCalendar={openCalendarExport}
               />
             )}
             {(view === "today" || view === "tomorrow") && !compareTarget && (
@@ -4078,7 +4099,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                   />
                   : view === "friends"
                     ? <FriendsPanel
-                        snow={winter.full}
+                        snow={winter.full && winter.prefs.cards}
                       onSplitDraft={navVisible("split", appControls.payload.navigation) ? openSplitExpenseDraft : undefined}
                       groupInviteToken={pendingGroupInvite}
                       onGroupInviteConsumed={() => { setPendingGroupInvite(null); try { localStorage.removeItem("pgp2.pending-group-invite"); } catch { } }}
@@ -4145,6 +4166,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                         />
                     : view === "planner"
                       ? <StudentPlanner
+                          sessionMoves={sessionMoves.moves}
                           exploration={exploringPgp1}
                           onSplitDraft={navVisible("split", appControls.payload.navigation) ? openSplitExpenseDraft : undefined}
                           onOpenAssignment={(code, task) => { setAssignmentOpenTarget({ code, task }); setView("assignments"); }}
@@ -4272,7 +4294,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                                     pet={myPet}
                                     companionMemory={companionMemory}
                                     festive={diwali.outfit}
-                                    winter={winter.full}
+                                    winter={winter.full && winter.prefs.outfits}
                                     petActions={petActions}
                                     petContext={petContext}
                                     petSettings={sysConfig?.flags?.greetingPets}
@@ -4495,6 +4517,27 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
           />
         </Suspense>
 
+        {attendKey && userId && enableAttendance && !isArchivedView && CLASSES.length > 0 && (() => {
+          const cls = classForAttendKey(attendKey, CLASSES, enrolled);
+          return (
+            <Suspense fallback={null}>
+              <AttendancePrompt
+                cls={cls}
+                name={LEGEND[cls?.code]?.name}
+                status={cls ? attendance[sessionKey(cls)] : null}
+                now={now}
+                registroUrl={enableRegistroSync ? registroAttendanceUrl : ""}
+                onMark={(c, status) => {
+                  markAttendance(c, status);
+                  flashFriendToast(`Marked ${status} for ${c.code}`);
+                  closeAttendPrompt();
+                }}
+                onClose={closeAttendPrompt}
+                onOpenAttendance={() => { closeAttendPrompt(); setView("attendance"); }}
+              />
+            </Suspense>
+          );
+        })()}
         {calendarModalOpen && (
           <Suspense fallback={null}>
             <CalendarExportModal
@@ -4503,6 +4546,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
               onClose={() => setCalendarModalOpen(false)}
               allClasses={CLASSES}
               enrolled={enrolled}
+              moves={sessionMoves.moves}
+              attendanceLinks={enableAttendance ? { registroUrl: enableRegistroSync ? registroAttendanceUrl : "" } : null}
               legend={LEGEND}
               termLabel={termLabel}
               initialSelectedCodes={calendarModalConfig?.initialSelectedCodes}
@@ -4623,6 +4668,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
 
 const DOMAIN_BLOCKED_KEY = "pgp2.domain-blocked";
 const SESSION_MOVES_CACHE = "pgp2.session-moves";
+const ATTEND_LINK_KEY = "pgp2.attend-link";
 const NO_CLASSES = [];
 const LAST_COHORT_KEY = "pgp2.last-cohort";
 const STORAGE_OWNER_EVENT = "pgp2:storage-owner";

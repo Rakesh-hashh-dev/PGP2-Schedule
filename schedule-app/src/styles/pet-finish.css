@@ -33,6 +33,12 @@
   }
 }
 
+/* Offset both ellipses together, leaving the parent free to animate on hops. */
+.dg-pet[data-pet] .dg-pet-ground ellipse { transform: translateY(var(--pet-floor, -.7px)); }
+.dg-pet:is([data-pet="dragon"], [data-pet="nimbus"]) { --pet-floor: 0px; }
+.dg-pet:is([data-pet="penguin"], [data-pet="panda"], [data-pet="bunny"], [data-pet="leafy"], [data-pet="hoot"], [data-pet="byte"], [data-pet="otter"]) { --pet-floor: -1.4px; }
+.dg-pet:is([data-pet="chick"], [data-pet="pebble"], [data-pet="rover"], [data-pet="axolotl"], [data-pet="raccoon"]) { --pet-floor: -2.4px; }
+
 /* ── Motion (all guarded: reduced motion and data-motion="off" opt out) ── */
 @media (prefers-reduced-motion: no-preference) {
   /* The key light drifts a hair with each breath, as if the chest catches it. */
@@ -122,3 +128,110 @@
 html[data-theme="dark"] .dg-pet-ground { opacity: 1; }
 html[data-theme="dark"] .dg-pet-ground-soft { opacity: .18; }
 html[data-theme="dark"] .dg-pet-ground-contact { opacity: .4; }
+
+/* Cut openings in the knit layer. The underlying ears and horn keep their
+   real coat, articulation and growth-stage scale. */
+.pet-knit { transform-box: view-box; }
+.dg-pet[data-pet="bunny"] .pet-knit {
+  clip-path: view-box polygon(0 -10%, 29% -10%, 31% 17%, 34% 23%, 45% 24%, 50% 16%, 55% 24%, 66% 23%, 69% 17%, 71% -10%, 100% -10%, 100% 100%, 0 100%);
+}
+.dg-pet[data-pet="bunny"] .pet-pom { display: none; }
+.dg-pet[data-pet="unicorn"] .pet-knit {
+  clip-path: view-box polygon(0 -10%, 49% -10%, 45% 25%, 57% 25%, 53% -10%, 100% -10%, 100% 100%, 0 100%);
+}
+.dg-pet[data-pet="unicorn"] .pet-pom { transform: translate(-4px, 1.3px); }
+.dg-pet:is([data-pet="dragon"],[data-pet="ember"]) .pet-knit {
+  clip-path: view-box polygon(34% -10%,66% -10%,63% 19%,71% 24%,100% 24%,100% 100%,0 100%,0 24%,29% 24%,37% 19%);
+}
+.pet-knit-beacon { display: none; }
+.dg-pet:is([data-pet="rover"],[data-pet="byte"]):not([data-accessory="off"]) .pet-knit-beacon { display: inline; }
+.dg-pet[data-pet="penguin"] .dg-pet-hat:is([data-hat="bobble"],[data-hat="beanie"]) { --pet-hat-y: .35px; }
+.dg-pet[data-pet="rover"] .dg-pet-hat:is([data-hat="bobble"],[data-hat="beanie"]) { --pet-hat-y: .6px; }
+.dg-pet:is([data-pet="nimbus"],[data-pet="maple"],[data-pet="sable"]) .dg-pet-hat:is([data-hat="bobble"],[data-hat="beanie"]) { --pet-hat-scale: .86; }
+.dg-pet[data-pet="pebble"] .dg-pet-neck[data-neck="muffler"] { --pet-neck-scale: .72; }
+.dg-pet[data-neck]:is([data-pet="rover"],[data-pet="koala"],[data-pet="leafy"]):not([data-accessory="off"]) .pet-art .dg-pet-accessory { display: inline; }
+
+/* The fine strokes are in the same rig as the surfaces they describe. */
+.pet-material { display: none; }
+@container pet-portrait (min-width: 49px) {
+  .pet-material { display: inline; opacity: .38; }
+}
+@container pet-portrait (min-width: 96px) {
+  .pet-material { opacity: .54; }
+  .dg-pet .dg-pet-eye .pet-material { opacity: .28; }
+  .dg-pet[data-pet="rover"] .pet-material,
+  .dg-pet[data-pet="byte"] .pet-material { stroke: #a6fff8; }
+  .dg-pet:is([data-pet="luna"],[data-pet="frost"],[data-pet="sable"]) .pet-material { stroke: #e4f6ff; }
+  .dg-pet:is([data-pet="axolotl"],[data-pet="inky"],[data-pet="nimbus"]) .pet-material { stroke: #fff1ff; stroke-width: .48; }
+  html[data-theme="dark"] .dg-pet:is([data-pet="penguin"],[data-pet="raccoon"],[data-pet="luna"],[data-pet="rover"]) .dg-pet-face {
+    stroke: #596789;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @container pet-portrait (min-width: 96px) {
+    /* Nested silhouette filters repaint on every breath. Moving portraits
+       use the painted planes, leaving the full finish for still artwork. */
+    .dg-pet[data-pet][data-motion="on"] :is(.dg-pet-canvas,.pet-rig-head,.pet-relief-light,.pet-blush) {
+      filter: none;
+    }
+    .dg-pet[data-motion="on"] .pet-relief-light { opacity: .58; }
+    .dg-pet[data-motion="on"] .pet-gloss { display: inline; opacity: .16; }
+  }
+
+  /* Only embellish actions already scheduled by the pet performance hook. */
+  @container pet-portrait (min-width: 33px) {
+    .dg-pet[data-motion="on"]:not([data-sig="off"]):not([data-reaction]) {
+      &[data-pet="cat"][data-action="groom"] .dg-pet-paw-left { animation-name: pfWash; }
+      &[data-pet="otter"][data-action="groom"] .dg-pet-paw { animation: pfRub var(--rig-time) ease-in-out both; }
+      &[data-pet="otter"] .dg-pet-paw-right { --rub-x: -1; }
+      &[data-pet="dog"][data-action="peek"] .pet-rig-head { animation-name: pfTilt; }
+      &[data-pet="bunny"][data-action="sniff"] :is(.pet-nose,.pet-nose-glint) { animation: pfTwitch var(--rig-time) ease-in-out both; }
+      &[data-pet="penguin"][data-action="waddle"] .pet-rig-wing-left,
+      &[data-pet="inky"][data-action="paw-wave"] .pet-rig-wing-left { animation: pfFlipper var(--rig-time) ease-in-out both; }
+      &[data-pet="luna"][data-action="howl"] .pet-rig-tail { animation: pfSweep var(--rig-time) ease-in-out both; }
+      &:is([data-pet="rover"],[data-pet="byte"])[data-action="scan"] .dg-pet-eye .pet-material { animation: pfScan var(--rig-time) ease-in-out both; }
+      &[data-pet="dragon"][data-action="proud"] .dg-pet-breath { animation: pfPuff var(--rig-time) ease-out both; }
+      &[data-pet="dragon"] .dg-pet-breath-b { --puff-x: 1; }
+    }
+  }
+}
+@keyframes pfWash {
+  0%,100% { transform: none; }
+  25%,60% { transform: translate(1px,-6px) rotate(15deg); }
+  43%,76% { transform: translate(2.5px,-4px) rotate(30deg); }
+}
+@keyframes pfRub {
+  0%,100% { translate: 0 0; }
+  23%,55% { translate: calc(var(--rub-x,1) * 3px) -2.4px; }
+  40%,72% { translate: calc(var(--rub-x,1) * 2.7px) -1px; }
+}
+@keyframes pfTilt {
+  0%,100% { transform: none; }
+  18% { transform: rotate(-2deg); }
+  42%,67% { transform: translate(.4px,-.35px) rotate(7deg); }
+  88% { transform: rotate(-.8deg); }
+}
+@keyframes pfTwitch {
+  0%,25%,44%,64%,100% { translate: 0 0; }
+  34%,54% { translate: 0 -.42px; }
+}
+@keyframes pfFlipper {
+  0%,100% { transform: none; }
+  30%,63% { transform: rotate(15deg); }
+  48%,78% { transform: rotate(-4deg); }
+}
+@keyframes pfSweep {
+  0%,100% { transform: none; }
+  42% { transform: rotate(-8deg); }
+  76% { transform: rotate(3deg); }
+}
+@keyframes pfScan {
+  0%,100% { translate: 0 -1px; opacity: 0; }
+  42% { opacity: .95; }
+  72% { translate: 0 1px; opacity: .3; }
+}
+@keyframes pfPuff {
+  0%,32% { opacity: 0; transform: none; }
+  48% { opacity: .82; }
+  90%,100% { opacity: 0; transform: translate(calc(var(--puff-x,-1) * 3px),-4px) scale(1.5); }
+}

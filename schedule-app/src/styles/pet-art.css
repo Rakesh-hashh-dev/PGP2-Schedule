@@ -47,7 +47,10 @@ html[data-theme="dark"] .dg-pet-ground { fill: #090b14; opacity: .32; }
   transform-origin: var(--pet-head-x, 16px) var(--pet-head-y, 24px);
   transition: rotate 240ms ease-out;
 }
-.dg-pet .pet-art .dg-pet-face, .dg-pet .pet-art .dg-pet-accessory { animation: none; transform: none; }
+.dg-pet .pet-art .dg-pet-face { animation: none; transform: none; }
+/* Collar charms use their SVG transform to place a unit-size drawing. */
+.dg-pet .pet-art .dg-pet-accessory { animation: none; }
+.dg-pet .pet-art .pet-charm { transform-box: view-box; transform-origin: 0 0; }
 .dg-pet .pet-art .dg-pet-eyes {
   translate: none;
   filter: none;

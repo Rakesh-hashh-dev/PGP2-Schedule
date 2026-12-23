@@ -33,6 +33,29 @@ export function classReminderCopy(cls, today) {
   };
 }
 
+// Evening-before nudge for sessions the student is listed against as clashing.
+// `clashes` are clashSuggestions() results from src/lib/sessionMoves.js.
+export function clashReminderCopy(clashes, today) {
+  const label = c => `${c.code}-${c.session}`;
+  const day = date => notificationDay(date, today).replace(/^To/, 'to');
+  const attend = c => c.target
+    ? `attend with ${joined([`Section ${c.to}`, `${day(c.target.date)}, ${notificationTime(c.target.start)}`, c.target.room && `Room ${c.target.room}`])}`
+    : `Section ${c.to} has no matching session yet, so check with your CR`;
+  if (clashes.length === 1) {
+    const [c] = clashes;
+    const flaggedDay = day(c.flagged.date);
+    const how = attend(c);
+    return {
+      title: `${label(c)} clashes ${flaggedDay.startsWith('to') ? flaggedDay : `on ${flaggedDay}`}`,
+      body: lines([`${how[0].toUpperCase()}${how.slice(1)}.`, c.target ? 'Open TermFlow to move it.' : '']),
+    };
+  }
+  return {
+    title: `${clashes.length} of your sessions clash`,
+    body: lines([...clashes.slice(0, 4).map(c => `${label(c)}: ${attend(c)}`), clashes.length > 4 ? `and ${clashes.length - 4} more` : '', 'Open TermFlow to sort them out.']),
+  };
+}
+
 export function dailySummaryCopy({ classes = [], exams = [], assignments = [], specialDay = null }) {
   const count = classes.length;
   const commitments = exams.length || assignments.length;

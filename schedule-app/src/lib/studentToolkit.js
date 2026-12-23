@@ -1,3 +1,5 @@
+import { sessionMovesParam } from "./sessionMoves.js";
+
 export const TOOLKIT_KEYS = {
   careers: "pgp2.toolkit.careers",
   study: "pgp2.toolkit.study-sessions",
@@ -51,6 +53,8 @@ export function calendarSubscriptionUrl(origin, enrolled = {}, prefs = DEFAULT_C
   url.searchParams.set("courses", codes.join(","));
   const sections = codes.map(code => `${code}:${enrolledSection(enrolled[code])}`).filter(value => !value.endsWith(":"));
   if (sections.length) url.searchParams.set("sections", sections.join(","));
+  const moves = sessionMovesParam(prefs.moves, enrolled, codes);
+  if (moves) url.searchParams.set("moves", moves);
   url.searchParams.set("classes", prefs.includeClasses === false ? "0" : "1");
   url.searchParams.set("exams", prefs.includeExams === false ? "0" : "1");
   // 0 = "no alert" and must survive; only missing/invalid values fall back to 15.

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { webcrypto } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { stripTypeScriptTypes } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 import * as copy from '../../supabase/functions/_shared/notificationCopy.js';
@@ -13,7 +13,7 @@ import * as overrides from '../../supabase/functions/_shared/overrides.js';
 import { CLASSES, COMBINED_SECTIONS, LEGEND } from '../data/archive/term5.js';
 import { buildCalendar, calendarEvents } from '../../api/calendar.js';
 import { filterEventsForExport } from './calendarExport.js';
-import { pushSessionFromParams } from './pushDeepLink.js';
+import { matchingSessionCard, pushSessionFromParams } from './pushDeepLink.js';
 import { fetchSchedule } from './sheet.js';
 import * as snapshotRooms from './scheduleSnapshotRooms.js';
 import * as sessionMoves from './sessionMoves.js';
@@ -101,7 +101,7 @@ async function invoke(name, db, body = {}, { env = {}, headers = { 'x-push-key':
     require: requireMock,
     Deno: { env: denoEnv, serve: fn => { handler = fn; } },
     Date, Response, Request, URL, URLSearchParams, AbortSignal, crypto: webcrypto, TextEncoder,
-    fetch: async () => ({ ok: true, json: async () => db.feed }),
+    fetch: async url => (String(url).startsWith('https://api.clerk.com/') ? db.clerk(new URL(url)) : { ok: true, json: async () => db.feed }),
     console: { log() {}, error: (...args) => errors.push(args) },
   });
   const response = await handler(new Request('https://local.invalid', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }));
@@ -361,6 +361,138 @@ describe('class-reminders against the real snapshot timetable', () => {
     const { url } = presentation.buildPushPayload(reminder);
     expect(pushSessionFromParams(new URL(url, 'https://app.invalid').searchParams)).toMatchObject({
       date, code: 'BAV', section: 'A', start: '12:15', originalStart: '12:00',
+    });
+  });
+});
+
+// ── Clash sessions: moved classes and the evening-before reminder ──
+describe('class-reminders for clashing sessions', () => {
+  const TERM = { number: 'VI', start: '2026-12-21' };
+  const row = (code, section, session, date, start, end) => ({ type: 'class', code, name: code, section, session, date, start, end, room: `R-${section}` });
+  const feed = {
+    TERM, LEGEND: { SA: { name: 'SA' }, FRM: { name: 'FRM' } }, COMBINED_SECTIONS: ['FRM'],
+    CLASSES: [
+      row('SA', 'A', '5 (Prof. X)', '2027-01-06', '10:00', '11:30'),
+      row('SA', 'B', '5 (Prof. Y)', '2027-01-06', '14:30', '16:00'),
+      row('SA', 'A', '6 (Prof. X)', '2027-01-08', '10:00', '11:30'),
+      row('SA', 'B', '6 (Prof. Y)', '2027-01-07', '14:30', '16:00'),
+      row('FRM', 'Single', '3', '2027-01-06', '10:00', '11:30'),
+      row('FRM', 'Single', '4', '2027-01-08', '10:00', '11:30'),
+    ],
+  };
+  const flag = (session, date) => ({ date, code: 'SA', session, section: 'A' });
+  const BOTH = [flag('5 (Prof. X)', '2027-01-06'), flag('6 (Prof. X)', '2027-01-08')];
+  const sha = email => createHash('sha256').update(email).digest('hex');
+  const courses = extra => ({ SA: 'A', FRM: 'Single', ...extra });
+  const saved = value => ({ _sessionMoves: { term: 'VI', moves: [], dismissed: [], ...value } });
+  const move5 = { code: 'SA', session: '5', from: 'A', to: 'B' };
+
+  async function clashWorld(users, { prefs = [], flags = {} } = {}) {
+    const db = world({ users, prefs, flags });
+    db.feed = feed;
+    const listed = {};
+    for (const u of users) if (u.flags) listed[sha(`${u.user_id}@example.test`)] = u.flags;
+    db.tables.student_allocation_rosters = [{ term_start: TERM.start, clash_flags: listed }];
+    db.clerk = vi.fn(async url => ({
+      ok: true, json: async () => url.searchParams.getAll('user_id').map(id => ({
+        id, primary_email_address_id: 'e1',
+        email_addresses: [{ id: 'e1', email_address: `${id.toUpperCase()}@Example.test`, verification: { status: users.find(u => u.user_id === id).unverified ? 'unverified' : 'verified' } }],
+      })),
+    }));
+    return db;
+  }
+  const go = (db, date, at, options = {}) => {
+    vi.useFakeTimers(); vi.setSystemTime(IST(date, at));
+    return run(db, { env: { FEED_URL: 'https://feed.invalid/x', CLERK_SECRET_KEY: 'test-clerk' }, ...options });
+  };
+  const clashes = db => (db.tables.notifications || []).filter(n => n.type === 'clash_reminder');
+
+  it('reminds a moved student for the other section, and the tap finds the class', async () => {
+    const db = await clashWorld([
+      { user_id: 'moved', courses: courses(saved({ moves: [move5] })) },
+      { user_id: 'stayed', courses: courses() },
+    ]);
+    await go(db, '2027-01-06', '09:30');
+    const sa = () => db.tables.notifications.filter(n => n.type === 'class_reminder' && n.data.code === 'SA').map(n => n.user_id);
+    expect(sa()).toEqual(['stayed']);
+    await go(db, '2027-01-06', '14:00');
+    expect(sa()).toEqual(['stayed', 'moved']);
+    const reminder = db.tables.notifications.at(-1);
+    expect(reminder.body).toContain('Section B');
+    const target = pushSessionFromParams(new URL(presentation.buildPushPayload(reminder).url, 'https://app.invalid').searchParams);
+    const mine = sessionMoves.applySessionMoves(feed.CLASSES, [move5]).filter(c => c.code === 'SA' && c.section === 'A');
+    const cards = mine.map(c => ({ dataset: { classKey: `${c.date}-${c.code}-${c.start}`, classSection: c.section, classOriginalStart: c.start } }));
+    expect(matchingSessionCard(cards, target)?.dataset.classKey).toBe('2027-01-06-SA-14:30');
+  });
+
+  it('still follows moves when the live feed is down and the cached copy is used', async () => {
+    const db = await clashWorld([{ user_id: 'moved', courses: courses(saved({ moves: [move5] })) }]);
+    await go(db, '2027-01-06', '08:00'); // fills the cache
+    db.feed = {};
+    await go(db, '2027-01-06', '14:00');
+    expect(db.tables.notifications.filter(n => n.data.code === 'SA')).toHaveLength(1);
+  });
+
+  it('pushes once the evening before, only to flagged students who have not decided', async () => {
+    const db = await clashWorld([
+      { user_id: 'undecided', courses: courses(), flags: BOTH },
+      { user_id: 'moved', courses: courses(saved({ moves: [move5] })), flags: BOTH },
+      { user_id: 'ignored', courses: courses(saved({ dismissed: ['SA|5'] })), flags: BOTH },
+      { user_id: 'notlisted', courses: courses() },
+      { user_id: 'optedout', courses: courses(), flags: BOTH },
+      { user_id: 'unverified', courses: courses(), flags: BOTH, unverified: true },
+      { user_id: 'sectionb', courses: { SA: 'B' }, flags: BOTH },
+      { user_id: 'nodevice', courses: courses(), flags: BOTH },
+    ], { prefs: [{ user_id: 'optedout', class_reminders: false }] });
+    db.tables.push_subscriptions = db.tables.push_subscriptions.filter(s => s.user_id !== 'nodevice');
+    await go(db, '2027-01-05', '19:55');
+    expect(clashes(db)).toHaveLength(0);
+    expect(db.clerk).not.toHaveBeenCalled();
+    await go(db, '2027-01-05', '20:00');
+    expect(clashes(db).map(n => n.user_id)).toEqual(['undecided']);
+    expect(clashes(db)[0]).toMatchObject({
+      title: 'SA-5 clashes tomorrow',
+      body: 'Attend with Section B · tomorrow, 2:30 PM · Room R-B.\nOpen TermFlow to move it.',
+      dedup_key: 'clash:2027-01-06',
+    });
+    expect(clashes(db)[0].data.expires_at).toBe('2027-01-06T04:30:00.000Z');
+    expect(db.clerk.mock.calls[0][0].searchParams.getAll('user_id')).toEqual(['undecided', 'notlisted', 'unverified']);
+    await go(db, '2027-01-05', '20:05');
+    expect(clashes(db)).toHaveLength(1);
+    await go(db, '2027-01-05', '20:20');
+    expect(clashes(db)).toHaveLength(1);
+  });
+
+  it('goes out before the other section when that comes first, and not again after', async () => {
+    const db = await clashWorld([{ user_id: 'undecided', courses: courses(), flags: [BOTH[1]] }]);
+    await go(db, '2027-01-06', '20:00');
+    expect(clashes(db)).toHaveLength(1);
+    expect(clashes(db)[0].title).toBe('SA-6 clashes on Fri, 8 Jan');
+    await go(db, '2027-01-07', '20:00');
+    expect(clashes(db)).toHaveLength(1);
+  });
+
+  it('says nothing when the clashing session is cancelled', async () => {
+    const db = await clashWorld([{ user_id: 'undecided', courses: courses(), flags: [BOTH[0]] }],
+      { flags: { classOverrides: { '2027-01-06': { 'SA_A@10:00': { type: 'cancelled' } } } } });
+    await go(db, '2027-01-05', '20:00');
+    expect(clashes(db)).toHaveLength(0);
+  });
+
+  it('skips only the clash reminder when the account lookup fails', async () => {
+    const db = await clashWorld([{ user_id: 'undecided', courses: courses(), flags: BOTH }],
+      { prefs: [{ user_id: 'undecided', daily_summary: true, summary_time: '20:00' }] });
+    db.clerk = async () => ({ ok: false, status: 503 });
+    const { errors } = await go(db, '2027-01-05', '20:00', { allowErrors: true });
+    expect(errors).toHaveLength(1);
+    expect(db.tables.notifications.map(n => n.type)).toEqual(['daily_summary']);
+  });
+
+  it('combines several clashes and handles a missing other section', () => {
+    const own = sessionMoves.clashSuggestions(feed.CLASSES.filter(c => !(c.section === 'B' && c.date === '2027-01-07')), courses(), BOTH, { todayISO: '2027-01-05' });
+    expect(copy.clashReminderCopy(own, '2027-01-05')).toEqual({
+      title: '2 of your sessions clash',
+      body: 'SA-5: attend with Section B · tomorrow, 2:30 PM · Room R-B\nSA-6: Section B has no matching session yet, so check with your CR\nOpen TermFlow to sort them out.',
     });
   });
 });

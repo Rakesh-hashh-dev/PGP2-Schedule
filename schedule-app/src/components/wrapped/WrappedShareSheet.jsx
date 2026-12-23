@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, Check, Download, Image, Share2, X } from "lucide-react";
-import { buildWrappedShareFiles, createWrappedPreview, downloadWrappedShareFiles, WRAPPED_SHARE_SLIDES, WRAPPED_SHARE_THEMES } from "../../lib/wrappedShare.js";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Image, Share2, X } from "lucide-react";
+import { buildWrappedShareFiles, createWrappedPreview, downloadWrappedShareFiles, availableSlides, WRAPPED_SHARE_FORMATS, WRAPPED_SHARE_THEMES } from "../../lib/wrappedShare.js";
 import { useBackClose } from "../../lib/backClose.js";
 
 const DEFAULT_SLIDES = ["highlights"];
 
-export default function WrappedShareSheet({ open, onClose, stats, termLabel, userName }) {
+export default function WrappedShareSheet({ open, onClose, stats, termLabel, userName, initialCard, companion, comparison }) {
   useBackClose(onClose, open);
-  const [selected, setSelected] = useState(DEFAULT_SLIDES);
+  const restricted = initialCard === "personality" && stats.archetype.id === "consistent";
+  const [choices, setSelected] = useState(restricted ? DEFAULT_SLIDES : [initialCard || "highlights"]);
+  const [format, setFormat] = useState("story");
+  const [template, setTemplate] = useState("premium");
+  const [cursor, setCursor] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const size = WRAPPED_SHARE_FORMATS.find(item => item.id === format);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [theme, setTheme] = useState("aurora");
@@ -21,8 +27,13 @@ export default function WrappedShareSheet({ open, onClose, stats, termLabel, use
   const orderRef = useRef(null);
   const orderPositions = useRef(null);
   const shareName = includeName ? userName : undefined;
-  const slides = WRAPPED_SHARE_SLIDES.filter((slide) => includeAttendance || slide.id !== "attendance");
-  const exportKey = JSON.stringify([selected, termLabel, shareName, theme, includeAttendance]);
+  const options = { companion, comparison, format, template };
+  const slides = availableSlides(stats, includeAttendance, options);
+  const allowed = choices.filter(id => slides.some(slide => slide.id === id));
+  const selected = allowed.length ? allowed : DEFAULT_SLIDES;
+  const position = Math.min(cursor, selected.length - 1);
+  const current = selected[position];
+  const exportKey = JSON.stringify([selected, termLabel, shareName, theme, includeAttendance, options]);
   const closeSheet = useCallback(() => {
     setStatus("");
     onClose();
@@ -37,7 +48,7 @@ export default function WrappedShareSheet({ open, onClose, stats, termLabel, use
     const onKeyDown = (event) => {
       if (event.key === "Escape") closeSheet();
       if (event.key === "Tab") {
-        const focusable = [...(sheetRef.current?.querySelectorAll("button:not(:disabled), input:not(:disabled)") || [])];
+        const focusable = [...sheetRef.current.querySelectorAll("button:enabled, input:enabled")].filter(node => node.getClientRects().length);
         if (!focusable.length) return;
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
@@ -62,16 +73,15 @@ export default function WrappedShareSheet({ open, onClose, stats, termLabel, use
   useEffect(() => {
     if (!open || !stats) return undefined;
     const timer = setTimeout(() => {
-      const images = Object.fromEntries(WRAPPED_SHARE_SLIDES
-        .filter((slide) => includeAttendance || slide.id !== "attendance")
-        .map((slide) => {
-          const position = selected.indexOf(slide.id);
-          return [slide.id, createWrappedPreview(slide.id, stats, termLabel, shareName, theme, includeAttendance, position < 0 ? 1 : position + 1, position < 0 ? 1 : selected.length)];
-        }));
-      setPreviews({ stats, key: exportKey, images });
+      try {
+        const image = createWrappedPreview(current, stats, termLabel, shareName, theme, includeAttendance, position + 1, selected.length, { companion, comparison, format, template });
+        setPreviews({ stats, key: exportKey, current, image });
+      } catch (error) {
+        setStatus(error.message);
+      }
     }, 0);
     return () => clearTimeout(timer);
-  }, [open, stats, termLabel, shareName, theme, selected, includeAttendance, exportKey]);
+  }, [open, stats, current, position, termLabel, shareName, theme, selected.length, includeAttendance, exportKey, companion, comparison, format, template]);
 
   useLayoutEffect(() => {
     const before = orderPositions.current;
@@ -91,11 +101,14 @@ export default function WrappedShareSheet({ open, onClose, stats, termLabel, use
 
   function toggleSlide(id) {
     setStatus("");
-    setSelected((current) => {
-      if (current.includes(id)) return current.length === 1 ? current : current.filter((item) => item !== id);
-      if (current.length >= 3) return current;
-      return [...current, id];
-    });
+    if (selected.includes(id)) {
+      if (selected.length === 1) return;
+      setSelected(selected.filter(item => item !== id));
+      setCursor(0);
+    } else if (selected.length < 3) {
+      setCursor(selected.length);
+      setSelected([...selected, id]);
+    }
   }
 
   function moveSlide(index, offset) {
@@ -103,32 +116,40 @@ export default function WrappedShareSheet({ open, onClose, stats, termLabel, use
       orderPositions.current = new Map(Array.from(orderRef.current.children, (row) => [row.dataset.slide, row.getBoundingClientRect().top]));
     }
     setStatus("");
-    setSelected((current) => {
-      const next = [...current];
-      const target = index + offset;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    const next = [...selected];
+    const target = index + offset;
+    [next[index], next[target]] = [next[target], next[index]];
+    setSelected(next);
+    setCursor(target);
   }
 
   function changeAttendance(value) {
     setIncludeAttendance(value);
     setStatus("");
-    if (!value) setSelected((current) => {
-      const remaining = current.filter((id) => id !== "attendance");
-      return remaining.length ? remaining : DEFAULT_SLIDES;
-    });
+    setCursor(0);
+    if (value && restricted && selected.length === 1 && selected[0] === "highlights") setSelected(["personality"]);
+    if (!value) {
+      const remaining = selected.filter(id => id !== "attendance" && !(stats.archetype.id === "consistent" && id === "personality"));
+      setSelected(remaining.length ? remaining : DEFAULT_SLIDES);
+    }
   }
 
   async function handleCreate(action) {
     if (busy) return;
     setBusy(true);
-    setStatus("Creating your story…");
+    setStatus("Preparing images…");
     try {
+      if (action === "copy") {
+        const image = buildWrappedShareFiles(selected, stats, termLabel, shareName, theme, includeAttendance, options)
+          .then(files => files[position].blob);
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": image })]);
+        setStatus("Current card copied.");
+        return;
+      }
       const cached = prepared.current;
       const files = cached?.key === exportKey && cached.stats === stats
         ? cached.files
-        : await buildWrappedShareFiles(selected, stats, termLabel, shareName, theme, includeAttendance);
+        : await buildWrappedShareFiles(selected, stats, termLabel, shareName, theme, includeAttendance, options);
       prepared.current = { key: exportKey, stats, files };
       if (!files.length) throw new Error("The images could not be created.");
       if (action === "share") {
@@ -157,73 +178,87 @@ export default function WrappedShareSheet({ open, onClose, stats, termLabel, use
       <section ref={sheetRef} className="wrapped-share-sheet" role="dialog" aria-modal="true" aria-labelledby="wrapped-share-title">
         <header className="wrapped-share-head">
           <div>
-            <span className="wrapped-share-kicker"><Image size={14} aria-hidden="true" /> Story builder</span>
-            <h2 id="wrapped-share-title">Choose up to three slides</h2>
-            <p>Each selection becomes a 1080 × 1920 image.</p>
+            <span className="wrapped-share-kicker"><Image size={14} aria-hidden="true" /> Share recap</span>
+            <h2 id="wrapped-share-title">Create your cards</h2>
+            <p>1080 × {size.height} px · PNG</p>
           </div>
-          <button ref={closeRef} type="button" className="wrapped-share-close" onClick={closeSheet} aria-label="Close story builder"><X size={18} /></button>
+          <button ref={closeRef} type="button" className="wrapped-share-close" onClick={closeSheet} aria-label="Close share recap"><X size={18} /></button>
         </header>
 
-        <fieldset className="wrapped-share-options" disabled={busy}>
-          <button type="button" onClick={() => {
-            setSelected(DEFAULT_SLIDES);
-            setIncludeName(false);
-            changeAttendance(false);
-          }}>Highlights only</button>
-          {userName && <label><input type="checkbox" checked={includeName} onChange={(event) => { setIncludeName(event.target.checked); setStatus(""); }} /> Include my name</label>}
-          <label><input type="checkbox" checked={includeAttendance} onChange={(event) => changeAttendance(event.target.checked)} /> Include attendance</label>
-        </fieldset>
+        <div className="wrap-studio" data-zoom={zoom}>
+          <div className="wrap-proof">
+            {previews.stats === stats && previews.key === exportKey && previews.current === current &&
+              <button className="wrap-zoom" aria-label={zoom ? "Shrink preview" : "Enlarge preview"} aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
+                <img src={previews.image} alt={slides.find(item => item.id === current).label + " preview"} />
+              </button>}
+            <div>
+              <button aria-label="Previous preview" disabled={!position} onClick={() => setCursor(position - 1)}><ChevronLeft /></button>
+              <span aria-live="polite">{position + 1} / {selected.length}</span>
+              <button aria-label="Next preview" disabled={position === selected.length - 1} onClick={() => setCursor(position + 1)}><ChevronRight /></button>
+            </div>
+          </div>
+          <div className="wrap-editor" hidden={zoom}>
+            <h3>Choose up to three cards</h3>
+            <div className="wrap-choices">
+              {slides.map(slide => {
+                const rank = selected.indexOf(slide.id);
+                return <button key={slide.id} disabled={busy || (rank < 0 && selected.length === 3)} aria-pressed={rank >= 0}
+                  onClick={() => toggleSlide(slide.id)}>{rank >= 0 && <b>{rank + 1}</b>}{slide.label}</button>;
+              })}
+            </div>
+            <fieldset className="wrapped-share-options" disabled={busy}>
+              <button type="button" onClick={() => {
+                setSelected(DEFAULT_SLIDES);
+                setIncludeName(false);
+                setIncludeAttendance(false);
+                setCursor(0);
+                setStatus("");
+              }}>Reset cards</button>
+              {userName && <label><input type="checkbox" checked={includeName} onChange={(event) => { setIncludeName(event.target.checked); setStatus(""); }} /> Include my name</label>}
+              {!!stats.marked && <label><input type="checkbox" checked={includeAttendance} onChange={(event) => changeAttendance(event.target.checked)} /> Include attendance</label>}
+              {stats.archetype.id === "consistent" && !includeAttendance && <small>Personality includes your attendance rate. Enable attendance to add this card.</small>}
+            </fieldset>
 
-        <div className="wrapped-theme-picker" role="group" aria-label="Story color theme">
-          <span>Choose a look</span>
-          <div>
-            {WRAPPED_SHARE_THEMES.map((option) => (
-              <button type="button" disabled={busy} className={theme === option.id ? "is-selected" : ""} aria-pressed={theme === option.id} onClick={() => { setTheme(option.id); setStatus(""); }} key={option.id}>
-                <i style={{ background: option.swatch }} aria-hidden="true" />{option.label}
-              </button>
-            ))}
+            <h3>Size</h3>
+            <div className="wrap-choices">
+              {WRAPPED_SHARE_FORMATS.map(item => <button key={item.id} disabled={busy} aria-pressed={format === item.id}
+                onClick={() => { setFormat(item.id); setStatus(""); }}>{item.label}</button>)}
+            </div>
+            <h3>Layout</h3>
+            <div className="wrap-choices">
+              {[["premium", "Premium infographics"], ["bloom", "Bloom"], ["minimal", "Minimal"]].map(([id, label]) => <button key={id} disabled={busy} aria-pressed={template === id}
+                onClick={() => { setTemplate(id); setStatus(""); }}>{label}</button>)}
+            </div>
+            <div className="wrapped-theme-picker" role="group" aria-label="Story color theme">
+              <span>Choose a look</span>
+              <div>
+                {WRAPPED_SHARE_THEMES.map((option) => (
+                  <button type="button" disabled={busy} className={theme === option.id ? "is-selected" : ""} aria-pressed={theme === option.id} onClick={() => { setTheme(option.id); setStatus(""); }} key={option.id}>
+                    <i style={{ background: option.swatch }} aria-hidden="true" />{option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {selected.length > 1 && (
+              <ol ref={orderRef} className="wrapped-slide-order" aria-label="Export order">
+                {selected.map((id, index) => {
+                  const label = slides.find((slide) => slide.id === id).label;
+                  return <li key={id} data-slide={id}>
+                    <button className="wrap-select" aria-pressed={position === index} onClick={() => setCursor(index)}>{index + 1}. {label}</button>
+                    <button type="button" aria-label={`Move ${label} earlier`} disabled={busy || index === 0} onClick={() => moveSlide(index, -1)}><ArrowUp size={16} /></button>
+                    <button type="button" aria-label={`Move ${label} later`} disabled={busy || index === selected.length - 1} onClick={() => moveSlide(index, 1)}><ArrowDown size={16} /></button>
+                  </li>;
+                })}
+              </ol>
+            )}
           </div>
         </div>
-
-        <div className="wrapped-slide-options">
-          {slides.map((slide) => {
-            const active = selected.includes(slide.id);
-            const disabled = !active && selected.length >= 3;
-            return (
-              <button
-                type="button"
-                className={`wrapped-slide-option is-${slide.id}${active ? " is-selected" : ""}`}
-                aria-pressed={active}
-                disabled={busy || disabled}
-                onClick={() => toggleSlide(slide.id)}
-                key={slide.id}
-              >
-                {previews.stats === stats && previews.key === exportKey && <img className="wrapped-slide-preview" src={previews.images[slide.id]} alt="" />}
-                <span className="wrapped-slide-shade" aria-hidden="true" />
-                {active && <span className="wrapped-slide-number">Slide {selected.indexOf(slide.id) + 1}</span>}
-                <span className="wrapped-slide-check" aria-hidden="true">{active && <Check size={14} />}</span>
-                <strong>{slide.label}</strong>
-                <span>{slide.description}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {selected.length > 1 && (
-          <ol ref={orderRef} className="wrapped-slide-order" aria-label="Export order">
-            {selected.map((id, index) => {
-              const label = slides.find((slide) => slide.id === id).label;
-              return <li key={id} data-slide={id}>
-                <span>{index + 1}. {label}</span>
-                <button type="button" aria-label={`Move ${label} earlier`} disabled={busy || index === 0} onClick={() => moveSlide(index, -1)}><ArrowUp size={16} /></button>
-                <button type="button" aria-label={`Move ${label} later`} disabled={busy || index === selected.length - 1} onClick={() => moveSlide(index, 1)}><ArrowDown size={16} /></button>
-              </li>;
-            })}
-          </ol>
-        )}
         <footer className="wrapped-share-actions">
           <p aria-live="polite">{status || `${selected.length} slide${selected.length === 1 ? "" : "s"} selected`}</p>
           <div className="wrapped-export-actions">
+            {navigator.clipboard?.write && typeof ClipboardItem !== "undefined" &&
+              <button type="button" className="wrapped-story-create" onClick={() => handleCreate("copy")} disabled={busy}>Copy card</button>}
             <button type="button" className="wrapped-story-create" onClick={() => handleCreate("download")} disabled={busy}><Download size={16} /> Download</button>
             {typeof navigator.share === "function" && <button type="button" className="wrapped-story-create" onClick={() => handleCreate("share")} disabled={busy}><Share2 size={16} /> Share</button>}
           </div>

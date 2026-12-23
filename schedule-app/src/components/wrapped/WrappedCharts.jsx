@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, CheckCircle2, Flame, GraduationCap, Sunrise, Trophy, UtensilsCrossed } from "lucide-react";
+import { CalendarDays, CheckCircle2, Flame, PawPrint, GraduationCap, Sunrise, Trophy, UtensilsCrossed } from "lucide-react";
 import { subjectClass } from "../../lib/subjectColors.js";
 
 function compactHours(value) {
@@ -91,21 +91,25 @@ export function WeeklyLoadChart({ weeks, selectedWeek, onSelectWeek }) {
 }
 
 export function CourseLoadBars({ courses, mostSkipped, onSelectCourse }) {
-  const rows = courses.slice(0, 5);
+  const [expanded, setExpanded] = useState(false);
+  const rows = expanded ? courses : courses.slice(0, 5);
   const max = Math.max(1, ...rows.map((course) => course.hours));
   return (
     <div className="wrapped-course-list" aria-label="Top courses by classroom hours">
-      {rows.map((course) => (
+      {rows.map((course, rank) => (
         <button type="button" className="wrapped-course-row" key={course.code} onClick={() => onSelectCourse?.(course)}>
           <span className={`ses ${subjectClass(course.code)}`}>{course.code}</span>
           <span className="wrapped-course-track" aria-hidden="true">
             <span className="wrapped-course-fill" style={{ width: `${(course.hours / max) * 100}%` }} />
           </span>
           <span className="wrapped-course-hours">{compactHours(course.hours)}h</span>
-          <span className="wrapped-course-name">{course.name}</span>
+          <span className="wrapped-course-name">{rank < 3 && <b>#{rank + 1} · </b>}{course.name} · {course.held} classes</span>
           <span className="wrapped-course-open" aria-hidden="true">View</span>
         </button>
       ))}
+      {courses.length > 5 && <button className="wrapped-back" onClick={() => setExpanded(!expanded)}>
+        {expanded ? "Show top five" : `View all ${courses.length} courses`}
+      </button>}
       {mostSkipped && (
         <p className="wrapped-panel-note">
           Most skipped: <span className={`ses ${subjectClass(mostSkipped.code)}`}>{mostSkipped.code}</span> · {mostSkipped.absent} session{mostSkipped.absent === 1 ? "" : "s"}.
@@ -157,7 +161,7 @@ export function AttendanceDonut({ attendance, confidence }) {
   );
 }
 
-export function WeeklyRhythmHeatmap({ rhythm }) {
+export function WeeklyRhythmHeatmap({ rhythm, compact }) {
   return (
     <div>
       <div className="wrapped-heatmap" role="group" aria-label="Class density by weekday and time of day">
@@ -179,15 +183,16 @@ export function WeeklyRhythmHeatmap({ rhythm }) {
           }),
         ])}
       </div>
-      {rhythm.busiest && (
+      {!compact && rhythm.busiest && (
         <p className="wrapped-panel-note">Your busiest recurring window was {rhythm.busiest.day} {rhythm.busiest.bandLabel.toLowerCase()}.</p>
       )}
     </div>
   );
 }
 
-export function MomentsTimeline({ stats }) {
+export function MomentsTimeline({ stats, companion }) {
   const moments = [
+    companion && { icon: PawPrint, title: companion.name, value: `${companion.days} day${companion.days === 1 ? "" : "s"} together this term` },
     stats.busiestDay ? { icon: Flame, title: "Heaviest day", value: `${stats.busiestDay.count} classes · ${stats.busiestDay.label}` } : null,
     stats.longestPresentStreak ? { icon: Trophy, title: "Confirmed attendance streak", value: `${stats.longestPresentStreak.count} marked-present classes in a row` } : null,
     stats.earliest ? { icon: Sunrise, title: "Earliest start", value: `${stats.earliest.time} · ${stats.earliest.count} time${stats.earliest.count === 1 ? "" : "s"}` } : null,

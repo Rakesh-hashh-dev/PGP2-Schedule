@@ -4,6 +4,7 @@ import {
   Check,
   X,
   ChevronDown,
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -13,7 +14,6 @@ import {
   Share2,
   CalendarClock,
   Link2,
-  RefreshCw,
   CircleCheck,
   TriangleAlert,
   Pencil,
@@ -47,6 +47,7 @@ import {
   saveCalendarPrefs,
   FEED_CALENDAR_NAME,
 } from "../lib/calendarSubscribe.js";
+import { sessionMovesParam } from "../lib/sessionMoves.js";
 import { useBackClose } from "../lib/backClose.js";
 import { useDialog, dialogProps } from "../hooks/useDialog.js";
 
@@ -129,10 +130,29 @@ function doneSteps(platform, isAndroid) {
 }
 
 /** Hands the feed to the calendar app and remembers the subscription. */
-function openSubscription(which, url) {
+function openSubscription(which, url, subscribedMoves) {
   if (which === "apple") window.location.assign(url); // webcal:// opens Calendar's Subscribe dialog
   else window.open(url, "_blank", "noopener,noreferrer");
-  return saveCalendarPrefs({ platform: which, subscribedAt: Date.now(), subscribedPlatform: which });
+  return saveCalendarPrefs({ platform: which, subscribedAt: Date.now(), subscribedPlatform: which, subscribedMoves });
+}
+
+/** The main action: icon tile, what it does, what the calendar will carry. */
+function SubscribeButton({ platform, summary, nothingSelected, opened, subscribed, onClick }) {
+  const { name, Icon } = PLATFORMS[platform];
+  const title = opened ? `Opened ${name}` : subscribed ? `Subscribe again in ${name}` : `Subscribe in ${name}`;
+  const detail = nothingSelected ? "Pick at least one course first" : opened ? "Finish there, or open it again" : summary;
+  return (
+    <button type="button" className={`cal-cta ${opened ? "is-opened" : ""}`} onClick={onClick} disabled={nothingSelected}>
+      <span className="cal-cta-tile" aria-hidden="true"><Icon size={platform === "google" ? 42 : 34} /></span>
+      <span className="cal-cta-text">
+        <span className="cal-cta-title">{title}</span>
+        <span className="cal-cta-detail">{detail}</span>
+      </span>
+      {opened
+        ? <Check size={20} className="cal-cta-end" aria-hidden="true" />
+        : <ArrowRight size={20} className="cal-cta-end cal-cta-arrow" aria-hidden="true" />}
+    </button>
+  );
 }
 
 function Switch({ on }) {
@@ -178,6 +198,8 @@ export default function CalendarExportModal({
   onClose,
   allClasses = [],
   enrolled = {},
+  moves = [],
+  attendanceLinks = null,
   legend = {},
   termLabel = "PGP2",
   initialSelectedCodes = null,
@@ -280,11 +302,12 @@ export default function CalendarExportModal({
     selectedCodes: selectedList,
     includeExams,
     reminderMinutes: Number(reminderMinutes),
+    moves,
   });
 
   const handleSubscribe = (which = platform) => {
     if (nothingSelected) return;
-    setSaved(openSubscription(which, subscribeLinkFor(which, feedOpts())) || saved);
+    setSaved(openSubscription(which, subscribeLinkFor(which, feedOpts()), sessionMovesParam(moves, enrolled, selectedList)) || saved);
     recordFeatureUse(userId, "calendar_subscribe");
     setPlatform(which);
     setDone({ kind: "subscribe", platform: which });
@@ -315,6 +338,7 @@ export default function CalendarExportModal({
         termLabel,
         legend,
         deadlines: exportDeadlines,
+        attendanceLinks,
       });
       const filename = `termflow_${termLabel.toLowerCase().replace(/\s+/g, "_")}_schedule.ics`;
       let ok = true;
@@ -543,7 +567,7 @@ export default function CalendarExportModal({
                   {guideOpen && (
                     <div className="cal-guide-body">
                       <ol className="cal-guide-steps">
-                        <li className="cal-guide-step"><span className="cal-step-num">1</span><div>Click <strong>Subscribe in {P.name}</strong> below.</div></li>
+                        <li className="cal-guide-step"><span className="cal-step-num">1</span><div>Click the <strong>{P.name}</strong> button below.</div></li>
                         {doneSteps(platform, isAndroid).map((s, i) => (
                           <li key={i} className="cal-guide-step"><span className="cal-step-num">{i + 2}</span><div>{s}</div></li>
                         ))}
@@ -576,11 +600,9 @@ export default function CalendarExportModal({
           </div>
 
           <div className="cal-modal-footer">
-            <button type="button" className="cal-btn-hero" onClick={() => handleSubscribe(platform)} disabled={nothingSelected}>
-              <P.Icon size={22} />
-              <span>Subscribe in {P.name}</span>
-              <span className="cal-btn-badge"><RefreshCw size={11} aria-hidden="true" /> Live</span>
-            </button>
+            <SubscribeButton platform={platform} summary={summaryText} nothingSelected={nothingSelected}
+              opened={justSubscribed && done.platform === platform && !nothingSelected} subscribed={saved.subscribedPlatform === platform}
+              onClick={() => handleSubscribe(platform)} />
             <div className="cal-footer-secondary">
               <button type="button" className="cal-btn-sec" onClick={handleCopyFeed} disabled={nothingSelected}
                 title="For any other calendar app: paste this link into its 'subscribe by URL' option">
@@ -634,13 +656,14 @@ export default function CalendarExportModal({
               {subscribedNote}
 
               <div className="cal-app-list" role="group" aria-label="Subscribe in">
-                {platformOrder.map((key) => {
+                <SubscribeButton platform={devicePlatform} summary="This device" nothingSelected={nothingSelected}
+                  subscribed={saved.subscribedPlatform === devicePlatform} onClick={() => handleSubscribe(devicePlatform)} />
+                {platformOrder.slice(1).map((key) => {
                   const { name, Icon } = PLATFORMS[key];
                   return (
                     <button key={key} type="button" className="cal-app-btn" onClick={() => handleSubscribe(key)} disabled={nothingSelected}>
                       <Icon size={26} />
                       <span className="cal-app-name">{name}</span>
-                      {key === devicePlatform && <span className="cal-app-tag">This device</span>}
                       <ChevronRight size={16} className="cal-app-chev" aria-hidden="true" />
                     </button>
                   );

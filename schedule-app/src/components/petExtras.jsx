@@ -21,7 +21,6 @@ export function Hoot() {
 <path className="dg-pet-face" d="M6 10 5 4l6 3c3-1.5 7-1.5 10 0l6-3-1 6c2 3 2.4 7 1.4 11C26 27 21 29 16 29S6 27 4.6 21C3.6 17 4 13 6 10z" fill={`url(#${id}-coat)`} stroke={LINE} strokeWidth="1.15" strokeLinejoin="round" />
 <path d="M16 12c-5-5-11-2-9 5 1 4 5 5 9 5 4 0 8-1 9-5 2-7-4-10-9-5z" fill="#f6e6c5" />
 <ellipse cx="16" cy="24.5" rx="6" ry="3.2" fill="#e3c79c" />
-<path d="m12 23 1 1m3-1 1 1m3-1 1 1m-7 1 1 1m3-1 1 1" stroke="#a87653" strokeWidth=".7" strokeLinecap="round" />
 <g className="pet-design-marking" data-design-marking="hoot"><path d="M11 25q1 1.7 2 0m2 1q1 1.7 2 0m2-1q1 1.7 2 0" fill="none" stroke="#f3dfb7" strokeWidth="1" strokeLinecap="round" /></g>
 <PetEyes pet="hoot" left={11.3} right={20.7} y={15.2} rx={1.75} ry={1.75} ink="#252333" iris="#c9974c" />
 <PetExpression pet="hoot" rx={1.75} ry={1.75} left={11.3} right={20.7} y={15.2} ink={INK} beak />
@@ -32,14 +31,14 @@ export function Hoot() {
 <PetDetail pet="hoot" />
 </g>
 
-    <g className="dg-pet-wing dg-pet-wing-left pet-rig-wing-left" fill="#8d6048" stroke={LINE} strokeWidth=".9" data-part="wing-left" data-pet-part="wing"><path d="M6 17c-3 1-3 8 1 9 2-3 2-6-1-9z" /></g>
-    <g className="dg-pet-wing dg-pet-wing-right pet-rig-wing-right" fill="#8d6048" stroke={LINE} strokeWidth=".9" data-part="wing-right" data-pet-part="wing"><path d="M26 17c3 1 3 8-1 9-2-3-2-6 1-9z" /></g>
+    <g className="dg-pet-wing dg-pet-wing-left pet-rig-wing-left" fill="#8d6048" stroke={LINE} strokeWidth=".9" data-part="wing-left" data-pet-part="wing"><path d="M6 17c-3 1-3 8 1 9 2-3 2-6-1-9z" /><path d="M5.7 19q-1 2.3.5 5m.4-4q-.4 1.2.4 2.4" fill="none" stroke="#c48e63" strokeWidth=".36" strokeLinecap="round" /></g>
+    <g className="dg-pet-wing dg-pet-wing-right pet-rig-wing-right" fill="#8d6048" stroke={LINE} strokeWidth=".9" data-part="wing-right" data-pet-part="wing"><path d="M26 17c3 1 3 8-1 9-2-3-2-6 1-9z" /><path d="M26.3 19q1 2.3-.5 5m-.4-4q.4 1.2-.4 2.4" fill="none" stroke="#c48e63" strokeWidth=".36" strokeLinecap="round" /></g>
 
     {/* Glasses are part of Hoot's identity, independent of wardrobe toggles. */}
 
-    <path className="dg-pet-accessory" d="M11 23.3q5 1.8 10 0l.4 1.3q-5.4 1.8-10.8 0z" fill="#547e81" stroke={LINE} strokeWidth="0.4" />
 
 <PetDetail pet="hoot" layer="body" />
+    <path className="dg-pet-accessory" d="M11 23.3q5 1.8 10 0l.4 1.3q-5.4 1.8-10.8 0z" fill="#547e81" stroke={LINE} strokeWidth="0.4" />
 </g></g></svg>;
 }
 

@@ -1,6 +1,9 @@
 import { env } from "node:process";
 import { buildAlarmComponent, escapeICSText, formatICSDateTime, formatUTCDateTime, VTIMEZONE_ASIA_KOLKATA } from "../src/lib/calendarExport.js";
 import { backfillBundledScheduleRooms } from "../src/lib/scheduleSnapshotRooms.js";
+import { attendanceLinkLines, REGISTRO_ATTENDANCE_URL } from "../src/lib/attendanceLink.js";
+import { safeUrl } from "../src/lib/safeUrl.js";
+import { applySessionMoves, sessionMovesFromParam } from "../src/lib/sessionMoves.js";
 import { applyClassOverrides } from "../supabase/functions/_shared/overrides.js";
 import { normalizeClasses } from "../supabase/functions/_shared/scheduleNormalize.js";
 
@@ -32,7 +35,7 @@ function eventUid(item) {
 }
 
 export function validCalendarQuery(query = {}) {
-  const raw = ["courses", "sections", "classes", "exams", "reminder"].map(key => queryValue(query[key]));
+  const raw = ["courses", "sections", "moves", "classes", "exams", "reminder"].map(key => queryValue(query[key]));
   if (raw.join("&").length > MAX_QUERY_LENGTH) return false;
   const courses = queryValue(query.courses).split(",").filter(Boolean);
   if (!courses.length || courses.length > MAX_COURSES || courses.some(code => !safeToken(code))) return false;
@@ -61,7 +64,9 @@ export function calendarEvents(payload, query = {}, overrides = {}) {
     decorate: (row, raw) => ({ ...row, [sourceUid]: legacyUid(raw) }),
   });
   const exams = new Set();
-  return applyClassOverrides(source, overrides, { includeAddedKey: true }).filter(item => {
+  // Sessions the subscriber attends with the other section (clash moves).
+  const moves = sessionMovesFromParam(queryValue(query.moves), sections);
+  return applySessionMoves(applyClassOverrides(source, overrides, { includeAddedKey: true }), moves).filter(item => {
     if (!item.type || item.type === "class") {
       return includeClasses && courses.has(item.code) && sectionMatches(item, sections.get(item.code));
     }
@@ -79,7 +84,7 @@ export function calendarEvents(payload, query = {}, overrides = {}) {
 const validTime = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
 const calendarTime = (date, value) => validTime.test(value) ? formatICSDateTime(date, value.padStart(5, "0")) : "";
 
-export function buildCalendar(events, query = {}) {
+export function buildCalendar(events, query = {}, attendanceLinks = null) {
   const requestedReminder = queryValue(query.reminder);
   const reminder = /^\d{1,4}$/.test(requestedReminder) ? Math.min(1440, Number(requestedReminder)) : 15;
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TermFlow//Live Schedule//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:TermFlow PGP2 Live", "X-WR-TIMEZONE:Asia/Kolkata", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H", VTIMEZONE_ASIA_KOLKATA];
@@ -93,7 +98,9 @@ export function buildCalendar(events, query = {}) {
     if (!start || emitted.has(uid)) continue;
     emitted.add(uid);
     const title = [item.code, item.name || item.session || "Scheduled session"].filter(Boolean).join(" · ");
-    const description = [item.section && "Section " + item.section, item.faculty].filter(Boolean).join(" · ");
+    const details = [item.section && "Section " + (item.movedFrom || item.section), item.faculty].filter(Boolean).join(" · ");
+    const attendance = attendanceLinkLines(item, attendanceLinks);
+    const description = attendance.length ? [details, "", ...attendance].join("\n") : details;
     lines.push(
       "BEGIN:VEVENT",
       "UID:" + escapeICSText(uid),
@@ -121,7 +128,7 @@ async function fetchJson(url, headers = {}) {
   return JSON.parse(body);
 }
 
-async function fetchPublishedOverrides() {
+async function fetchPublishedFlags() {
   const url = env.VITE_SUPABASE_URL || env.SUPABASE_URL;
   const apiKey = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY;
   if (!url || !apiKey) throw new Error("Calendar config source is missing");
@@ -132,7 +139,14 @@ async function fetchPublishedOverrides() {
   if (!isObject(flags) || (flags.classOverrides != null && !isObject(flags.classOverrides))) {
     throw new Error("Calendar overrides could not be verified");
   }
-  return flags.classOverrides || {};
+  return flags;
+}
+
+// Mirrors the app: no attendance links when attendance is switched off, and no
+// Registro link when that integration is.
+function attendanceLinksFor(flags) {
+  if (flags.enableAttendance === false) return null;
+  return { registroUrl: flags.enableRegistroSync === false ? "" : safeUrl(flags.registroAttendanceUrl) || REGISTRO_ATTENDANCE_URL };
 }
 
 export default async function handler(request, response) {
@@ -147,16 +161,16 @@ export default async function handler(request, response) {
     return response.status(400).json({ error: "Invalid calendar options" });
   }
   try {
-    const [payload, overrides] = await Promise.all([
+    const [payload, flags] = await Promise.all([
       fetchJson(FEED_URL),
-      fetchPublishedOverrides(),
+      fetchPublishedFlags(),
     ]);
     if (!Array.isArray(payload?.CLASSES) || payload.error) throw new Error("Calendar schedule could not be verified");
-    const events = calendarEvents(payload, request.query || {}, overrides);
+    const events = calendarEvents(payload, request.query || {}, flags.classOverrides || {});
     response.setHeader("Content-Type", "text/calendar; charset=utf-8");
     response.setHeader("Content-Disposition", 'inline; filename="termflow-live.ics"');
     response.setHeader("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=900");
-    const calendar = buildCalendar(events, request.query || {});
+    const calendar = buildCalendar(events, request.query || {}, attendanceLinksFor(flags));
     response.status(200).send(request.method === "HEAD" ? "" : calendar);
   } catch {
     response.setHeader("Cache-Control", "no-store");

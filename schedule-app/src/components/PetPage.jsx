@@ -681,9 +681,20 @@ export default function PetPage({ pet, petActions, petContext, petSettings, now,
 
       {activeSection === "habitat" && (
         <section className="pet-card pet-tab-panel" id="pet-panel-habitat" role="tabpanel" aria-labelledby="pet-tab-habitat">
-          <p className="pet-eyebrow">Make room for them</p>
-          <h3 className="pet-h3">Their little habitat</h3>
-          <PetHabitatControls value={pet.cosmetics?.habitat} onChange={value => petActions.setCosmetic("habitat", value)} />
+          <h3 className="pet-h3">Habitat</h3>
+          <p className="pet-care-note">All choices are free and shared across your companions.</p>
+          <PetHabitatControls now={now} value={pet.cosmetics?.habitat} onChange={value => petActions.setCosmetic("habitat", value)}>
+            <span className="dg-pet pet-identity-pet" data-pet={current.key} data-motion="off" data-stage={stage.key}
+              data-mood={performanceMood} data-accessory={accessoryOn ? "on" : "off"} data-sig={signaturesOn ? undefined : "off"}
+              data-coat={coat || undefined} data-neck={neck || undefined} aria-hidden="true">
+              <current.Svg />
+              <PetHat hat={hat} />
+              <PetNeckwear neck={neck} />
+              <PetSleepCue />
+            </span>
+            {buddy && <span className="dg-pet pet-identity-buddy" data-pet={buddy.key} data-motion="off" data-mood={performanceMood}
+              data-coat={coat || undefined} data-sig={signaturesOn ? undefined : "off"} aria-hidden="true"><buddy.Svg /></span>}
+          </PetHabitatControls>
         </section>
       )}
 

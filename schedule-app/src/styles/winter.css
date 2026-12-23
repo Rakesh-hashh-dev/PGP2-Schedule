@@ -37,7 +37,8 @@ html:not([data-theme="dark"]) .theme-winter .mobile-ui-v1 :is(.bar,.tabs-wrapper
 .winter-intro button{min-height:44px;padding:0 12px;border:1px solid var(--border-hi);border-radius:9px;background:transparent;color:var(--text);font:600 12px var(--body);cursor:pointer}
 :is(.winter-intro,.winter-options) button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
-.winter-lights{display:flex;justify-content:space-around;height:20px;margin:4px 0 8px;border-top:1.5px solid var(--border-hi);border-radius:50%/6px;pointer-events:none}
+.winter-lights{position:relative;display:flex;justify-content:space-around;height:20px;margin:4px 0 8px;border-top:1.5px solid var(--border-hi);border-radius:50%/6px;pointer-events:none}
+.winter-stocking { position: absolute; left: 50%; top: -3px; transform: translateX(-50%) rotate(12deg); }
 .winter-lights i{width:7px;height:11px;margin-top:1px;border-radius:45% 45% 50% 50%;background:var(--bulb);box-shadow:0 3px 9px var(--bulb);animation:winter-twinkle 3.6s ease-in-out infinite alternate}
 .winter-lights i{--bulb:#e9a83c}
 .winter-lights i:nth-child(3n+1){--bulb:#d9534f;animation-delay:-1.2s}
@@ -70,3 +71,73 @@ html[data-theme="dark"]:has(body.theme-winter){background-color:#0C1420}
 .winter-chai[data-steaming] .winter-steam path:nth-child(3){animation-delay:.44s}
 @keyframes winter-steam{0%{transform:translateY(6px);opacity:0}40%{opacity:.75}100%{transform:translateY(-7px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.winter-kulhad{transition:none}.winter-chai[data-steaming] .winter-steam path{animation:none;opacity:.8}}
+
+.winter-menu-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.winter-menu-title .winter-customise {
+  display: inline-flex; width: auto; min-height: 34px; align-items: center; padding: 4px 6px;
+  font: 600 12px var(--body); color: var(--blue-text); border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+}
+.winter-pop .winter-customise { color: #c2d6ff; }
+.winter-menu-title .winter-customise:hover { text-decoration: underline; }
+.winter-intro { padding: 6px 10px; gap: 4px 10px; }
+.winter-intro-actions { flex: 1 0 auto; justify-content: flex-end; }
+.winter-intro-actions button { padding: 0 9px; }
+.winter-intro-actions button:first-child { background: #3555ad; color: white; border-color: transparent; }
+@media (max-width: 520px) {
+  .winter-intro-actions { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1.3fr 1fr; }
+  .winter-intro-actions button { padding: 0 5px; }
+}
+.theme-winter .hero :is(.hero-meta,.hero-when) { color: #c6d5ed; }
+.theme-winter .hero .hero-when-in { color: #edf6ff; }
+[data-winter-sky] { --winter-glow: #9dc6ff33; }
+[data-winter-sky] .hero-time-tint::before, .winter-sample[data-winter-sky] .winter-sample-card::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 90% 30%, var(--winter-glow, #9dc6ff33), transparent 57%);
+}
+[data-winter-sky=sunrise] { --winter-glow: #ffbf6770; }
+[data-winter-sky=mist] { --winter-glow: #aecef54d; }
+[data-winter-sky=sunset] { --winter-glow: #f5807994; }
+[data-winter-sky=aurora] .hero-time-tint::before, .winter-sample[data-winter-sky=aurora] .winter-sample-card::before {
+  background:
+    radial-gradient(ellipse 39% 98% at 84% -39%, #20264400 60%, #50efd94f 76%, #82fab56b 82%, transparent 94%),
+    radial-gradient(ellipse 50% 80% at 99% 3%, #ab72fa80, transparent 90%);
+}
+[data-winter-sky=midnight] .hero-time-tint::before, .winter-sample[data-winter-sky=midnight] .winter-sample-card::before {
+  background: radial-gradient(circle at calc(100% - 46px) 36px, #fff1ce 0 9px, #a7c6ff30 10px, transparent 40px),
+    radial-gradient(circle, #e6eeff90 1px, transparent 1.3px) 3px 9px / 53px 37px;
+  mask-image: linear-gradient(90deg, transparent 42%, black 80%);
+}
+[data-winter-event=sankranti] .hero-time-tint::before, .winter-sample[data-winter-event=sankranti] .winter-sample-card::before {
+  background: radial-gradient(circle at 88% 78%, #ffda87 10px, #ff9b5273 11px, transparent 36%), linear-gradient(100deg, transparent 50%, #974c734f);
+}
+[data-winter-event=sankranti] .hero-time-tint::after, .winter-sample[data-winter-event=sankranti] .winter-sample-card::after {
+  content: ""; position: absolute; bottom: 0; right: 0; width: 34%; height: 24%;
+  background: #101732; clip-path: polygon(0 100%,0 88%,12% 88%,12% 64%,20% 64%,20% 80%,35% 80%,35% 45%,42% 25%,49% 45%,49% 77%,60% 77%,60% 58%,76% 58%,76% 29%,82% 29%,82% 50%,98% 50%,98% 10%,100% 10%,100% 100%);
+}
+[data-winter-motion=off] :is(.winter-lights i,.winter-breath,.winter-steam path) { animation: none; }
+[data-winter-motion=off] .winter-kulhad { transition: none; }
+[data-winter-motion=on][data-winter-saver=false][data-winter-sky=aurora] .whs-hero .hero-time-tint::before {
+  animation: winter-curtain 17s ease-in-out infinite alternate;
+}
+[data-winter-motion=on] .dg-pet-shell[data-chai] > .dg-pet { animation: winter-cosy .65s ease-in-out 2 alternate; }
+@keyframes winter-curtain { to { transform: translateX(-6%) scaleY(1.25); opacity: .75; } }
+@keyframes winter-cosy { to { translate: 3px -2px; rotate: 6deg; } }
+[data-winter-paused=true] :is(.whs-spark,.winter-breath,.winter-steam path,.wsb-eyes,.wsb-tail,.winter-catch,.dg-pet-shell[data-chai] > .dg-pet),
+.winter-lights[data-winter-paused=true] i,
+[data-winter-paused=true] .hero-time-tint::before { animation-play-state: paused !important; }
+
+.winter-catch {
+  position: absolute; top: 0; right: 0; color: var(--blue-text); pointer-events: none;
+  font-size: 14px; opacity: 0;
+}
+[data-winter-event=newyear] .winter-catch { color: #d69e41; }
+[data-winter-motion=on][data-winter-saver=false] .winter-catch { animation: winter-catch 16s infinite; }
+@keyframes winter-catch {
+  0%, 70% { opacity: 0; transform: translate(-8px, -6px); }
+  75% { opacity: 1; }
+  83% { opacity: 1; transform: translate(6px, 15px) rotate(110deg); }
+  88%, 100% { opacity: 0; transform: translate(-3px, 24px) rotate(220deg) scale(.4); }
+}
+@media (max-width: 600px) {
+  .winter-stocking { left: 44.44%; }
+}

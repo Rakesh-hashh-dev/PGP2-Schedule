@@ -4,6 +4,7 @@ import {
   outlookSubscribeLink,
   subscribeLinkFor,
   feedUrlFor,
+  subscriptionHasMove,
   FEED_CALENDAR_NAME,
 } from "./calendarSubscribe.js";
 
@@ -31,6 +32,14 @@ describe("calendar subscribe links", () => {
   it("keeps reminder 0 (no alert) instead of falling back to 15", () => {
     expect(feedUrlFor({ ...opts, reminderMinutes: 0 })).toContain("reminder=0");
     expect(feedUrlFor({ ...opts, reminderMinutes: undefined })).toContain("reminder=15");
+  });
+
+  it("carries moved sessions of the selected courses only", () => {
+    const moves = [{ code: "FIN1", session: "5", from: "A", to: "B" }, { code: "MKT2", session: "3", from: "B", to: "A" }];
+    expect(new URL(feedUrlFor({ ...opts, moves })).searchParams.get("moves")).toBe("FIN1:5:B");
+    expect(feedUrlFor(opts)).not.toContain("moves=");
+    expect(subscriptionHasMove(moves[0], { subscribedMoves: "FIN1:5:B" })).toBe(true);
+    expect(subscriptionHasMove(moves[0], {})).toBe(false);
   });
 
   it("only includes selected courses", () => {

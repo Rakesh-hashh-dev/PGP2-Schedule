@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Download } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, Share2 } from 'lucide-react';
 import PetCameo from './PetCameo.jsx';
 import { istDate } from '../../supabase/functions/_shared/diwali.js';
 import { downloadNewYearCard, newYearFor } from '../lib/newYearCard.js';
@@ -41,6 +41,32 @@ function Ground() {
   </svg>;
 }
 
+function MidnightCountdown({ now, year }) {
+  const [seconds, setSeconds] = useState(null);
+  const target = Date.parse(year + '-01-01T00:00:00+05:30');
+  const remaining = target - now.getTime();
+  useEffect(() => {
+    const until = Date.now() + remaining;
+    let timer;
+    function tick() {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setSeconds(left);
+      if (left > 0) timer = setTimeout(tick, 1000);
+    }
+    function sync() {
+      clearTimeout(timer);
+      if (!document.hidden) tick();
+    }
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', sync); };
+  }, [remaining]);
+  const left = seconds ?? Math.ceil(remaining / 1000);
+  const clock = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60]
+    .map(part => String(part).padStart(2, '0')).join(':');
+  return <p className="ny-countdown" role="timer">{left ? clock + ' to midnight IST' : 'Welcome, ' + year + '!'}</p>;
+}
+
 export default function NewYearCelebration({ name, pet, petSettings, petContext, petsEnabled, now = new Date() }) {
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -48,13 +74,14 @@ export default function NewYearCelebration({ name, pet, petSettings, petContext,
   const year = newYearFor(now);
   const eve = istDate(now).slice(5, 7) === '12';
   const companionVisible = !!(petsEnabled && pet?.petKey && pet?.companionEnabled !== false && petSettings?.enabled !== false);
-  const download = async () => {
+  const download = async (share = false) => {
     if (busy.current) return;
     busy.current = true; setDownloading(true); setFeedback('');
     try {
-      await downloadNewYearCard({ name, companionElement: companionVisible ? artRef.current?.querySelector('.dg-pet') : null, year });
-      setFeedback('Your card is in your downloads. Send it to someone who made this year better.');
+      const result = await downloadNewYearCard({ name, share, companionElement: companionVisible ? artRef.current?.querySelector('.dg-pet') : null, year });
+      setFeedback(result === 'shared' ? 'Card shared.' : 'Your card is in your downloads. Send it to someone who made this year better.');
     } catch (error) {
+      if (error.name === 'AbortError') return;
       console.warn('New Year card failed', error);
       setFeedback('We could not create the card this time. Please try again.');
     } finally { busy.current = false; setDownloading(false); }
@@ -66,6 +93,7 @@ export default function NewYearCelebration({ name, pet, petSettings, petContext,
       <div className="ny-copy">
         <p className="ny-eyebrow">{eve ? 'New Year’s Eve' : 'A fresh page'}</p>
         <h2 id="ny-title">{eve ? `One more night of ${year - 1}` : 'Happy New Year'}</h2>
+        {eve && <MidnightCountdown now={now} year={year} />}
         <p className="ny-line">{eve ? `Thank you for showing up this year. Here’s to a kind ${year}.` : `May ${year} bring you good work, good company and time to rest.`}</p>
       </div>
       <div className="ny-art">
@@ -74,7 +102,10 @@ export default function NewYearCelebration({ name, pet, petSettings, petContext,
         {companionVisible && <div ref={artRef} className="ny-companion"><PetCameo pet={pet} petSettings={petSettings} petContext={petContext} now={now} size={84} motion={false} /></div>}
       </div>
       <div className="ny-actions">
-        <button type="button" className="ny-button" onClick={download} aria-disabled={downloading}><Download size={16} aria-hidden="true" /> {downloading ? 'Creating your card…' : 'Download greeting card'}</button>
+        <button type="button" className="ny-button" onClick={() => download()} aria-disabled={downloading}><Download size={16} aria-hidden="true" /> {downloading ? 'Creating your card…' : 'Download card'}</button>
+        {typeof navigator !== 'undefined' && navigator.share && navigator.canShare && (
+          <button className="ny-button ny-share" type="button" aria-disabled={downloading} onClick={() => download(true)}><Share2 size={16} /> Share card</button>
+        )}
         <p className="ny-feedback" role="status">{feedback}</p>
       </div>
     </div>

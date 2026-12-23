@@ -13,6 +13,8 @@
 .ch-course-card-top { display: flex; align-items: center; justify-content: space-between; gap: 9px; width: 100%; }
 .ch-card-status { max-width: 72%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-2xs); font-weight: 700; }
 .ch-course-card.has-attention .ch-card-status { color: var(--violet); }
+.ch-card-status.is-next { padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--violet) 10%, var(--card)); color: var(--text); font-size: var(--fs-xs, .75rem); font-variant-numeric: tabular-nums; }
+.ch-card-status.is-next.is-soon { background: var(--text); color: var(--card); }
 .ch-course-code { padding: 6px 8px; border: 1px solid var(--subj-border, var(--border)); border-radius: 8px; background: var(--subj-bg, var(--surface)); color: var(--subj-deep, var(--muted)); font-size: .69rem; font-weight: 850; }
 .ch-course-card h2 { margin: 12px 0 4px; font: 730 1.13rem/1.25 var(--display); overflow-wrap: anywhere; }
 .ch-course-card > small { color: var(--muted); font-size: .73rem; }

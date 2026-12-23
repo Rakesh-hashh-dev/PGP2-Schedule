@@ -47,3 +47,14 @@
 }
 
 @media(prefers-reduced-motion:reduce){.ny-panel .ny-button{transition:none}}
+
+.ny-panel .ny-countdown {
+  margin: 0 0 9px; color: #f6d995; font: 600 14px/1.45 var(--body);
+  font-variant-numeric: tabular-nums; letter-spacing: .03em;
+}
+.ny-panel .ny-share { color: #f7ddab; background: #192c4d; margin-left: 8px; }
+@container(max-width: 610px) {
+  .ny-panel .ny-button { padding: 9px; width: auto; margin-top: 10px; flex: 1 0 auto; }
+  .ny-panel .ny-share { margin-inline: 0; }
+  .ny-panel .ny-actions { display: flex; gap: 0 6px; flex-wrap: wrap; }
+}

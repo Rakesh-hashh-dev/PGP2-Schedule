@@ -895,6 +895,13 @@ function Otter() {
         <path d="M21.6 22.8c5.6-.8 6.8 3.2 4.4 5-2 1.6-5.4.2-4.6-1.2.6-1 2.8.4 3-1.2.2-1.2-1-1.6-2.8-1z" fill={pelt} stroke={ink} strokeWidth="1.15" strokeLinejoin="round" />
       </g>
 
+      <g stroke={ink} strokeWidth=".8" fill={pelt}>
+        <path d="M10 22C8 25 8 29.8 16 29.8S24 25 22 22Z" />
+        <ellipse cx="16" cy="27.6" rx="4" ry="1.8" fill={cream} stroke="none" />
+        <ellipse cx="11" cy="28.7" rx="2.6" ry="1.35" />
+        <ellipse cx="21" cy="28.7" rx="2.6" ry="1.35" />
+      </g>
+
       {/* Small rounded ears with dark rims */}
 
       {/* Flattened wedge head */}

@@ -1,4 +1,6 @@
+import { Check, Clock3, Moon, Sun, Sprout, BookOpen, Lamp, Armchair } from 'lucide-react';
 import { HABITATS, HABITAT_LIGHTS, HABITAT_DECOR, normalizeHabitat, habitatLight, toggleHabitatDecor } from '../lib/petHabitat.js';
+import HabitatLandscape from './HabitatLandscape.jsx';
 import { PetDiscoveryArt } from './PetMemoryPanel.jsx';
 import '../styles/pet-habitat.css';
 
@@ -8,17 +10,12 @@ export default function PetHabitat({ value, now, motionEnabled = true, children,
   const light = habitatLight(habitat, now);
   return <div className={`pet-identity-art pet-habitat ${className}`} data-scene={habitat.scene} data-light={light} data-habitat-motion={motionEnabled ? 'on' : 'off'} data-care={care || undefined} data-engaged={activity?.target} data-routine={routine}>
     <svg className="pet-habitat-scenery" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
-      <circle className="habitat-sun" cx="181" cy="44" r="16" />
-      <g className="habitat-moon"><circle cx="181" cy="44" r="16" /><circle className="habitat-moon-cutout" cx="188" cy="38" r="14" /></g>
-      <g className="habitat-stars" fill="currentColor"><path d="m40 31 1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8Z" /><circle cx="104" cy="27" r="1.5" /><circle cx="143" cy="61" r="1.5" /><circle cx="207" cy="91" r="1.5" /><circle cx="67" cy="73" r="1" /></g>
-      {habitat.scene === 'garden' && <g className="habitat-landscape"><path className="habitat-hill-back" d="M0 166Q51 108 113 159T240 144V240H0Z" /><path className="habitat-hill-front" d="M0 192Q86 147 240 184V240H0Z" /><path className="habitat-path" d="M120 180Q164 194 148 240H87Q135 209 120 180Z" /><g className="habitat-flowers"><path d="M25 183v10m-4-6h8m181-13v10m-4-6h8" /></g></g>}
-      {habitat.scene === 'study' && <g className="habitat-room"><path className="habitat-window" d="M31 31h178v133H31Z" /><path className="habitat-window-frame" d="M31 164V31h178v133M120 31v133M31 98h178M21 164h198" /><path className="habitat-floor" d="M0 182h240v58H0Z" /><path className="habitat-floor-line" d="M0 200h240M0 224h240M41 182l-12 58m170-58 12 58" /></g>}
-      {habitat.scene === 'observatory' && <g className="habitat-terrace"><path className="habitat-cloud" d="M0 147q15-24 34-8 24-34 48 4 23-11 37 10H0Zm149 1q15-22 30-9 22-29 39 1 16-8 22 8Z" /><path className="habitat-floor" d="M0 185Q120 159 240 185V240H0Z" /><path className="habitat-rail" d="M13 158Q120 137 227 158M20 157v28m200-28v28" /><ellipse className="habitat-orbit" cx="120" cy="215" rx="89" ry="15" /></g>}
+      <HabitatLandscape scene={habitat.scene} light={light} />
       <ellipse className="habitat-ground-shadow" cx="113" cy="208" rx="62" ry="9" />
-      {habitat.decor.includes('cushion') && <g className="habitat-cushion"><ellipse cx="112" cy="211" rx="56" ry="11" /><path d="M58 207q54 15 108 0" /></g>}
-      {habitat.decor.includes('plant') && <g className="habitat-plant"><path className="habitat-pot" d="m14 187 4 22h17l4-22Z" /><path className="habitat-stem" d="M27 188v-28" /><path className="habitat-leaf" d="M27 177q-20 1-16-16 17-1 16 16Zm0-7q-1-19 17-19 1 17-17 19Z" /></g>}
-      {habitat.decor.includes('books') && <g className="habitat-books"><rect x="183" y="204" width="39" height="9" rx="2" /><rect x="188" y="194" width="35" height="9" rx="2" /><path d="M191 197h27m-28 10h26" /></g>}
-      {habitat.decor.includes('lantern') && <g className="habitat-lantern"><circle className="habitat-lantern-glow" cx="211" cy="165" r="23" /><path d="M205 151v-5a6 6 0 0 1 12 0v5" /><rect x="202" y="152" width="18" height="26" rx="5" /><path className="habitat-lantern-light" d="M211 157v15" /><path d="M200 179h22" /></g>}
+      {habitat.decor.includes('cushion') && <g className="habitat-cushion"><ellipse cx="120" cy="214" rx="58" ry="12" fill="#793f69"/><ellipse cx="120" cy="210" rx="57" ry="11" fill="#cd7899" stroke="#ffbe9c" strokeWidth="2"/><path d="M72 214Q120 224 168 214" fill="none" stroke="#ffe2be" strokeDasharray="3 3"/></g>}
+      {habitat.decor.includes('plant') && <g className="habitat-plant"><path className="habitat-pot" d="m14 187 4 22h17l4-22Z" /><rect x="11" y="183" width="31" height="7" rx="2" fill="#f69766" stroke="#753e3c" strokeWidth="2"/><path d="m18 196 5 4 4-4 4 4 5-4" fill="none" stroke="#ffdaa2" strokeWidth="2"/><path className="habitat-stem" d="M27 183v-23" /><path className="habitat-leaf" d="M27 177q-20 1-16-16 17-1 16 16Zm0-7q-1-19 17-19 1 17-17 19ZM27 183q2-14 16-12-1 12-16 12Zm0-19q-14-4-11-16 13 1 11 16Z" /></g>}
+      {habitat.decor.includes('books') && <g className="habitat-books"><rect x="183" y="204" width="39" height="9" rx="2" /><rect x="188" y="194" width="35" height="9" rx="2" /><path d="M195 198h27m-32 10h31"/><polygon points="212,197 212,206 209,203 206,206 206,197" fill="#e79444"/></g>}
+      {habitat.decor.includes('lantern') && <g className="habitat-lantern"><path d="M211 0V140" strokeWidth="1.3"/><circle className="habitat-lantern-glow" cx="211" cy="165" r="23" /><path fill="none" d="M205 151v-5a6 6 0 0 1 12 0v5" /><rect x="202" y="152" width="18" height="26" rx="5" /><path className="habitat-lantern-light" d="M211 157v15" /><path d="M199 153l6-6h12l6 6ZM199 179l4-4h16l4 4Z"/></g>}
       {discovery && <PetDiscoveryArt kind={discovery} className="pet-habitat-discovery" x="92" y="28" width="44" height="44"/>}
     </svg>
     {children}
@@ -26,13 +23,63 @@ export default function PetHabitat({ value, now, motionEnabled = true, children,
   </div>;
 }
 
-export function PetHabitatControls({ value, onChange }) {
+const icons = { auto: Clock3, day: Sun, night: Moon, plant: Sprout, books: BookOpen, lantern: Lamp, cushion: Armchair };
+
+export function PetHabitatControls({ value, onChange, now, children }) {
   const habitat = normalizeHabitat(value);
+  const light = habitatLight(habitat, now);
+  const place = HABITATS.find(item => item.key === habitat.scene);
   return <div className="pet-habitat-controls">
-    <p className="pet-care-note">A little place to call home. These choices are free and shared by all your companions.</p>
-    <fieldset><legend>Choose a place</legend><div className="pet-habitat-options">{HABITATS.map(item => <button type="button" key={item.key} aria-pressed={habitat.scene === item.key} onClick={() => onChange({ ...habitat, scene: item.key })}><span className="pet-habitat-swatch" data-scene={item.key} aria-hidden="true" /><strong>{item.label}</strong><span>{item.detail}</span></button>)}</div></fieldset>
-    <fieldset><legend>Lighting</legend><div className="pet-habitat-toggles">{HABITAT_LIGHTS.map(item => <button type="button" key={item.key} aria-pressed={habitat.light === item.key} onClick={() => onChange({ ...habitat, light: item.key })}>{item.label}</button>)}</div><p className="pet-care-note">Follow my day uses your device time: daylight from 6 am to 6 pm.</p></fieldset>
-    <fieldset><legend>Daily rhythm</legend><label className="pet-routine-setting"><input type="checkbox" checked={habitat.routines !== false} onChange={event => onChange({...habitat,routines:event.target.checked})}/><span>Schedule-based routines</span></label><p className="pet-care-note">Quiet during class, exploring between classes, winding down in the evening and resting at bedtime. Uses your timetable and device time.</p></fieldset>
-    <fieldset><legend>Little comforts</legend><div className="pet-habitat-toggles">{HABITAT_DECOR.map(item => <button type="button" key={item.key} aria-pressed={habitat.decor.includes(item.key)} onClick={() => onChange(toggleHabitatDecor(habitat, item.key))}>{item.label}</button>)}</div></fieldset>
+    <div className="habitat-editor">
+      <figure>
+        <PetHabitat value={habitat} now={now} motionEnabled={false}>{children}</PetHabitat>
+        <figcaption><strong>{place.label}</strong>{place.detail}</figcaption>
+      </figure>
+      <div className="habitat-settings">
+        <fieldset><legend>Choose a place</legend>
+          <div className="pet-habitat-options">
+            {HABITATS.map(item => <button type="button" key={item.key} aria-pressed={habitat.scene === item.key}
+              onClick={() => onChange({ ...habitat, scene: item.key })}>
+              <svg viewBox="0 0 240 190" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <HabitatLandscape scene={item.key} light={light} />
+              </svg>
+              {item.key === habitat.scene && <Check size={18} aria-hidden="true"/>}
+              <span>{item.label}</span>
+            </button>)}
+          </div>
+        </fieldset>
+        <fieldset><legend>Lighting</legend>
+          <div className="habitat-light-options">
+            {HABITAT_LIGHTS.map(item => {
+              const Icon = icons[item.key];
+              return <button type="button" key={item.key} aria-pressed={habitat.light === item.key}
+                onClick={() => onChange({ ...habitat, light: item.key })}>
+                <Icon size={16} aria-hidden="true"/>{item.label}
+              </button>;
+            })}
+          </div>
+          {habitat.light === 'auto' && <p>Daylight from 6 am to 6 pm, using your device time.</p>}
+        </fieldset>
+        <fieldset><legend>Little comforts</legend>
+          <div className="habitat-decor-options">
+            {HABITAT_DECOR.map(item => {
+              const Icon = icons[item.key];
+              const active = habitat.decor.includes(item.key);
+              return <button type="button" key={item.key} aria-pressed={active}
+                onClick={() => onChange(toggleHabitatDecor(habitat, item.key))}>
+                <Icon size={17} aria-hidden="true"/>{item.label}
+                <span aria-hidden="true">{active && <Check size={13}/>}</span>
+              </button>;
+            })}
+          </div>
+        </fieldset>
+      </div>
+    </div>
+    <label className="pet-routine-setting">
+      <span><strong>Schedule-based routines</strong>
+        Quiet during class, playful between classes and ready for rest at bedtime.
+      </span>
+      <input type="checkbox" checked={habitat.routines !== false} onChange={event => onChange({...habitat,routines:event.target.checked})}/>
+    </label>
   </div>;
 }

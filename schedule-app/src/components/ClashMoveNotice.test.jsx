@@ -32,5 +32,6 @@ describe("ClashMoveNotice", () => {
       moved={[{ key: "SA|1", code: "SA", session: "1", from: "A", to: "B", cls: { ...classes[1], section: "A", movedFrom: "B" } }]} />);
     expect(html).toContain("Moved to the other section");
     expect(html).toContain("Undo");
+    expect(html).toContain("Subscribe again so it shows this move");
   });
 });

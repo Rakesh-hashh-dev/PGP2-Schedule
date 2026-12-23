@@ -62,6 +62,7 @@ export default function WinterHeroSnow() {
   const id = `whs${useId().replace(/[^a-z0-9]/gi, '')}`;
   return <>
     <div className="whs-cap" aria-hidden="true">
+      <i className="whs-spark" />
       <svg width="100%" height="46" focusable="false">
         <defs>
           <linearGradient id={`${id}-snow`} x1="0" y1="2" x2="0" y2="21" gradientUnits="userSpaceOnUse"><stop stopColor="#fff" /><stop offset=".45" className="whs-mid" /><stop offset="1" className="whs-low" /></linearGradient>
@@ -76,10 +77,20 @@ export default function WinterHeroSnow() {
     </div>
     <div className="whs-ground" aria-hidden="true"><svg width="320" height="64" focusable="false">
       <g className="whs-trees">
+        <path d="M145 58l9-17 9 17h-5l10-25 11 25h-6l8-19 9 19h-4l12-30 13 30h-6l8-17 9 17z" fill="#7596c4" opacity=".45" />
         <path d={TREES.trunk} stroke="#1a2438" strokeWidth="2.2" />
         <path d={TREES.dark} fill={`url(#${id}-pine)`} />
         <path d={TREES.side} fill="#5d7fb0" opacity=".45" />
         <path d={TREES.snow} fill="#eef5ff" />
+      </g>
+      <g className="whs-christmas">
+        <path fill="#125047" d="M250 10l-9 16h4l-9 13h5l-10 15h38l-10-15h5l-9-13h4z" />
+        <path d="M242 25q10 6 16 0m-21 14q12 6 26-1" stroke="#fff2bd" strokeWidth="2" fill="none" />
+        <path d="M250 3l2 5 5 1-4 3 1 5-4-3-5 3 2-5-4-3 5-1Z" fill="#ffdc7d" />
+        <g fill="#ed6657"><circle cx="246" cy="32" r="2.3" /><circle cx="255" cy="46" r="2.4" /></g>
+        <g fill="#ffda76"><circle cx="254" cy="35" r="2" /><circle cx="242" cy="45" r="2" /></g>
+        <rect x="218" y="37" width="16" height="13" fill="#ce4451" rx="2" />
+        <path stroke="#ffda76" strokeWidth="2.5" d="M226 37v13m-8-9h16" />
       </g>
       <Powder art={GROUND} id={id} ground />
       <path d={FOLDS} fill="none" stroke="#8fa9d2" strokeOpacity=".45" strokeWidth="1.1" strokeLinecap="round" />

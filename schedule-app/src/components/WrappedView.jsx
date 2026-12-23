@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, History, Image, Play, Share2, Sparkles } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowDown, History, Image, Play, Share2, Sparkles } from "lucide-react";
 import { buildWrapped, buildWrappedComparison, wrappedClassCount, wrappedComparisonWindow, WRAPPED_MIN_CLASSES } from "../lib/wrapped.js";
+import WrappedStory from "./wrapped/WrappedStory.jsx";
+import { CountUp, WrappedArt } from "./wrapped/WrappedArt.jsx";
 import PetCameo from "./PetCameo.jsx";
 import { getPetByKey } from "./greetingPets.jsx";
 import { isAdopted } from "../lib/pet.js";
@@ -38,6 +40,7 @@ export default function WrappedView({
     const prior = buildWrapped(previousTerm.visible, previousTerm.legend, attendance, window?.previous ?? previousTerm.now, options);
     const current = window ? buildWrapped(visible, legend, attendance, window.current, options) : stats;
     const result = buildWrappedComparison(current, prior, termNumber ? `Term ${termNumber}` : "This term", previousTerm.termLabel);
+    if (!result) return null;
     const format = (date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     return {
       ...result,
@@ -45,17 +48,11 @@ export default function WrappedView({
       previousThrough: format(window?.previous ?? previousTerm.now),
     };
   }, [stats, previousTerm, liveRecap, termStart, comparisonMode, recapNow, visible, legend, attendance, termNumber]);
-  const [shareOpen, setShareOpen] = useState(false);
-  const closeShare = useCallback(() => setShareOpen(false), []);
+  const [shareCard, setShareCard] = useState(null);
+  const closeShare = useCallback(() => setShareCard(null), []);
   const [detail, setDetail] = useState(null);
-  const [recap, setRecap] = useState(null);
-  const chapter = recap?.chapter ?? null;
-  const chapterHeading = useRef(null);
-  const playButton = useRef(null);
-  useEffect(() => {
-    if (chapter !== null) chapterHeading.current?.focus();
-  }, [chapter]);
-
+  const [playing, setPlaying] = useState(false);
+  const dashboard = useRef(null);
   const termPicker = termOptions.length > 1 && (
     <label className="wrapped-term-picker">
       <span>Recap term</span>
@@ -76,7 +73,7 @@ export default function WrappedView({
         <section className="wrapped-empty-card">
           <span className="wrapped-empty-icon"><Sparkles size={24} aria-hidden="true" /></span>
           <span className="wrapped-eyebrow">TermFlow Wrapped</span>
-          <h1>{archiveLoadFailed ? "Couldn’t load your recap" : archiveLoading ? "Loading your recap" : isArchived ? "Recap unavailable" : "Your recap is taking shape"}</h1>
+          <h1>{archiveLoadFailed ? "Couldn’t load your recap" : archiveLoading ? "Loading your recap" : isArchived ? "Recap unavailable" : termStart && now < new Date(termStart + "T00:00:00") ? "Your term starts soon" : "Your recap is taking shape"}</h1>
           {archiveLoadFailed && <button type="button" className="wrapped-prev-cta" onClick={onRetryArchive}>Try again</button>}
           {!archiveLoading && !archiveLoadFailed && <>
             <p>{isArchived ? "This archive needs ten completed classes from your saved courses to build a recap." : "Wrapped unlocks after ten regular classes finish."}</p>
@@ -98,31 +95,15 @@ export default function WrappedView({
   const attendanceValue = stats.attendancePct === null ? "—" : `${stats.attendancePct}%`;
   const displayName = userName?.trim();
   const peak = stats.busiestWeek;
-  const topCourse = stats.courses[0];
-  const petArt = isAdopted(pet) && getPetByKey(pet.petKey);
+
+  const petArt = isAdopted(pet) && pet.companionEnabled !== false && petSettings?.enabled !== false && getPetByKey(pet.petKey);
   const petName = petArt && (pet.name || petArt.label);
   const petSince = termStart && pet?.adoptedAt && (pet.adoptedAt > termStart ? pet.adoptedAt : termStart);
   const [year, month, day] = [recapNow.getFullYear(), recapNow.getMonth() + 1, recapNow.getDate()];
   const petDays = petSince ? Math.floor((Date.UTC(year, month - 1, day) - Date.parse(petSince)) / 86400000) + 1 : 0;
-  const chapters = [
-    { title: "Your busiest week", value: `${peak.hours} classroom hours`,
-      note: `${peak.rangeLabel} · ${peak.sessions} classes · ${peak.exams.length} exams`,
-      action: () => setDetail({ type: "week", data: peak }), actionLabel: "Explore this week" },
-    { title: "Where your time went", value: topCourse.name,
-      note: `${topCourse.hours} classroom hours across ${topCourse.held} classes`,
-      action: () => setDetail({ type: "course", data: topCourse }), actionLabel: "Explore this course" },
-    { title: "A day to remember", value: `${stats.busiestDay.count} classes in one day`,
-      note: `${stats.busiestDay.label} · ${stats.busiestDay.hours} classroom hours` },
-    petName && petDays > 0 && { title: "Your Companion", value: petName,
-      note: `${petDays} day${petDays === 1 ? "" : "s"} together during Term ${termNumber}`,
-      art: <PetCameo pet={pet} now={now} petContext={petContext} petSettings={petSettings} size={72} greetOnMount /> },
-  ].filter(Boolean);
-  const currentChapter = chapters[chapter];
-  function closeRecap() {
-    setRecap(null);
-    playButton.current?.focus();
-  }
-
+  const companion = petName && petDays > 0 ? { name: petName, days: petDays } : null;
+  const cameo = companion && <PetCameo pet={pet} now={now} petContext={petContext} petSettings={petSettings} size={96} motion={false} />;
+  const label = termLabel || (termNumber ? `Term ${termNumber}` : "Your term");
   return (
     <div className="wrapped">
       <header className="wrapped-topbar">
@@ -131,48 +112,40 @@ export default function WrappedView({
           <strong>Term Wrapped</strong>
           <span>{isArchived ? <><History size={12} aria-hidden="true" /> Archived recap</> : liveRecap ? "Your recap so far" : "End-of-term recap"}</span>
         </div>
-        <button type="button" className="wrapped-top-share" onClick={() => setShareOpen(true)}><Share2 size={15} /> Share recap</button>
+        <button type="button" className="wrapped-top-share" onClick={() => setShareCard("highlights")}><Share2 size={15} /> Share recap</button>
         {termPicker}
       </header>
 
       <section className="wrapped-hero">
-        <div className="wrapped-hero-glow" aria-hidden="true" />
-        <span className="wrapped-eyebrow"><Sparkles size={13} aria-hidden="true" /> TermFlow Wrapped</span>
-        <h1>Your busiest week packed {peak.hours} classroom hours into {peak.classDays} {peak.classDays === 1 ? "day" : "days"}.</h1>
-        <p>{termLabel || "Your term"} · {peak.rangeLabel}</p>
+        <WrappedArt term={termNumber}>{cameo || <b>{termNumber || "✦"}</b>}</WrappedArt>
+        <span className="wrapped-eyebrow"><Sparkles size={13} /> {label} · {isArchived ? "Archive" : liveRecap ? "So far" : "Complete"}</span>
+        <h1>Your term<br />Wrapped.</h1>
+        <p>{displayName ? `Hey ${displayName}, here’s` : "Here’s"} how your term unfolded.</p>
         <div className="wrapped-hero-metrics">
-          <div><strong>{stats.totalHrs}</strong><span>classroom hours</span></div>
+          <div><strong><CountUp value={stats.totalHours} /></strong><span>classroom hours</span></div>
           <div><strong>{attendanceValue}</strong><span>attendance · {stats.marked} of {stats.heldSessions} sessions marked</span></div>
-          <div><strong>{stats.courseCount}</strong><span>courses</span></div>
+          <div><strong><CountUp value={stats.courseCount} /></strong><span>courses</span></div>
         </div>
-        <button ref={playButton} type="button" className="wrapped-play" onClick={() => setRecap({ chapter: 0, direction: "forward" })} aria-expanded={chapter !== null} aria-controls={chapter !== null ? "wrapped-chapters" : undefined}>
-          <Play size={16} aria-hidden="true" /> Play my recap
-        </button>
+        <div className="wrap-actions">
+          <button className="wrapped-play" onClick={() => setPlaying(true)}><Play size={16} /> Play my recap</button>
+          <button className="wrap-explore" onClick={() => {
+            dashboard.current.focus({ preventScroll: true });
+            dashboard.current.scrollIntoView({ block: "start" });
+          }}><ArrowDown size={16} /> Explore stats</button>
+        </div>
       </section>
 
-      {currentChapter && (
-        <section className="wrapped-panel wrapped-chapters" id="wrapped-chapters" aria-labelledby="wrapped-chapter-title">
-          <div className="wrapped-chapter-progress" data-starting={chapter === 0 && recap.direction === "forward" || undefined} aria-hidden="true">
-            {chapters.map(({ title }, index) => <span key={title} className={index <= chapter ? "is-filled" : undefined} />)}
-          </div>
-          <div className="wrapped-chapter-body" key={chapter} data-direction={recap.direction}>
-            <p className="wrapped-chapter-step">{chapter + 1} of {chapters.length} · {currentChapter.title}</p>
-            {currentChapter.art}
-            <h2 ref={chapterHeading} tabIndex={-1} id="wrapped-chapter-title" aria-describedby="wrapped-chapter-note">{currentChapter.value}</h2>
-            <p id="wrapped-chapter-note">{currentChapter.note}</p>
-            {currentChapter.action && <button type="button" className="wrapped-back" onClick={currentChapter.action}>{currentChapter.actionLabel}</button>}
-          </div>
-          <div className="wrapped-chapter-actions">
-            {chapter > 0 && <button type="button" className="wrapped-back" onClick={() => setRecap({ chapter: chapter - 1, direction: "backward" })}><ArrowLeft size={15} /> Previous</button>}
-            <button type="button" className="wrapped-back" onClick={closeRecap}>{chapter === chapters.length - 1 ? "Done" : "Skip recap"}</button>
-            {chapter < chapters.length - 1 && <button type="button" className="wrapped-back" onClick={() => setRecap({ chapter: chapter + 1, direction: "forward" })}>Next <ArrowRight size={15} /></button>}
-          </div>
+      {playing && <WrappedStory stats={stats} name={displayName} label={label} companion={companion}
+        cameo={companion && <PetCameo pet={pet} now={now} petContext={petContext} petSettings={petSettings} size={96} greetOnMount />}
+        comparison={comparison} onClose={() => setPlaying(false)} suspended={!!(shareCard || detail)}
+        onDetail={setDetail} onShare={setShareCard} />}
+      <div className="wrap-overview" ref={dashboard} tabIndex={-1}>
+        <WrappedIdentity archetype={stats.archetype} insights={stats.insights} onShare={() => setShareCard("personality")} />
+        <section className="wrapped-panel">
+          <div className="wrapped-panel-head"><h2>Attendance</h2></div>
+          <AttendanceDonut attendance={stats.attendance} confidence={stats.confidence} />
         </section>
-      )}
-      <WrappedIdentity archetype={stats.archetype} insights={stats.insights} />
-
-      <WrappedComparison comparison={comparison} mode={comparisonMode} onModeChange={liveRecap && previousTerm?.start && termStart ? setComparisonMode : undefined} />
-
+      </div>
       <div className="wrapped-dashboard">
         <div className="wrapped-column wrapped-column-main">
           <section className="wrapped-panel">
@@ -193,12 +166,6 @@ export default function WrappedView({
         </div>
 
         <div className="wrapped-column wrapped-column-side">
-          <section className="wrapped-panel">
-            <div className="wrapped-panel-head">
-              <div><h2>Attendance</h2><p>Attendance rate and marking coverage.</p></div>
-            </div>
-            <AttendanceDonut attendance={stats.attendance} confidence={stats.confidence} />
-          </section>
 
           <section className="wrapped-panel">
             <div className="wrapped-panel-head">
@@ -211,26 +178,30 @@ export default function WrappedView({
             <div className="wrapped-panel-head">
               <div><h2>Moments that defined it</h2></div>
             </div>
-            <MomentsTimeline stats={stats} />
+            <MomentsTimeline companion={companion} stats={stats} />
           </section>
         </div>
       </div>
 
+      <WrappedComparison comparison={comparison} mode={comparisonMode} onModeChange={liveRecap && previousTerm?.start && termStart ? setComparisonMode : undefined} />
       <BeyondClassroom stats={stats} />
 
       <section className="wrapped-story-cta">
         <span className="wrapped-story-icon"><Image size={20} aria-hidden="true" /></span>
-        <div><h2>Turn this recap into a story</h2><p>Choose up to three slides, preview the topics, then share or download them.</p></div>
-        <button type="button" onClick={() => setShareOpen(true)}>Create story</button>
+        <div><h2>Make your recap yours</h2><p>Choose your cards, colours and size. Preview every image before sharing.</p></div>
+        <button type="button" onClick={() => setShareCard("highlights")}>Share recap</button>
       </section>
 
-      <WrappedShareSheet
-        open={shareOpen}
+      {shareCard && <WrappedShareSheet
+        initialCard={shareCard}
+        companion={companion}
+        comparison={comparison}
+        open
         onClose={closeShare}
         stats={stats}
-        termLabel={termLabel}
+        termLabel={label}
         userName={displayName}
-      />
+      />}
       <WrappedDetailModal detail={detail} onClose={() => setDetail(null)} />
     </div>
   );

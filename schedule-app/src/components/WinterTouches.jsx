@@ -1,28 +1,38 @@
 import { Suspense, lazy } from 'react';
+import { useWinterVisibility } from '../hooks/useWinter.js';
 import { Snowflake } from 'lucide-react';
 
 const WinterHeroSnow = lazy(() => import('./WinterHeroSnow.jsx').catch(() => ({ default: () => null })));
+
+const WinterSettings = lazy(() => import('./WinterSettings.jsx'));
+
+export function WinterPreferences({ winter }) {
+  if (!winter?.editing) return null;
+  return <Suspense fallback={null}><WinterSettings winter={winter} /></Suspense>;
+}
 
 const LEVELS = [['full', 'Full'], ['colours', 'Colours only'], ['off', 'Off']];
 
 /** Lets snow settle on a card. `on` names the card so its corners and tones match. */
 export function SnowCard({ snow, on, children }) {
+  const ref = useWinterVisibility(snow);
   if (!snow) return children;
-  return <div className={`whs-wrap whs-${on}`}>{children}<Suspense fallback={null}><WinterHeroSnow /></Suspense></div>;
+  return <div ref={ref} className={`whs-wrap whs-${on}`}>{children}<Suspense fallback={null}><WinterHeroSnow /></Suspense></div>;
 }
 
 /** Student's own choice; lives beside Appearance in the profile and "more" menus. */
-export function WinterMenu({ winter, variant }) {
+export function WinterMenu({ winter, variant, onCustomise = winter.openSettings }) {
   if (!winter.campaign) return null;
+  const customise = onCustomise && <button type="button" className="winter-customise" aria-haspopup="dialog" onClick={onCustomise}>Customise</button>;
   // The sidebar popover is always dark, so it borrows that menu's own controls.
   if (variant === 'sidebar') return <div className="winter-pop">
-    <span className="sb-pop-style-label">Winter theme</span>
+    <div className="winter-menu-title"><span className="sb-pop-style-label">Winter theme</span>{customise}</div>
     <div className="sb-pop-seg" role="group" aria-label="Winter theme">
       {LEVELS.map(([id, label]) => <button type="button" key={id} className={winter.prefs.level === id ? 'on' : ''} aria-pressed={winter.prefs.level === id} onClick={() => winter.setLevel(id)}>{label}</button>)}
     </div>
   </div>;
   return <div className="winter-menu">
-    <span className="winter-menu-label"><Snowflake size={14} aria-hidden="true" /> Winter theme</span>
+    <div className="winter-menu-title"><span className="winter-menu-label"><Snowflake size={14} aria-hidden="true" /> Winter theme</span>{customise}</div>
     <div className="winter-options" role="group" aria-label="Winter theme">
       {LEVELS.map(([id, label]) => <button type="button" key={id} aria-pressed={winter.prefs.level === id} onClick={() => winter.setLevel(id)}>{label}</button>)}
     </div>
@@ -30,16 +40,16 @@ export function WinterMenu({ winter, variant }) {
 }
 
 /** Shown on Today until answered once, so turning it off never needs a hunt. */
-export function WinterIntro({ winter, where = 'in the menu' }) {
+export function WinterIntro({ winter }) {
   if (!winter.full || winter.prefs.seen) return null;
   // The note disappears once answered; move focus on to the page so keyboard and
   // screen-reader users aren't dropped back at the top.
   const answer = act => () => { act(); document.getElementById('main-content')?.focus({ preventScroll: true }); };
   return <section className="winter-intro" aria-label="Winter theme">
-    <span><Snowflake size={15} aria-hidden="true" /> Winter theme is on. You can change it later {where}.</span>
+    <span><Snowflake size={15} aria-hidden="true" /> Winter theme is on</span>
     <span className="winter-intro-actions">
       <button type="button" onClick={answer(winter.dismissIntro)}>Keep it</button>
-      <button type="button" onClick={answer(() => winter.setLevel('colours'))}>Colours only</button>
+      <button type="button" onClick={winter.openSettings}>Customise</button>
       <button type="button" onClick={answer(() => winter.setLevel('off'))}>Turn off</button>
     </span>
   </section>;
@@ -75,5 +85,13 @@ export function ChaiCup({ steaming, onSip }) {
 
 /** Christmas string lights, 24–25 December. */
 export function WinterLights() {
-  return <div className="winter-lights" aria-hidden="true">{Array.from({ length: 14 }, (_, index) => <i key={index} />)}</div>;
+  const ref = useWinterVisibility();
+  return <div ref={ref} className="winter-lights" aria-hidden="true">{Array.from({ length: 14 }, (_, index) => <i key={index} />)}
+    <svg className="winter-stocking" width="16" height="22" viewBox="0 0 16 22" focusable="false">
+      <path d="M5 4h8v10q0 3-3 4l-5 2q-4 1-4-3 0-2 4-4Z" fill="#c53c4b" />
+      <path d="M2 15q4 0 4 5-5 2-5-3Z" fill="#ffedcf" />
+      <rect x="4" y="2" width="10" height="5" rx="1.5" fill="#fff8e9" stroke="#d7b893" strokeWidth=".6" />
+      <path d="M7 9l4 3m-4 0 4-3" stroke="#ffedcf" strokeLinecap="round" />
+    </svg>
+  </div>;
 }

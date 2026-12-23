@@ -484,6 +484,7 @@ button.cal-toggle-row {
 .cal-platform-tab:focus-visible,
 .cal-chip-card:focus-visible,
 .cal-seg-btn:focus-visible,
+.cal-cta:focus-visible,
 .cal-btn-hero:focus-visible,
 .cal-btn-sec:focus-visible,
 .cal-icon-btn:focus-visible,
@@ -543,7 +544,7 @@ button.cal-toggle-row {
   flex-shrink: 0;
 }
 
-html[data-theme="dark"] .cal-switch {
+html[data-theme="dark"] .cal-switch:not(.on) {
   background: rgba(255, 255, 255, 0.2);
 }
 
@@ -782,53 +783,85 @@ html[data-theme="dark"] .cal-switch {
   z-index: 10;
 }
 
+/* Main actions use the text colour as their fill, so they invert by theme. */
+.cal-cta,
 .cal-btn-hero {
   width: 100%;
-  padding: 12px 18px;
-  border-radius: 14px;
   border: none;
-  background: linear-gradient(135deg, var(--violet, #6D5BD0) 0%, #4F46E5 100%);
-  color: #ffffff;
-  font-size: 0.94rem;
-  font-weight: 800;
+  background: var(--text, #1A1C2A);
+  color: var(--card, #ffffff);
   cursor: pointer;
   display: flex;
   align-items: center;
+  transition: background 160ms ease, transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cal-cta {
+  min-height: 62px;
+  padding: 10px 18px 10px 11px;
+  gap: 14px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.cal-btn-hero {
+  padding: 12px 18px;
+  border-radius: 14px;
+  font-size: 0.94rem;
+  font-weight: 650;
+  line-height: 1.2;
   justify-content: center;
   gap: 10px;
-  box-shadow: 0 4px 16px rgba(109, 91, 208, 0.38);
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  position: relative;
-  overflow: hidden;
-  line-height: 1.2;
 }
 
-.cal-btn-hero:hover:not(:disabled) {
-  background: linear-gradient(135deg, #5B49BF 0%, #4338CA 100%);
-  transform: translateY(-1.5px);
-  box-shadow: 0 8px 24px rgba(109, 91, 208, 0.48);
-}
+.cal-cta:active:not(:disabled),
+.cal-btn-hero:active:not(:disabled) { transform: scale(0.985); }
 
-.cal-btn-hero:active:not(:disabled) {
-  transform: translateY(0);
-}
-
+.cal-cta:disabled,
 .cal-btn-hero:disabled {
-  opacity: 0.5;
+  background: color-mix(in srgb, var(--text, #1A1C2A) 9%, var(--card, #ffffff));
+  color: var(--muted, #5A5E6E);
   cursor: not-allowed;
 }
 
-.cal-btn-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  background: rgba(255, 255, 255, 0.22);
-  padding: 2px 8px;
-  border-radius: 99px;
-  color: #ffffff;
-  margin-left: 2px;
+.cal-cta-tile {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(20, 20, 40, 0.08);
+}
+.cal-cta-tile svg { display: block; }
+.cal-cta:disabled .cal-cta-tile { filter: grayscale(1); opacity: 0.6; }
+
+.cal-cta-text { flex: 1; min-width: 0; }
+.cal-cta-title,
+.cal-cta-detail { display: block; }
+.cal-cta-title { font-size: 0.95rem; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; }
+.cal-cta-detail {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: color-mix(in srgb, var(--card, #ffffff) 74%, var(--text, #1A1C2A));
+}
+.cal-cta:disabled .cal-cta-detail { color: inherit; }
+.cal-cta-end { flex-shrink: 0; transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@media (hover: hover) {
+  .cal-cta:hover:not(:disabled),
+  .cal-btn-hero:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text, #1A1C2A) 90%, var(--card, #ffffff));
+  }
+  .cal-cta:hover:not(:disabled) .cal-cta-arrow { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-cta, .cal-btn-hero, .cal-cta-end { transition: none; }
+  .cal-cta:active:not(:disabled), .cal-btn-hero:active:not(:disabled),
+  .cal-cta:hover:not(:disabled) .cal-cta-arrow { transform: none; }
 }
 
 .cal-footer-secondary {
@@ -860,6 +893,13 @@ html[data-theme="dark"] .cal-switch {
 .cal-btn-sec:hover {
   background: var(--card-hi, #F7F5EF);
   border-color: var(--border-hi, #CCC8BC);
+}
+
+/* Footer extras stay quiet beside the main action. */
+.cal-footer-secondary .cal-btn-sec { background: transparent; border-color: transparent; color: var(--muted, #5A5E6E); }
+.cal-footer-secondary .cal-btn-sec:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text, #1A1C2A) 7%, transparent);
+  color: var(--text, #1A1C2A);
 }
 
 /* ── Laptop / desktop: wide two-column layout ── */
@@ -909,11 +949,10 @@ html[data-theme="dark"] .cal-switch {
     padding: 14px 28px;
   }
 
-  .cal-btn-hero {
+  .cal-cta {
     width: auto;
-    flex: 0 1 auto;
-    min-width: 320px;
-    padding: 12px 22px;
+    flex: 0 1 460px;
+    min-width: 340px;
   }
 
   .cal-footer-secondary {
@@ -1161,14 +1200,6 @@ html[data-theme="dark"] .cal-switch {
   .cal-app-btn:active:not(:disabled) { background: var(--surface, #ECEAE2); }
   .cal-app-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .cal-app-name { font-size: 0.92rem; font-weight: 700; }
-  .cal-app-tag {
-    font-size: var(--fs-2xs, 0.66rem);
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 99px;
-    background: var(--violet-dim, rgba(109, 91, 208, 0.12));
-    color: var(--violet, #6D5BD0);
-  }
   .cal-app-chev { margin-left: auto; color: var(--muted, #5A5E6E); }
 
   .cal-sheet-links {

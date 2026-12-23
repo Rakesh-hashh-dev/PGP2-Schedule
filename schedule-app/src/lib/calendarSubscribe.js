@@ -1,7 +1,7 @@
 import { calendarSubscriptionUrl } from "./studentToolkit.js";
 
 // Live-feed subscription links for each calendar app. All of them point at the
-// same anonymous /api/calendar feed (course codes + sections only), which the
+// same anonymous /api/calendar feed (course codes, sections and moved sessions only), which the
 // calendar app re-polls, so cancellations and room changes flow through.
 
 export const FEED_CALENDAR_NAME = "TermFlow PGP2 Live";
@@ -25,12 +25,13 @@ export function outlookSubscribeLink(feedUrl, name = FEED_CALENDAR_NAME) {
 }
 
 /** The https feed URL for the user's picked options. */
-export function feedUrlFor({ origin, enrolled = {}, selectedCodes = [], includeExams = true, reminderMinutes = 15 }) {
+export function feedUrlFor({ origin, enrolled = {}, selectedCodes = [], includeExams = true, reminderMinutes = 15, moves = [] }) {
   return calendarSubscriptionUrl(origin, enrolled, {
     selectedCodes: selectedCodes.length ? selectedCodes : undefined,
     includeClasses: true,
     includeExams,
     reminderMinutes,
+    moves,
   });
 }
 
@@ -57,6 +58,11 @@ export function loadCalendarPrefs() {
     if (p && typeof p === "object") return p;
   } catch { /* corrupt/blocked storage */ }
   return {};
+}
+
+/** Does the calendar subscribed to on this device already carry this move? */
+export function subscriptionHasMove(move, prefs = loadCalendarPrefs()) {
+  return String(prefs.subscribedMoves || "").split(",").includes(`${move.code}:${move.session}:${move.to}`);
 }
 
 export function saveCalendarPrefs(patch) {

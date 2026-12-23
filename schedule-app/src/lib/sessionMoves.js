@@ -86,6 +86,27 @@ export function attendsSession(courses, cls, moves, { allowBlank = false } = {})
   return cls.section === "Single" || cls.section === "All" || (allowBlank && !cls.section) || cls.section === enrolled;
 }
 
+const MAX_LINK_MOVES = 40;
+
+/**
+ * Moves as a calendar-link parameter ("SA:5:B,…" = attend SA-5 with Section B),
+ * for the courses in the link. The section moved from is the link's own section.
+ */
+export function sessionMovesParam(moves, enrolled = {}, codes = Object.keys(enrolled)) {
+  return (moves || []).filter((m) => codes.includes(m.code) && enrolled[m.code] === m.from)
+    .slice(0, MAX_LINK_MOVES).map((m) => `${m.code}:${sessionNumber(m.session)}:${m.to}`).join(",");
+}
+
+/** Moves from a calendar link. `sections` is a Map of course code → section. */
+export function sessionMovesFromParam(value, sections) {
+  return String(value || "").split(",").slice(0, MAX_LINK_MOVES).flatMap((part) => {
+    const [code, session, to, extra] = part.split(":");
+    const from = sections.get(code);
+    return extra === undefined && /^\d{1,3}$/.test(session || "") && isSection(from) && isSection(to) && from !== to
+      ? [{ code, session, from, to }] : [];
+  });
+}
+
 const toMin = (t) => {
   const m = String(t || "").match(/^(\d{1,2}):(\d{2})/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;

@@ -5,7 +5,7 @@ const ON_LIGHT = { '232,185,109': '176,108,12', '205,128,165': '184,46,112', '18
 const ON_DARK = { '232,185,109': '255,206,122', '205,128,165': '255,138,194', '181,157,224': '190,166,255' };
 
 /** `bold` (New Year) draws bigger, brighter sparks over the page; Diwali keeps its softer original behind it. */
-export default function DiwaliFireworks({ enabled, motion = true, bold = false }) {
+export default function DiwaliFireworks({ enabled, motion = true, bold = false, saver = false }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!enabled || !motion || !ref.current) return;
@@ -23,7 +23,7 @@ export default function DiwaliFireworks({ enabled, motion = true, bold = false }
     const draw = stamp => {
       frame = 0;
       if (document.hidden || reduced.matches) return;
-      const interval = width < 600 ? 1000 / 18 : 1000 / 24;
+      const interval = saver ? 1000 / 15 : width < 600 ? 1000 / 18 : 1000 / 24;
       if (previous && stamp - previous < interval) { frame = requestAnimationFrame(draw); return; }
       const elapsed = previous ? (stamp - previous) / 1000 : 1 / 24; previous = stamp;
       particles = advanceFireworks(particles, elapsed);
@@ -43,7 +43,7 @@ export default function DiwaliFireworks({ enabled, motion = true, bold = false }
       // The sidebar paints above the sparks, so bold bursts start to the right of it.
       const edge = bold ? document.querySelector('.sidebar')?.getBoundingClientRect().right || 0 : 0;
       const left = edge > 0 && edge < width / 2 ? edge : 0;
-      particles = [...particles, ...fireworkBurst(width, height, width < 600, Math.random, { bold, left })].slice(-MAX_FIREWORK_PARTICLES);
+      particles = [...particles, ...fireworkBurst(width, height, width < 600, Math.random, { bold, left })].slice(saver ? -24 : -MAX_FIREWORK_PARTICLES);
       if (!frame) frame = requestAnimationFrame(draw);
       timer = window.setTimeout(burst, width < 600 ? 6500 : 4800);
     };
@@ -51,6 +51,6 @@ export default function DiwaliFireworks({ enabled, motion = true, bold = false }
     const sync = () => { stop(); if (!document.hidden && !reduced.matches) { resize(); canvas.hidden = false; timer = window.setTimeout(burst, 1000); } };
     document.addEventListener('visibilitychange', sync); reduced.addEventListener('change', sync); window.addEventListener('resize', resize); sync();
     return () => { stop(); document.removeEventListener('visibilitychange', sync); reduced.removeEventListener('change', sync); window.removeEventListener('resize', resize); };
-  }, [enabled, motion, bold]);
+  }, [enabled, motion, bold, saver]);
   return enabled && motion ? <canvas ref={ref} className="diwali-fireworks" style={bold ? { zIndex: 99 } : undefined} aria-hidden="true" /> : null;
 }

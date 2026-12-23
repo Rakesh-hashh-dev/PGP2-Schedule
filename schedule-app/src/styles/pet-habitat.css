@@ -1,55 +1,66 @@
 /* Static scenery: only palette changes transition; animals retain their rig. */
-.pet-identity-art.pet-habitat { isolation: isolate; overflow: hidden; background: var(--habitat-sky); --habitat-sky: #e7efe4; --habitat-hill-back: #b9cdb1; --habitat-hill-front: #93b59b; --habitat-floor: #d1c4a4; --habitat-line: #83958a; transition: background-color 600ms ease, border-color 250ms ease; }
+.pet-identity-art.pet-habitat { isolation: isolate; overflow: hidden; background: var(--surface); transition: border-color 250ms ease; }
 .pet-habitat::before { display: none; }
-.pet-habitat[data-scene="study"] { --habitat-sky: #ede0ce; --habitat-floor: #c9ac8d; --habitat-line: #ac8c75; }
-.pet-habitat[data-scene="observatory"] { --habitat-sky: #e7e5f4; --habitat-floor: #c6bfdc; --habitat-line: #9d92ba; }
-.pet-habitat[data-light="night"] { --habitat-sky: #292b49; --habitat-hill-back: #424b61; --habitat-hill-front: #3e5a5a; --habitat-floor: #4b4864; --habitat-line: #827f9b; }
 .pet-habitat-scenery { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
 .pet-habitat .pet-identity-pet { position: relative; width: 72%; height: 72%; align-self: end; margin-bottom: 10%; }
 .pet-habitat .pet-identity-buddy { right: 3%; bottom: 11%; width: 31%; height: 31%; }
-.habitat-sun { fill: #edc57b; }
-.habitat-moon { fill: #f0e6c3; opacity: 0; }
-.habitat-moon-cutout { fill: var(--habitat-sky); }
-.habitat-stars { color: #dbd5f4; opacity: 0; }
-.pet-habitat[data-light="night"] .habitat-sun { opacity: 0; }
-.pet-habitat[data-light="night"] :is(.habitat-moon,.habitat-stars) { opacity: 1; }
-.habitat-hill-back { fill: var(--habitat-hill-back); }
-.habitat-hill-front { fill: var(--habitat-hill-front); }
-.habitat-path { fill: var(--habitat-floor); opacity: .5; }
-.habitat-flowers { fill: none; stroke: #e8d2aa; stroke-width: 2; stroke-linecap: round; }
-.habitat-window { fill: #b4d5d3; fill-opacity: .28; }
-.habitat-window-frame { fill: none; stroke: var(--habitat-line); stroke-width: 5; stroke-linejoin: round; }
-.habitat-floor { fill: var(--habitat-floor); }
-.habitat-floor-line,.habitat-rail,.habitat-orbit { fill: none; stroke: var(--habitat-line); stroke-width: 1.5; }
-.habitat-rail { stroke-width: 3; stroke-linecap: round; }
-.habitat-cloud { fill: #f0edf5; opacity: .4; }
 .habitat-ground-shadow { fill: #25243b; opacity: .1; }
-.habitat-cushion ellipse { fill: #b690af; }
-.habitat-cushion path { fill: none; stroke: #916c91; stroke-width: 1.5; }
-.habitat-pot { fill: #b67e66; }
-.habitat-stem { fill: none; stroke: #597e67; stroke-width: 2; }
-.habitat-leaf { fill: #719a79; }
-.habitat-books rect:first-child { fill: #a98fae; }
-.habitat-books rect { fill: #cfb68a; }
-.habitat-books path { fill: none; stroke: #f3e9d1; stroke-width: 2; }
-.habitat-lantern { fill: #cba879; stroke: #9a7855; stroke-width: 2; }
+.habitat-pot { fill: #bb6048; stroke: #753e3c; stroke-width: 2; }
+.habitat-stem { stroke: #265746; stroke-width: 3; }
+.habitat-leaf { fill: #73bd70; stroke: #265746; stroke-width: 2; }
+.habitat-books rect:first-child { fill: #b65961; stroke: #743f53; }
+.habitat-books rect { fill: #367682; stroke: #24435c; stroke-width: 2; }
+.habitat-books path { stroke: #ffedca; stroke-width: 5; }
+.habitat-lantern { fill: #825050; stroke: #543545; stroke-width: 2; }
+.habitat-lantern rect { fill: #ffa54a; }
 .habitat-lantern-glow { fill: #f7cb75; stroke: none; opacity: 0; }
 .pet-habitat[data-light="night"] .habitat-lantern-glow { opacity: .14; }
 .habitat-lantern-light { fill: none; stroke: #ffe6a1; stroke-width: 6; stroke-linecap: round; }
 .pet-habitat-scenery * { transition: fill 600ms ease, stroke 600ms ease, opacity 600ms ease; }
-.pet-habitat-controls fieldset { min-width: 0; border: 0; padding: 0; margin: 22px 0 0; }
-.pet-habitat-controls legend { color: var(--text); font-size: 13px; font-weight: 750; margin-bottom: 10px; }
-.pet-habitat-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
-.pet-habitat-controls button { min-height: 44px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 13px; cursor: pointer; font: inherit; font-size: 12px; padding: 11px 13px; text-align: left; }
+.pet-habitat-controls { container: habitat / inline-size; margin-top: 18px; }
+.habitat-editor { display: grid; grid-template-columns: minmax(220px, 36%) 1fr; align-items: center; gap: clamp(18px, 4cqi, 42px); }
+.habitat-editor figure { margin: 0; width: min(100%, 360px); justify-self: center; }
+.habitat-editor .pet-habitat { width: 100%; border-radius: 22px; }
+.habitat-editor figcaption, .habitat-settings p, .pet-habitat-controls .pet-routine-setting span {
+  font-size: 12px; line-height: 1.5; color: var(--muted);
+}
+.habitat-editor figcaption { text-align: center; margin-top: 12px; }
+.habitat-editor strong, .pet-habitat-controls .pet-routine-setting strong { display: block; font-size: 14px; color: var(--text); margin-bottom: 2px; }
+.habitat-settings { display: grid; gap: 18px; min-width: 0; }
+.habitat-settings p { margin: 7px 0 0; }
+.pet-habitat-controls fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.pet-habitat-controls legend { color: var(--text); font-size: 13px; font-weight: 700; margin-bottom: 9px; padding: 0; }
+.pet-habitat-options, .habitat-light-options, .habitat-decor-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.habitat-decor-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.pet-habitat-controls button {
+  display: flex; align-items: center; justify-content: center; gap: 7px; position: relative;
+  min-height: 44px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 13px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; padding: 8px;
+}
+.pet-habitat-controls button:hover { border-color: var(--violet); }
 .pet-habitat-controls button[aria-pressed="true"] { border-color: var(--violet); box-shadow: inset 0 0 0 1px var(--violet); background: var(--violet-dim); }
 .pet-habitat-controls button:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
-.pet-habitat-options button { display: grid; align-content: start; gap: 8px; }
-.pet-habitat-options button > span:last-child { color: var(--muted); font-size: 11px; line-height: 1.5; }
-.pet-habitat-swatch { display: block; height: 50px; border-radius: 7px; background: linear-gradient(165deg,#e7efe4 60%,#93b59b 61%); }
-.pet-habitat-swatch[data-scene="study"] { background: linear-gradient(90deg,#c9ac8d 12%,transparent 12% 88%,#c9ac8d 88%),linear-gradient(#b4d5d3 70%,#c9ac8d 71%); }
-.pet-habitat-swatch[data-scene="observatory"] { background: radial-gradient(circle at 75% 28%,#f0e6c3 5px,transparent 6px),linear-gradient(165deg,#292b49 65%,#827f9b 66%); }
-.pet-habitat-toggles { display: flex; flex-wrap: wrap; gap: 8px; }
-@media(max-width:480px) { .pet-habitat-options { grid-template-columns: 1fr; }.pet-habitat-options button { grid-template-columns: 54px 1fr; column-gap: 12px; }.pet-habitat-options .pet-habitat-swatch { grid-row: span 2; height: 54px; }.pet-habitat-options button > span:last-child { grid-column: 2; } }
+.pet-habitat-options button { flex-direction: column; justify-content: start; padding: 5px 5px 9px; }
+.pet-habitat-options svg:first-child { width: 100%; aspect-ratio: 1.65; border-radius: 8px; }
+.pet-habitat-options svg:nth-child(2) { position: absolute; top: 9px; right: 9px; border-radius: 50%; background: #fff; color: #493491; padding: 2px; stroke-width: 3; }
+.habitat-decor-options button { justify-content: start; text-align: left; padding-inline: 12px; }
+.habitat-decor-options button > svg { color: var(--violet); flex: none; }
+.habitat-decor-options span { margin-left: auto; width: 16px; height: 16px; flex: none; border: 1px solid var(--muted); border-radius: 50%; display: grid; place-items: center; }
+.habitat-decor-options [aria-pressed="true"] span { color: white; background: #6551b6; border-color: transparent; }
+.pet-habitat-controls .pet-routine-setting { justify-content: space-between; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.pet-habitat-controls .pet-routine-setting input { flex: none; }
+@container habitat (max-width: 640px) {
+  .habitat-editor { grid-template-columns: minmax(0,1fr); }
+  .habitat-editor figure { width: min(100%, 240px); }
+}
+@container habitat (max-width: 440px) {
+  .habitat-light-options button { flex-direction: column; gap: 4px; }
+  .pet-habitat-controls button { font-size: 11px; padding-inline: 5px; }
+  .habitat-decor-options button { gap: 5px; }
+}
+@container habitat (max-width: 265px) {
+  .habitat-decor-options { grid-template-columns: 1fr; }
+}
 .pet-habitat[data-habitat-motion="off"],.pet-habitat[data-habitat-motion="off"] .pet-habitat-scenery * { transition: none; }
 @media(prefers-reduced-motion:reduce) { .pet-habitat,.pet-habitat-scenery * { transition: none !important; } }
 /* Separate position/scale properties leave body-part and wearable transforms intact. */

@@ -137,9 +137,12 @@ const HATS = {
       <path d="M11.6 3.6v4.8M14 2.2v6.2M18 2.2v6.2M20.4 3.6v4.8" stroke="#7e6be6" strokeWidth=".7" strokeLinecap="round" />
       {/* Fold-over ribbed cuff */}
       <rect x="7.6" y="8.2" width="16.8" height="2.8" rx="1.4" fill="#7e6be6" stroke="#201750" strokeWidth=".85" />
-      {/* Fluffy yarn pom-pom */}
+      <path d="M9.2 9.1h13.6" stroke="#d5caff" strokeWidth=".35" strokeDasharray=".6 .5" />
+      <path d="M10 10.6h12" stroke="#493693" strokeWidth=".5" strokeDasharray=".35 1.1" />
+      <g className="pet-pom">
       <circle cx="16" cy="1.2" r="1.9" fill="#f0ebff" stroke="#201750" strokeWidth=".7" />
       <circle cx="15.5" cy=".8" r="1.1" fill="#ffffff" />
+      </g>
     </g>
   ),
   party: (
@@ -291,11 +294,12 @@ const HATS = {
       <rect x="7.4" y="8.2" width="17.2" height="3" rx="1.45" fill="#f4ead5" stroke="#0d2e33" strokeWidth=".8" />
       <path d="M9.6 8.9v1.7M11.7 8.8v1.9M13.8 8.8v1.9M16 8.8v1.9M18.2 8.8v1.9M20.3 8.8v1.9M22.4 8.9v1.7" stroke="#c9b794" strokeWidth=".6" strokeLinecap="round" />
       <path d="M9 8.9h13.6" stroke="#ffffff" strokeWidth=".4" strokeLinecap="round" opacity=".8" />
-      {/* Snowy pom-pom */}
+      <g className="pet-pom">
       <path d="M13.6 1.7q-.9-.9.2-1.7-.3-1.2 1.1-1.3.5-1 1.6-.4 1.3-.5 1.7.7 1.3.3.8 1.5.8 1.1-.5 1.7-.2 1.1-1.5.8-.9.8-1.8 0-1.3.2-1.6-1.3z" fill="#eef5ff" stroke="#3c6076" strokeWidth=".55" />
       <path d="M17.6.1q.9 1.1.1 2.2-1.2.9-2.8.5 2.4-.4 2.7-2.7z" fill="#bcd3ea" />
       <circle cx="15.2" cy=".3" r=".8" fill="#ffffff" />
       <circle cx="17" cy="-.4" r=".35" fill="#ffffff" />
+      </g>
     </g>
   ),
   frostcrown: (
@@ -347,7 +351,17 @@ export default function PetHat({ hat }) {
   if (!art) return null;
   return (
     <svg className="dg-pet-hat" viewBox="0 0 32 32" aria-hidden="true" data-hat={hat}>
-      <g className="dg-pet-wearable-canvas"><g className="dg-pet-wearable-body pet-rig-frame"><g className="dg-pet-wearable-head pet-rig-head"><PetWearableFinish>{art}</PetWearableFinish></g></g></g>
+      <g className="dg-pet-wearable-canvas"><g className="dg-pet-wearable-body pet-rig-frame"><g className="dg-pet-wearable-head pet-rig-head"><PetWearableFinish>
+        {(hat === 'bobble' || hat === 'beanie') ? <>
+          <path d="M8.8 10.7Q16 11.4 23.2 10.7L22 12Q16 12.8 10 12Z" fill="#251c3c" opacity=".24" />
+          <g className="pet-knit">{art}</g>
+          <g className="pet-knit-beacon">
+            <path d="M20 4l2.2-2.5V.1" fill="none" stroke="#24354c" strokeWidth=".8" />
+            <circle cx="22.2" cy=".1" r="1.2" fill="#ffbd52" stroke="#363446" strokeWidth=".45" />
+            <circle cx="21.9" cy="-.2" r=".42" fill="#fff9da" />
+          </g>
+        </> : art}
+      </PetWearableFinish></g></g></g>
     </svg>
   );
 }

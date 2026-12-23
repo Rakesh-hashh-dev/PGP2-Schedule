@@ -27,5 +27,25 @@ html:not([data-theme="dark"]) :is(.whs-social,.whs-pgp1) .whs-drift .whs-front{s
 @media(max-width:767px){
   .whs-cap{height:30px}
   .whs-social{--whs-corner:20px}
-  .whs-cap .whs-drift,.whs-ice,.whs-ground{display:none}
+  .whs-cap .whs-drift,.whs-ground { display: none; }
+  .whs-hero .whs-cap svg { transform: scaleY(.77); transform-origin: top; }
+  .whs-hero:has(>.hero-upnext) .whs-ground { display: block; transform: scale(.55); transform-origin: bottom right; }
+  .whs-hero .hero-upnext .hero-when { padding-right: 72px; }
+}
+
+[data-winter-event] { --winter-tree: none; --winter-pines: block; }
+[data-winter-event=christmas] { --winter-tree: block; }
+[data-winter-event=sankranti] { --winter-pines: none; }
+.whs-christmas { display: none; }
+.whs-hero:has(>.hero-upnext) .whs-christmas { display: var(--winter-tree, none); }
+.whs-hero:has(>.hero-upnext) .whs-trees { display: var(--winter-pines, block); }
+.whs-spark {
+  position: absolute; z-index: 1; left: 68%; top: 2px; width: 12px; height: 16px;
+  clip-path: polygon(50% 0, 61% 41%, 100% 50%, 61% 59%, 50% 100%, 39% 59%, 0 50%, 39% 41%);
+  background: white; opacity: .65;
+}
+[data-winter-motion=on][data-winter-saver=false] .whs-spark { animation: whs-glint 8s ease-in-out infinite; }
+@keyframes whs-glint {
+  0%,76%,100% { opacity: 0; transform: scale(.35); }
+  84% { opacity: 1; transform: scale(1.3); }
 }

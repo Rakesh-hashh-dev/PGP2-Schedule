@@ -44,10 +44,12 @@ export function PetGesture({ fur = "#aab2c5", y = 26, ink = "#252333" }) {
   return <g className="dg-pet-gesture" fill={fur} stroke={ink} strokeWidth=".85">
     <g className="dg-pet-paw dg-pet-paw-left" data-part="arm-left" style={{ "--pet-paw-x": "12px", "--pet-paw-y": `${y - 2}px` }}>
       <path d={`M12.3 ${y - 2}q-3.9-.8-3.8 2.1c0 3.7 4.7 3.7 4.3.1z`} />
+      <path className="pet-lod" d={`M9.5 ${y}q1.1-2 2.2 0q-1.1 1.4-2.2 0Z`} fill="#e99798" stroke="none" />
       <path d={`M9.9 ${y + 1}v.8m1-.8v.8`} fill="none" strokeWidth=".4" strokeLinecap="round" />
     </g>
     <g className="dg-pet-paw dg-pet-paw-right" data-part="arm-right" style={{ "--pet-paw-x": "20px", "--pet-paw-y": `${y - 2}px` }}>
       <path d={`M19.7 ${y - 2}q3.9-.8 3.8 2.1c0 3.7-4.7 3.7-4.3.1z`} />
+      <path className="pet-lod" d={`M20.3 ${y}q1.1-2 2.2 0q-1.1 1.4-2.2 0Z`} fill="#e99798" stroke="none" />
       <path d={`M21.1 ${y + 1}v.8m1-.8v.8`} fill="none" strokeWidth=".4" strokeLinecap="round" />
     </g>
   </g>;

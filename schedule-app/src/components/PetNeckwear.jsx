@@ -36,13 +36,15 @@ const NECKWEAR = {
   // bands, its tail on the left (the red scarf's hangs on the right).
   muffler: (
     <g strokeLinejoin="round">
-      {/* Hanging tail, drawn first so the wrap folds over it */}
+      <g transform="translate(0 8.8) scale(1 .65)">
       <path d="M11.2 25.4h4.6l.2 6.1-5.6.1z" fill="#6d3170" stroke="#2b1030" strokeWidth=".65" />
       <path d="M11 27.5h4.9v1.7H10.8z" fill="#f3e6cc" />
       <path d="m11.5 28.35.6-.55.6.55.6-.55.6.55.6-.55.6.55" fill="none" stroke="#7d3b80" strokeWidth=".35" />
       <path d="M10.7 30h5.3" stroke="#e8c98f" strokeWidth=".45" />
       <path d="M14.8 25.8l.3 5.5" stroke="#47184b" strokeWidth=".7" opacity=".7" />
       <path d="M11 31.6l-.3 1.5M12.1 31.6l-.1 1.6M13.2 31.6v1.6M14.3 31.5l.1 1.6M15.5 31.5l.3 1.4" fill="none" stroke="#f3e6cc" strokeWidth=".55" strokeLinecap="round" />
+      </g>
+      <path d="M9 26q7 5 14 0l-.6 1.6q-6.4 4-12.8 0Z" fill="#281733" opacity=".3" />
       {/* Lower wrap */}
       <path d="M9.3 23.9q6.7 3.3 13.4 0l.3 2.6q-7 3.9-14 0z" fill="#5b2a5e" stroke="#2b1030" strokeWidth=".7" />
       <path d="M9.2 25.5q6.8 3.6 13.6 0" fill="none" stroke="#f3e6cc" strokeWidth=".9" />

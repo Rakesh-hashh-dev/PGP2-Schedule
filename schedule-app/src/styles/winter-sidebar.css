@@ -26,3 +26,20 @@
   .sb-bottom > .wsb-perch{height:32px}
   .wsb-snowman{width:56px;height:45.5px}
 }
+
+.wsb-lantern { filter: drop-shadow(0 0 4px #ffb448); }
+.wsb-eyes, .wsb-tail { transform-box: fill-box; transform-origin: center; }
+.wsb-tail { transform-origin: top; }
+[data-winter-motion=on][data-winter-saver=false] .wsb-eyes { animation: wsb-blink 9s ease-in-out infinite; }
+[data-winter-motion=on][data-winter-saver=false] .wsb-tail { animation: wsb-breeze 5s ease-in-out infinite alternate; }
+@keyframes wsb-blink { 0%,91%,95%,100% { transform: scaleY(1); } 93% { transform: scaleY(.1); } }
+@keyframes wsb-breeze { to { transform: rotate(9deg); } }
+.sidebar.collapsed .wsb-perch { display: block; height: 24px; }
+.sidebar.collapsed .wsb-floor { display: none; }
+.sidebar.collapsed .wsb-snowman { width: 34px; height: 28px; right: calc(50% - 17px); }
+[data-winter-event=christmas] .wsb-cap::after {
+  content: ""; position: absolute; top: 4px; left: 24%; right: 24%; height: 9px;
+  background: radial-gradient(circle, #ffd680 2px, transparent 3px) 0 0 / 22px 9px,
+    radial-gradient(circle, #ec655b 2px, transparent 3px) 11px 0 / 22px 9px;
+  border-top: 2px solid #448575; border-radius: 50%;
+}

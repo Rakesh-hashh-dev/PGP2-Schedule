@@ -35,6 +35,7 @@ export function winterCampaign(now = new Date(), flags = {}, specialDay = null) 
     // One night only: 8 PM on the 31st until 2 AM.
     fireworks: occasion === 'newyear' && (today.endsWith('12-31') ? hour >= 20 : hour < 2),
     phase: winterPhase(now),
+    sky: winterSky(hour),
   };
 }
 
@@ -50,13 +51,64 @@ export function winterPhase(now) {
   return hour >= 17 || hour < 5 ? 'flakes' : 'clear';
 }
 
+function winterSky(hour) {
+  if (hour < 5 || hour >= 22) return 'midnight';
+  if (hour < 8) return 'sunrise';
+  if (hour < 11) return 'mist';
+  if (hour < 16) return 'frost';
+  if (hour < 18) return 'sunset';
+  return 'aurora';
+}
+
+export const winterDefaults = {
+  snowfall: 'auto', background: 'auto', performance: 'auto',
+  cards: true, sidebar: true, outfits: true, motion: true,
+};
+
+export const winterChoices = {
+  snowfall: ['auto', 'none', 'light', 'moderate', 'heavy'],
+  background: ['auto', 'aurora', 'frost', 'midnight'],
+  performance: ['auto', 'saver', 'full'],
+};
+
+export function winterEffects(campaign, prefs, device) {
+  const saver = prefs.performance === 'saver' || (prefs.performance === 'auto' && device.limited);
+  const motion = prefs.motion && !device.reduced && device.allowed;
+  const automatic = campaign.phase === 'flakes' || campaign.occasion === 'christmas';
+  const density = prefs.snowfall === 'auto' ? (automatic ? 'moderate' : 'none') : prefs.snowfall;
+  const limits = saver ? 8 : device.small ? 16 : 28;
+  const counts = { none: 0, light: 6, moderate: device.small ? 12 : 20, heavy: 28 };
+  return {
+    sky: prefs.background === 'auto' ? campaign.sky : prefs.background,
+    snow: Math.min(counts[density], limits),
+    motion, saver, layers: saver ? 1 : device.small ? 2 : 3,
+  };
+}
+
+export function winterAttributes(winter) {
+  if (!winter?.effects) return {};
+  return {
+    'data-winter-sky': winter.effects.sky,
+    'data-winter-event': winter.campaign.occasion || 'ordinary',
+    'data-winter-motion': winter.effects.motion ? 'on' : 'off',
+    'data-winter-saver': winter.effects.saver,
+  };
+}
+
 export function winterStorageKey(userId, campaignKey) {
   return `pgp2.winter.${encodeURIComponent(userId || 'guest')}.${campaignKey}`;
 }
 export function readWinterPrefs(key) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '{}');
-    return { level: WINTER_LEVELS.includes(saved?.level) ? saved.level : 'full', seen: saved?.seen === true };
+    const prefs = { level: WINTER_LEVELS.includes(saved?.level) ? saved.level : 'full', seen: saved?.seen === true };
+    for (const [key, choices] of Object.entries(winterChoices)) {
+      if (choices.includes(saved?.[key])) prefs[key] = saved[key];
+    }
+    for (const [key, value] of Object.entries(winterDefaults)) {
+      if (typeof value === 'boolean' && typeof saved?.[key] === 'boolean') prefs[key] = saved[key];
+    }
+    return prefs;
   } catch { return { level: 'full', seen: false }; }
 }
 export function saveWinterPrefs(key, prefs) {

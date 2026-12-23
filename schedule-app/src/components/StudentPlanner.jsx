@@ -325,7 +325,7 @@ function InsightsTab({ insights, week }) {
 }
 
 export default function StudentPlanner({
-  visible = [], today = [], tomorrow = [], now, attendance, enrolled, legend,
+  visible = [], today = [], tomorrow = [], now, attendance, enrolled, sessionMoves, legend,
   changes = [], readChangeKeys, changeKeyOf, isOffline, syncing, scheduleStatus, writeSync,
   onSync, onNavigate, onOpenChange, onOpenAssignment,
   section = "schedule", onSectionChange, leavePlanner,
@@ -402,7 +402,7 @@ export default function StudentPlanner({
         {tab === "brief" && <BriefTab brief={brief} legend={legend} week={week} budgetMinutes={budgetMinutes} setBudgetMinutes={setBudgetMinutes} onNavigate={navigate} onOpenChange={openChange} onOpenAssignment={onOpenAssignment} placementDeadlines={placementDeadlines} biddingMilestones={biddingMilestones} onOpenBidFlow={onOpenBidFlow} />}
         {tab === "forecast" && <ForecastTab forecast={forecast} setMisses={setMisses} />}
         {tab === "workload" && <WorkloadTab tasks={tasks} freeWindows={freeWindows} effort={effort} setEffort={setEffort} onNavigate={navigate} />}
-        {tab === "calendar" && <SmartCalendar enrolled={enrolled} />}
+        {tab === "calendar" && <SmartCalendar enrolled={enrolled} moves={sessionMoves} />}
         {tab === "changes" && <ChangesTab changes={changes} readKeys={readChangeKeys} keyOf={changeKeyOf} onOpenChange={openChange} onOpenAll={() => onNavigate("notifications")} />}
         {tab === "sync" && <OfflineSyncCenter isOffline={isOffline} syncing={syncing} scheduleStatus={scheduleStatus} writeSync={writeSync} onSync={onSync} />}
         {tab === "insights" && <InsightsTab insights={insights} week={week} />}

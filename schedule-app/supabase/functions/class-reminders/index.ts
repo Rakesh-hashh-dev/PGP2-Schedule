@@ -9,19 +9,20 @@
 //
 // Auth: service-role bearer (cron), or legacy header x-push-key: <PUSH_ADMIN_SECRET>
 // (see _shared/auth.ts)
-// Secrets: PUSH_ADMIN_SECRET, FEED_URL (Apps Script schedule feed)
+// Secrets: PUSH_ADMIN_SECRET, FEED_URL (Apps Script schedule feed),
+//          CLERK_SECRET_KEY (evening clash reminders)
 // Tables: notifications, push_subscriptions, push_prefs, schedule_cache,
 //         profiles (courses jsonb), system_config (flags.classOverrides)
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isServiceRole, hasLegacySecret } from '../_shared/auth.ts';
 import { scheduleNoticeCovered } from '../_shared/scheduleNoticeCoverage.js';
-import { classReminderCopy, dailySummaryCopy, scheduleNoticeCopy, meetupReminderCopy, freeNudgeCopy } from '../_shared/notificationCopy.js';
+import { classReminderCopy, clashReminderCopy, dailySummaryCopy, scheduleNoticeCopy, meetupReminderCopy, freeNudgeCopy } from '../_shared/notificationCopy.js';
 import { diwaliGreetingRows } from '../_shared/diwali.js';
 import { combinedSectionCodes, normalizeClasses } from '../_shared/scheduleNormalize.js';
 import { applyClassOverrides, parseOverrideKey } from '../_shared/overrides.js';
 import { backfillBundledScheduleRooms } from '../../../src/lib/scheduleSnapshotRooms.js';
-import { attendsSession, readSessionMoves } from '../../../src/lib/sessionMoves.js';
+import { attendsSession, clashSuggestions, readSessionMoves } from '../../../src/lib/sessionMoves.js';
 
 const LEADS = [15, 30, 60];
 // How far back a trigger moment may be and still fire. Wider than the 5-min cron
@@ -82,6 +83,28 @@ type Cls = {
   _originalStart?: string;
 };
 
+// Clash flags are stored under a hash of the student's email, so recipients
+// need their verified primary email from Clerk (as student-allocation does).
+async function emailHashes(userIds: string[], clerkKey: string) {
+  const hashes = new Map<string, string>();
+  for (let i = 0; i < userIds.length; i += 100) {
+    const batch = userIds.slice(i, i + 100);
+    const query = new URLSearchParams([...batch.map((id) => ["user_id", id]), ["limit", "100"]]);
+    const res = await fetch(`https://api.clerk.com/v1/users?${query}`, {
+      headers: { Authorization: `Bearer ${clerkKey}` },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) throw new Error(`account lookup returned ${res.status}`);
+    for (const account of await res.json()) {
+      const primary = account.email_addresses?.find((e: { id: string }) => e.id === account.primary_email_address_id);
+      if (primary?.verification?.status !== "verified" || typeof primary.email_address !== "string") continue;
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(primary.email_address.trim().toLowerCase()));
+      hashes.set(account.id, Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join(""));
+    }
+  }
+  return hashes;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "POST only" });
@@ -115,7 +138,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
 
   // ── 1. Today's schedule: live feed, fall back to cached copy ──────────────
   // Cache timetable metadata used by normalization, with no individual allocations.
-  let feed: { CLASSES: Cls[]; LEGEND?: Record<string, unknown>; COMBINED_SECTIONS?: string[] } | null = null;
+  let feed: { TERM?: { number?: string; start?: string }; CLASSES: Cls[]; LEGEND?: Record<string, unknown>; COMBINED_SECTIONS?: string[] } | null = null;
   const feedUrl = Deno.env.get("FEED_URL");
   if (feedUrl) {
     try {
@@ -126,7 +149,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
         if (Array.isArray(data?.CLASSES) && data.CLASSES.length > 0) {
           const combinedSections = Array.isArray(data.COMBINED_SECTIONS) ? data.COMBINED_SECTIONS
             : data.STUDENTS ? [...combinedSectionCodes(Object.values(data.STUDENTS))] : undefined;
-          feed = { CLASSES: backfillBundledScheduleRooms(data.CLASSES), LEGEND: data.LEGEND || {}, COMBINED_SECTIONS: combinedSections };
+          feed = { TERM: data.TERM, CLASSES: backfillBundledScheduleRooms(data.CLASSES), LEGEND: data.LEGEND || {}, COMBINED_SECTIONS: combinedSections };
           await supabase.from("schedule_cache").upsert({
             id: "latest",
             payload: feed,
@@ -138,7 +161,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
   }
   if (!feed) {
     const { data: cached } = await supabase.from("schedule_cache").select("payload").eq("id", "latest").maybeSingle();
-    if (Array.isArray(cached?.payload?.CLASSES)) feed = { CLASSES: backfillBundledScheduleRooms(cached.payload.CLASSES), LEGEND: cached.payload.LEGEND || {}, COMBINED_SECTIONS: cached.payload.COMBINED_SECTIONS };
+    if (Array.isArray(cached?.payload?.CLASSES)) feed = { TERM: cached.payload.TERM, CLASSES: backfillBundledScheduleRooms(cached.payload.CLASSES), LEGEND: cached.payload.LEGEND || {}, COMBINED_SECTIONS: cached.payload.COMBINED_SECTIONS };
   }
   if (!feed) return { skipped: "no schedule available (feed down, cache empty)" };
 
@@ -337,6 +360,51 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     }
   }
 
+  // ── 5b'''. Evening-before clash reminder (20:00 IST) ──────────────────────
+  // For students listed against a clashing session who have neither moved nor
+  // ignored it. Fires the evening before the earlier of the two sections'
+  // sessions, so there is still time to attend either. One push per evening.
+  const clashRows: Record<string, unknown>[] = [];
+  const CLASH_AT = 20 * 60;
+  const clerkKey = Deno.env.get("CLERK_SECRET_KEY");
+  if (configAvailable && clerkKey && feed.TERM?.start && CLASH_AT <= nowMin && nowMin < CLASH_AT + LOOKBACK_MIN) {
+    try {
+      const { data: roster, error } = await supabase.from("student_allocation_rosters")
+        .select("clash_flags").eq("term_start", feed.TERM.start).maybeSingle();
+      if (error) throw new Error(error.message);
+      type Flag = { date: string; code: string; session: string; section: string };
+      const flagsByHash = (roster?.clash_flags || {}) as Record<string, Flag[]>;
+      const effective = applyClassOverrides(classes, allOverrides) as Cls[];
+      const dueFor = (courses: Record<string, unknown>, own: Flag[], saved: { moves?: unknown[]; dismissed?: string[] }) =>
+        clashSuggestions(effective, courses, own, { ...saved, todayISO: dateISO })
+          .filter((c) => [c.flagged.date, c.target?.date || c.flagged.date].sort()[0] === tomorrowISO);
+      const unique = new Map(Object.values(flagsByHash).flat().map((f) => [JSON.stringify([f.code, f.session, f.section, f.date]), f]));
+      const dueFlags = [...unique.values()].filter((f) => dueFor({ [f.code]: f.section }, [f], {}).length);
+      // Look up accounts only for students who could be affected.
+      const candidates = dueFlags.length ? (profiles || []).filter((p) => subscribed.has(p.user_id)
+        && (prefByUser.get(p.user_id)?.class_reminders ?? true)
+        && dueFor(p.courses, dueFlags, movesFor(p)).length) : [];
+      const hashes = candidates.length ? await emailHashes(candidates.map((p) => p.user_id), clerkKey) : new Map<string, string>();
+      for (const p of candidates) {
+        const due = dueFor(p.courses, flagsByHash[hashes.get(p.user_id) || ""] || [], movesFor(p));
+        if (!due.length) continue;
+        const firstStart = due.flatMap((c) => [c.flagged, c.target]).filter((c) => c?.date === tomorrowISO).map((c) => c.start).sort()[0];
+        clashRows.push({
+          user_id: p.user_id,
+          type: "clash_reminder",
+          ...clashReminderCopy(due, dateISO),
+          url: "/?view=today",
+          icon: "/icon-192.png",
+          data: { date: tomorrowISO, sessions: due.map((c) => c.key), ttl: 43200, expires_at: istToUTCISO(tomorrowISO, firstStart) },
+          dedup_key: `clash:${tomorrowISO}`,
+        });
+      }
+    } catch (e) {
+      // Retries on the next runs inside the window; everything else still goes out.
+      console.error("class-reminders: skipping clash reminders —", (e as Error).message);
+    }
+  }
+
   // ── 5c. Cancellation alerts (today's still-upcoming + all of tomorrow's) ───
   type CancelJob = { userId: string; code: string; section: string; classDate: string; slot?: string | null; start?: string; room?: string; name?: string };
   const cancelJobs: CancelJob[] = [];
@@ -462,14 +530,18 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
   }
 
   const festiveRows = configAvailable ? diwaliGreetingRows({ now: new Date(), flags, profiles: profiles || [], prefs: prefs || [], subscriptions: subs || [] }) : [];
-  if (jobs.length === 0 && summaryJobs.length === 0 && attendJobs.length === 0 && weeklyJobs.length === 0 && cancelJobs.length === 0 && meetupRows.length === 0 && nudgeRows.length === 0 && festiveRows.length === 0) {
+  if (jobs.length === 0 && summaryJobs.length === 0 && attendJobs.length === 0 && weeklyJobs.length === 0 && cancelJobs.length === 0 && meetupRows.length === 0 && nudgeRows.length === 0 && festiveRows.length === 0 && clashRows.length === 0) {
     return { created: 0, note: "nothing due this run", date: dateISO, nowMin };
   }
 
   // ── 6. Build notification rows (dispatch delivers them) ───────────────────
   // urgency:"high" wakes a dozing phone; ttl bounds staleness; expires_at lets
   // dispatch drop a push that can no longer be useful (kept as an in-app record).
+  const coursesByUser = new Map((profiles || []).map((p) => [p.user_id, p.courses]));
   const classRows = jobs.map(({ userId, cls }) => {
+    // The app files a moved session under the student's own section, so the tap
+    // target must too; the message still names the section they sit with.
+    const ownSection = cls.section === "Single" || cls.section === "All" ? cls.section : coursesByUser.get(userId)?.[cls.code] || cls.section;
     const lead = prefByUser.get(userId)?.lead_minutes ?? 30;
     return {
       user_id: userId,
@@ -478,7 +550,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
       url: "/?view=today",
       icon: "/icon-192.png",
       data: {
-        code: cls.code, section: cls.section, date: dateISO,
+        code: cls.code, section: ownSection, date: dateISO,
         start: cls.start, end: cls.end, room: cls.room, lead,
         original_start: cls._originalStart || cls.start,
         urgency: "high", ttl: Math.max(60, lead * 60),
@@ -550,7 +622,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     dedup_key: `weekly:${w.weekStart}`,
   }));
 
-  const rows = [...classRows, ...summaryRows, ...attendRows, ...weeklyRows, ...cancelRows, ...meetupRows, ...nudgeRows, ...festiveRows];
+  const rows = [...classRows, ...summaryRows, ...attendRows, ...weeklyRows, ...cancelRows, ...meetupRows, ...nudgeRows, ...festiveRows, ...clashRows];
 
   // ── 7. Insert — the unique(user_id, dedup_key) constraint makes this once-only
   // across cron runs (ignoreDuplicates); .select() returns only the fresh rows.
@@ -574,6 +646,7 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     meetups: meetupRows.length,
     nudges: nudgeRows.length,
     festive: festiveRows.length,
+    clashes: clashRows.length,
     date: dateISO, nowMin,
   };
 }

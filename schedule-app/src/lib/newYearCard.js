@@ -181,7 +181,7 @@ function frame(ctx) {
   for (const x of [52, 1148]) for (const y of [52, 1148]) { disc(ctx, x, y, 17, '#0b1634'); sparkle(ctx, x, y, 17, '#f0d294'); }
 }
 
-export async function downloadNewYearCard({ name, companionElement, year }) {
+export async function downloadNewYearCard({ name, companionElement, year, share = false }) {
   const canvas = document.createElement('canvas'); canvas.width = SIZE; canvas.height = SIZE;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Card downloads are unavailable in this browser.');
@@ -229,6 +229,13 @@ export async function downloadNewYearCard({ name, companionElement, year }) {
 
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Could not create the download. Please try again.');
+  if (share && navigator.share) {
+    const file = new File([blob], `termflow-new-year-${year}.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ title: `Happy New Year ${year}`, files: [file] });
+      return 'shared';
+    }
+  }
   const url = URL.createObjectURL(blob); const link = document.createElement('a');
   link.href = url; link.download = `termflow-new-year-${year}.png`; document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);

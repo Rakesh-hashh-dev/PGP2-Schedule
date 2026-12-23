@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Snowflake } from 'lucide-react';
 import { validWinterDates, winterDates } from '../lib/winter.js';
 
+const WinterPreview = lazy(() => import('./WinterSettings.jsx').then(module => ({ default: module.AdminWinterPreview })));
+
 export default function AdminWinterControls({ flags, onChange, disabled }) {
+  const [preview, setPreview] = useState(false);
   const configured = winterDates(flags);
   const [draft, setDraft] = useState(null);
   const dates = draft ?? configured;
@@ -18,5 +21,9 @@ export default function AdminWinterControls({ flags, onChange, disabled }) {
       <label className="admin-field"><span><input type="checkbox" checked={flags.features?.winterDecor !== false} onChange={event => onChange({ ...flags, features: { ...(flags.features || {}), winterDecor: event.target.checked } })} /> Winter theme</span></label>
       <p className="admin-subtext">This is the same switch shown under Features. Students can choose Full, Colours only or Off for themselves. No notifications are sent.</p>
     </fieldset>
+    <button type="button" className="admin-btn" aria-expanded={preview} onClick={() => setPreview(!preview)}>
+      {preview ? 'Close preview' : 'Preview winter scenes'}
+    </button>
+    {preview && <Suspense fallback={<p>Loading preview…</p>}><WinterPreview motion={flags.greetingPets?.motion !== false} /></Suspense>}
   </section>;
 }

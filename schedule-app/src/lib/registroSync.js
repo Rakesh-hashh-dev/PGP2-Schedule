@@ -1,7 +1,7 @@
 import { sessionKey, isExamSession } from "./attendance.js";
 import { supabase } from "./supabase.js";
 
-export const REGISTRO_ATTENDANCE_URL = "https://registro-iimsambalpur.edtex.in/#/stu/attendance";
+export { REGISTRO_ATTENDANCE_URL } from "./attendanceLink.js";
 export const REGISTRO_FEEDBACK_URL = "https://registro-iimsambalpur.edtex.in/#/stu/course-feedback?tab=all";
 export const REGISTRO_SYNC_KEY = "pgp2.registro-sync";
 export const PENDING_REGISTRO_SYNC_KEY = "pgp2.pending-registro-sync";

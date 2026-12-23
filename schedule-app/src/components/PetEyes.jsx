@@ -22,6 +22,14 @@ export default function PetEyes({ pet, left, right, y, rx = 2, ry = rx, ink = '#
   const display = digital || face.family === 'display' || face.shape === 'display';
   const family = display ? 'display' : face.family;
   return <g className="dg-pet-eyes" data-part="eyes" data-eye-personality={pet} data-eye-shape={face.shape} data-eye-family={family}>
+    {!display && <defs>
+      <linearGradient id={id + '-iris'} x2="0" y2="100%">
+        <stop stopColor={ink} />
+        <stop offset=".46" stopColor={iris} />
+        <stop offset=".78" stopColor={iris} />
+        <stop offset="1" stopColor="#ffe2ac" />
+      </linearGradient>
+    </defs>}
     {[left, right].map((x, index) => {
       const clip = `${id}-${index}`;
       const lidClip = `${id}-lid-${index}`;
@@ -55,7 +63,7 @@ export default function PetEyes({ pet, left, right, y, rx = 2, ry = rx, ink = '#
           <g fill={base} stroke={display ? iris : ink} strokeWidth=".3">{socket}</g>
           <g clipPath={`url(#${clip})`}>
             {display ? <DisplayEye x={x} y={y} w={w} h={h} iris={iris} ink={ink} pupil={face.pupil} />
-              : <OrganicEye family={family} x={x} px={px} y={y} w={w} h={h} iris={iris} ink={ink} face={face} />}
+              : <OrganicEye family={family} x={x} px={px} y={y} w={w} h={h} iris={'url(#' + id + '-iris)'} ink={ink} face={face} />}
             <path className="dg-pet-lid dg-pet-lidline" data-lid-travel={(h * 1.6).toFixed(3)} style={lidStyle}
               d={lidCurve} fill="none" stroke={ink} strokeWidth=".7" strokeLinecap="round" />
           </g>
@@ -87,7 +95,7 @@ function OrganicEye({ family, x, px, y, w, h, iris, ink, face }) {
       <ellipse cx={x} cy={irisBox[0] - irisBox[2] * .95} rx={irisBox[1] * 1.15} ry={irisBox[2] * .55} fill={ink} opacity=".3" />
       <ellipse cx={x} cy={irisBox[0] + irisBox[2] * .62} rx={irisBox[1] * .72} ry={irisBox[2] * .24} fill="#ffe8bf" opacity=".34" />
     </>}
-    {bead && <ellipse cx={x} cy={y + h * .62} rx={w * .7} ry={h * .28} fill={iris} opacity=".55" />}
+    {bead && <ellipse cx={x} cy={y + h * .62} rx={w * .7} ry={h * .28} fill={iris} opacity=".75" />}
     <g className="dg-pet-pupils" data-part="pupils">
       {family === 'slit'
         ? <path className="dg-pet-pupil" data-pupil="slit" fill={ink}
@@ -118,6 +126,7 @@ function DisplayEye({ x, y, w, h, iris, ink, pupil }) {
     <g className="dg-pet-pupils" data-part="pupils">
       <ellipse className="dg-pet-pupil" data-pupil="round" cx={x} cy={y - h * .03} rx={w * pupil} ry={h * .79} fill={ink} />
     </g>
+    <path className="pet-material" d={`M${x-w} ${y-h*.2}h${w*2}m0 ${h*.5}h${-w*2}`} stroke="#7efbff" strokeWidth=".12" />
     <rect x={x - w * .52} y={y - h * .58} width={w * .46} height={h * .33} rx=".08" fill="#e4fff9" />
     <path className="dg-pet-glint-small" d={`M${x + w * .2} ${y + h * .38}h${w * .3}`} stroke={iris} strokeWidth=".3" />
   </>;

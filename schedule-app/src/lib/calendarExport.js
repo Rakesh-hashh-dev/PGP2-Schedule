@@ -4,6 +4,7 @@
  * Android Google Calendar, Web Share API, and web calendar links.
  */
 
+import { attendanceLinkLines } from "./attendanceLink.js";
 import { toMin, ymd } from "./datetime.js";
 
 /**
@@ -154,6 +155,8 @@ export function buildVEvent(event, options = {}) {
   if (room) descLines.push(`Room: ${room}`);
   descLines.push(`Batch: ${termLabel} · IIM Sambalpur`);
   descLines.push(`Synced via TermFlow`);
+  const attendance = attendanceLinkLines(event, options.attendanceLinks);
+  if (attendance.length) descLines.push("", ...attendance);
 
   const description = descLines.join("\n");
 

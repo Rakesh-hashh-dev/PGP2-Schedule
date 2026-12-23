@@ -119,6 +119,11 @@ const RELIEF = {
     body: 'M15.7 26.4q2.8 1.3 5.6 0l-.9 1.6-1.9.5-1.9-.5z',
     texture: 'M16.8 27l1.7.6 1.7-.6',
   },
+  luna: {
+    head: 'M8 18l2.4 1.2-1 .6 2.3 1.3-2.8-.8zM24 18l-2.4 1.2 1 .6-2.3 1.3 2.8-.8z',
+    light: 'M10 12q1-2 3-2l-1.6 1.4z',
+    body: 'M13 26l3 1 3-1-3 2z',
+  },
   frost: {
     head: 'M8.5 20.8l2.3 1.4 1.2-.3-1 1.6-1.7-.3.4-.8zM23.5 20.8l-2.3 1.4-1.2-.3 1 1.6 1.7-.3-.4-.8z',
     light: 'M13.8 11.6 16 9.5l-.7 2.4-1 .7z',
@@ -200,22 +205,138 @@ const RELIEF = {
   },
 };
 
-// Start points of each sub-shape: the cheek planes begin at the cheek edge and
-// the chest plane at the top of the chest, so tufts can sit on real anatomy.
-const starts = d => [...(d || '').matchAll(/M(-?[d.]+)[ ,](-?[d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
-
-// Portrait-only fur (styles/pet-finish.css shows .pet-lod at >= 96px): a
-// three-hair tuft sweeping outward on each cheek, a small V of fluff on the chest.
-function Tufts({ relief, head, ink }) {
-  const pts = starts(head ? relief.head : relief.body);
-  const d = head
-    ? pts.filter(([x]) => x < 12.5 || x > 19.5).map(([x, y]) => {
-      const s = x < 16 ? -1 : 1;
-      return `M${x} ${y}l${s * .75} .3M${x + s * .1} ${y + .45}l${s * .7} .45M${x + s * .05} ${y + .9}l${s * .5} .5`;
-    }).join('')
-    : pts.slice(0, 1).map(([, y]) => `M15.1 ${y + .1}l.9.75.9-.75M15.6 ${y + .75}l.4.35.4-.35`).join('');
-  return d ? <path className="pet-lod pet-lod-tuft" d={d} fill="none" stroke={ink} strokeWidth=".32" strokeLinecap="round" opacity=".7" /> : null;
-}
+// Directional highlights follow the face and body independently. Separate
+// paths keep the tiny fur, plumage and enamel marks out of greeting chips.
+const FINISH = {
+  cat: {
+    head: 'M8.8 19.2l-1.6-.6m1.9 1.4-1.6.1m2.3.8-1.2.6M23.2 19.2l1.6-.6m-1.9 1.4 1.6.1m-2.3.8 1.2.6M15.3 20q.6-.3 1.2-.1',
+    body: 'M10 28.4q.5-1 2-.8m6.7.6q.5-.8 1.8-.6M14.9 27.4l1.1.8 1.1-.8',
+  },
+  fox: {
+    head: 'M7 17.9l1.8 1.4-1.4-.2 2.1 1.4m15.5-2.6-1.8 1.4 1.4-.2-2.1 1.4M15.5 17.8l.8-.1',
+    body: 'M11.8 27.3l1.4.4-.5.4 1.7.3m5.8-1.1-1.4.4.5.4-1.7.3',
+  },
+  dog: {
+    head: 'M8.5 12.4q-1.3 3.2-.6 5.9m1.2-3.2q-.6 2.9.2 4.3M23.6 13q1.2 3 .4 5.4M15 18.3q.6-.7 1.5-.5',
+    body: 'M10.1 28.4q.9-.9 2.3-.5m7.1.2q1.3-.6 2.3.2',
+  },
+  bunny: {
+    head: 'M9 19.9l-1-.4m1.9 1.6-1.4.1m2.4.9-1 .5M23 19.9l1-.4m-1.9 1.6 1.4.1m-2.4.9 1 .5',
+    body: 'M14.6 27l.9.9.5-.4.6.4.8-.9',
+  },
+  penguin: {
+    head: 'M6.5 14.5q.3-2 2.1-3.4m-.9 3q.4-1.4 1.2-2.1M14.6 17.2l1.4-.6 1.4.6',
+    body: 'M11.5 24q1 1.4 2 0m1.5.2q1 1.5 2 0m1.5-.2q1 1.4 2 0M13 25.6q1.2 1.2 2.3.1m1.4 0q1.2 1.1 2.3-.1',
+  },
+  panda: {
+    head: 'M8.6 14.2q.4-1.8 2.1-2.2m-1.1 1.7.9-.6M23.4 14.2q-.4-1.8-2.1-2.2M15.1 19.3q.6-.4 1.2-.2',
+    body: 'M9 27.1q.7-1 2.6-.8m-1.9 1.5.2.4m1-.6.1.5M19.7 26.6l1.4.2',
+  },
+  chick: {
+    head: 'M12.6 10.2q1.1 1.1 2.1 0m.5-.9q.8 1.1 1.6 0m.5.9q1 1.1 2.1 0M14.8 19q.7-.7 1.6-.6',
+    body: 'M9.3 22.2q.2 1.6 1.6 2.1m-1-2.9q.9 1.4 1.7 1.6M22.7 22.2q-.2 1.6-1.6 2.1m1-2.9q-.9 1.4-1.7 1.6',
+  },
+  koala: {
+    head: 'M7.1 18.7l1 .6-.8.4 1.6.5M24.9 18.7l-1 .6.8.4-1.6.5M14.6 19.6q-.2-1.8 1-2.4',
+    body: 'M13 25.7q1 1.7 2.1 1.7l-.2.4 1.3.6 1.8-1.1',
+  },
+  otter: {
+    head: 'M11.5 21.1l-4.7-.7m4.8 1.6-4.2.4m5 .3-3.1 1.1M20.5 21.1l4.7-.7M20.4 22l4.2.4m-5 .3 3.1 1.1M15 19q.7-.6 1.4-.4',
+    body: 'M12.3 27.3l1 1.1-.1-.6 1.4.9m5.1-1.4-1 1.1.1-.6-1.4.9',
+  },
+  rover: {
+    head: 'M8.8 14v-1.3q0-1.4 1.5-1.4h8.4m1.5 0h1.2M5 14.3h1.6M25.4 14.3H27',
+    body: 'M7.3 25.4v-1.6h3m1.3 0h7.7m2 0h2.5v1.6M9.2 27h1m1.5 0h.6',
+  },
+  raccoon: {
+    head: 'M9.4 18.2l-1.9-.7 1 1.4-1.2.1 1.9 1.2M22.6 18.2l1.9-.7-1 1.4 1.2.1-1.9 1.2M15.2 19.6l1-.3',
+    body: 'M12.5 27.4l1.1 1 .1-.4 1.2.8m4.6-1.4-1.1 1-.1-.4-1.2.8',
+  },
+  axolotl: {
+    head: 'M8.2 13.5q1-2.8 4.7-3.6m1.4-.3h.7M8.1 18.9h.1m.9.6h.1m13.5.1h.1m1-.9h.1',
+    body: 'M11 25.4q4.3 2.5 9.9 0M9.8 27.9l1-.3m9.2.2 1-.3',
+  },
+  spark: {
+    head: 'M12.7 12.4l1.5-1-.2.8 1.4-1M8.2 19.2q.8-.8 1.7-.4m12.2 0q.9-.4 1.7.4',
+    body: 'M12 26.4l1.6.8-.1-.6 1.1.8m5.4-1-1.6.8.1-.6-1.1.8',
+  },
+  leafy: {
+    head: 'M15.2 13.2l-1.7-4.9m1 2.6-3.7-1.4m3.2.2 1.1-2M18 12.5l1.1-3.1 2.2-1M8.9 22.4h.2m13.7 0h.2',
+    body: 'M6 26.6q1.1-1.3 3.2-.8m13.6 0q2.1-.5 3.2.8M14.3 26q1.7 1 3.4 0',
+  },
+  cinder: {
+    head: 'M8.8 18.9l1.7 1.3-1 .1 1.9 1.1M23.2 18.9l-1.7 1.3 1 .1-1.9 1.1M15.3 18.2h.9',
+    body: 'M10.5 27.6q1-1 2.3-.3m6.4 0q1.3-.7 2.3.3',
+  },
+  hoot: {
+    head: 'M8.1 13.5q1.8-2.9 5.4-1.8m5 0q3.6-1.1 5.4 1.8M14.8 20.4l1.2.6 1.2-.6',
+    body: 'M12.3 25.9q.9 1 1.8 0m1 .3q.9 1.1 1.8 0m1-.3q.9 1 1.8 0',
+  },
+  byte: {
+    head: 'M10 10.2h9.4m1.3 0h1.5M7.9 12.7v2.7M23.8 17.5v1.2h-2',
+    body: 'M11.2 24.2v2.4h1.7M20.8 24.2v2.4h-1.7M12 29h1.8m4.4 0H20',
+  },
+  pebble: {
+    head: 'M19.9 15.2q1-2.6 3.4-2.8m1.1.1 1 .4M20.2 20h.1m1 .6h.1m5.1-.6h.1',
+    body: 'M4.5 19.1q1.5-5.2 7.9-7.2M10.4 17.4l3.1-2.3 3 2.2M5.2 20.2l3.3-1.6.7 3.2M11.5 22.9h4M5.7 26.7q.7-.7 1.7-.4m8.3.4q.7-.7 1.7-.4',
+  },
+  prickle: {
+    head: 'M13.2 14.5q1.1-2.6 3.5-2.7m-4 8.5 1.3.6-1 .4 1.9.7M24 20.5l-1 1 1.2.1',
+    body: 'M4.4 20.7l1-2.4 1 1.2m-.5-4 1.3-2.2.9 1.2m1.2-3.2 1.2-1.8 1.1 1.2M6.3 24l1-1.6.7 1',
+  },
+  luna: {
+    head: 'M8 17.6l2.2 1-1.6.3 2.2 1.4M24 17.6l-2.2 1 1.6.3-2.2 1.4M11 11.5l1.8-.8m6.4 0 1.8.8',
+    body: 'M10.7 28.5q1-1 2.2-.5m6.2 0q1.2-.5 2.2.5',
+  },
+  frost: {
+    head: 'M8.7 19l1.7 1-1 .4 1.6.7M23.3 19l-1.7 1 1 .4-1.6.7M16 10v2m-.8-.9h1.6',
+    body: 'M13 26.4l1.8 1.6.3-.7.9 1 .9-1 .3.7 1.8-1.6',
+  },
+  unicorn: {
+    head: 'M9.1 14.4q.6-2.4 2.1-3.1m-1 3.2q.5-1.6 1.6-2M21.4 19.2v1.2m-.6-.6H22',
+    body: 'M12 26.9q1.7 1.3 4 1.3t4-1.3',
+  },
+  dragon: {
+    head: 'M13 12l1.6 1.2 1.4-1.1 1.4 1.1L19 12M8.1 18.8l1 1 1-.6m11.8 0 1 .6 1-1M12 20.1q1.3-.9 2.5-.5',
+    body: 'M12.5 26.7q3.5 1.5 7 0M13.5 28.1q2.5 1 5 0',
+  },
+  hamster: {
+    head: 'M11.5 19.8l-5-1.3m4.6 2.2-4.4.2m5 .6-3.1 1M20.5 19.8l5-1.3m-4.6 2.2 4.4.2m-5 .6 3.1 1',
+    body: 'M12.2 26.6l.5 1.1.5-.4.6.8m6-1.5-.5 1.1-.5-.4-.6.8',
+  },
+  sloth: {
+    head: 'M8 14.8q1.4-3.1 4.6-3.1m-3.8 3.2 1.3-1.6M24 14.8q-1.4-3.1-4.6-3.1m3.8 3.2-1.3-1.6M14.8 19.3q.8-.6 1.6-.4',
+    body: 'M11.8 26.6l1.2 1.6.4-.9 1 1.3m5.8-2L19 28.2l-.4-.9-1 1.3',
+  },
+  capy: {
+    head: 'M8.3 13.4l1.4-1.1-.3.8 1.4-.8M23.7 13.4l-1.4-1.1.3.8-1.4-.8M11.2 20.7l-3 .4m3.5.6-2 .8m11.1-1.8 3 .4m-3.5.6 2 .8',
+    body: 'M9 27.4q1.7-1.7 4-.4m6 0q2.3-1.3 4 .4',
+  },
+  maple: {
+    head: 'M7.3 18.7l2.5 1.4-1.4.2 2.8 1.1m13.5-2.7-2.5 1.4 1.4.2-2.8 1.1',
+    body: 'M11.1 27.7q1.1-.9 2.3 0m5.2 0q1.2-.9 2.3 0',
+  },
+  ember: {
+    head: 'M12.7 12.5l1.4 1.1 1.9-1.1 1.9 1.1 1.4-1.1M9 19.5l1 1 .9-.8m10.2 0 .9.8 1-1',
+    body: 'M13 26q3 1.3 6 0m-5.3 1.5q2.3 1.1 4.6 0',
+  },
+  mochi: {
+    head: 'M7.4 14.2q.3-3.6 4.5-4.3m-3.6 4q.5-1.8 1.8-2.2M10.6 19.1q4.8-1.9 10.8 0M11.1 21.5h.1m1.1.6h.1m7.2 0h.1m1.1-.6h.1',
+    body: 'M9.3 29q1.4-1 3.2-.3m7 0q1.8-.7 3.2.3M14.5 26.8l1.5.8 1.5-.8',
+  },
+  nimbus: {
+    head: 'M13.6 11l1 1.3 1.4-.5 1.4.5 1-1.3M9.6 19.8v1.4m-.7-.7h1.4m12.1-.7v1.4m-.7-.7h1.4',
+    body: 'M13.6 25.8q2.4 1.6 4.8 0m-4.2 1.4q1.8 1.1 3.6 0',
+  },
+  sable: {
+    head: 'M8.5 19l1.6.8-1 .6 1.8.8M23.5 19l-1.6.8 1 .6-1.8.8M13.8 11l.4 1.1m3.6-1.1-.4 1.1',
+    body: 'M9.8 28.6q1.2-.9 2.8-.5m6.8 0q1.6-.4 2.8.5',
+  },
+  inky: {
+    head: 'M9 13.6q1.4-3.6 5.8-3.9m1.7-.1 1.2.1M8.4 15.3v.3M22 13l.3.4',
+    body: 'M6.4 27q1.2-1.4 3.6-.6m1.1 2.1q1.6-1.6 3.1-.6m3.6 0q1.5-1 3.1.6m1.1-2.1q2.4-.8 3.6.6',
+  },
+};
 
 export default function PetSurfaceRelief({ pet, layer, ink }) {
   const relief = RELIEF[pet];
@@ -226,7 +347,8 @@ export default function PetSurfaceRelief({ pet, layer, ink }) {
     {/* The painted key light. At portrait size the finish filter lights the
         head instead, and this softens into a highlight that drifts with breath. */}
     {head && <path className="pet-relief-light" d={relief.light} fill="#fff9ec" opacity=".55" />}
-    <Tufts relief={relief} head={head} ink={ink} />
+    <path className="pet-material" d={FINISH[pet][head ? 'head' : 'body']}
+      fill="none" stroke="#fff6df" strokeWidth=".36" strokeLinecap="round" strokeLinejoin="round" />
     {(head ? relief.headTexture : relief.texture) && <path d={head ? relief.headTexture : relief.texture} fill="none" stroke={ink} strokeWidth=".4" opacity=".65" />}
   </g>;
 }

@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import PetGround from "./PetGround.jsx";
+import PetSurfaceRelief from "./PetSurfaceRelief.jsx";
 import PetEyes from './PetEyes.jsx';
 import PetExpression from './PetExpression.jsx';
 import PetGrowthDetail from './PetGrowthDetail.jsx';
@@ -36,6 +37,7 @@ export default function Luna() {
      <path d="m16 8.3 1 2.3-1 1.1-1-1.1Z" fill="#b5c9e2"/>
      <path d="M17.4 9.3a1.5 1.5 0 1 0 .1 2.5 1.4 1.4 0 0 1-.1-2.5Z" fill="#f5d796"/>
      <path d="M9.3 12.7q1.6-.7 3 .1M19.7 12.8q1.4-.8 3-.1" fill="none" stroke="#cbd8ed" strokeWidth=".6" strokeLinecap="round"/>
+     <PetSurfaceRelief pet="luna" layer="head" ink="#8293b2" />
      <PetEyes pet="luna" left={12.1} right={19.9} y={16.2} rx={1.9} ry={2.05} ink={ink} iris="#81c9da"/>
      <path d="M8.6 19.4h.1m1 .5h.1m12.4 0h.1m1-.5h.1" stroke="#8496b4" strokeWidth=".6" strokeLinecap="round"/>
      <ellipse cx="16" cy="20.4" rx="3.1" ry="2.15" fill="#fffdf6"/>
@@ -45,6 +47,7 @@ export default function Luna() {
      <PetExpression pet="luna" left={12.1} right={19.9} y={16.2} rx={1.9} ry={2.05} mouthY={21} ink={ink}/>
      <PetGrowthDetail pet="luna"/>
     </g>
+    <PetSurfaceRelief pet="luna" layer="body" ink="#8293b2" />
     <g className="dg-pet-accessory"><path d="M10.6 24.5q5.4 1.6 10.8 0l.2 1.3q-5.6 1.7-11.2 0Z" fill="#2c3554" stroke={ink} strokeWidth=".45"/><path d="M10.9 25q5.1 1.3 10.2 0" fill="none" stroke="#93a6c8" strokeWidth=".35"/><circle cx="16" cy="26.5" r=".5" fill="none" stroke="#d8b776" strokeWidth=".4"/><path d="M16.8 26.8a1.4 1.4 0 1 0 .2 2.5 1.3 1.3 0 0 1-.2-2.5Z" fill="#f5d796" stroke="#aa844d" strokeWidth=".25"/></g>
    </g>
   </g>

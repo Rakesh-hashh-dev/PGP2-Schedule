@@ -1,5 +1,6 @@
+import { WrappedArt } from "./WrappedArt.jsx";
 import { useState } from "react";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BadgeCheck, Brain, Fingerprint, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BadgeCheck, Brain, Share2, Sparkles } from "lucide-react";
 
 function compact(value, suffix = "") {
   if (value == null) return "—";
@@ -17,14 +18,14 @@ function Delta({ metric }) {
   );
 }
 
-export function WrappedIdentity({ archetype, insights }) {
+export function WrappedIdentity({ archetype, insights, onShare }) {
   if (!archetype && !insights?.length) return null;
   return (
     <section className="wrapped-identity" aria-label="Your term pattern">
       {archetype && (
         <div className="wrapped-archetype">
-          <span className="wrapped-archetype-icon"><Fingerprint size={20} aria-hidden="true" /></span>
-          <div><span>Your term archetype</span><h2>{archetype.title}</h2><p>{archetype.description}</p></div>
+          <WrappedArt identity={archetype.id} />
+          <div><span>Your term archetype</span><h2>{archetype.title}</h2><p>{archetype.description}</p><button className="wrap-personal" onClick={onShare}><Share2 size={14} /> Share personality</button></div>
         </div>
       )}
       {!!insights?.length && (
@@ -66,6 +67,9 @@ export function WrappedComparison({ comparison, mode, onModeChange }) {
             <span>{metric.label}</span>
             <strong>{compact(metric.current, metric.unit)}</strong>
             <Delta metric={metric} />
+            {metric.previous > 0 && metric.unit !== "%" && metric.delta !== 0 && (
+              <small>{Math.abs(100 * metric.delta / metric.previous).toFixed(1)}% {metric.delta > 0 ? "more" : "less"}</small>
+            )}
             <small>{compact(metric.previous, metric.unit)} in {comparison.previousLabel}</small>
           </div>;
         })}

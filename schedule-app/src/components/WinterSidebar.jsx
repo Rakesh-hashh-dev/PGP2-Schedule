@@ -1,8 +1,9 @@
 // Desktop sidebar winter dressing (Full level only): settled powder on the brand
-// card, a snowy ledge on the profile card and a snowman standing in it. Static,
+// card, a snowy ledge on the profile card and a snowman standing in it. Decorative,
 // hidden from assistive tech, and it never takes a click. Grain positions are
 // hard-coded so every render is identical.
 import "../styles/winter-sidebar.css";
+import { useWinterVisibility } from "../hooks/useWinter.js";
 
 const CLASSIC_CAP = {
   w: 244,
@@ -88,9 +89,15 @@ function Pines() {
 }
 
 export function WinterSnowman() {
-  return <div className="wsb-perch" aria-hidden="true">
+  const ref = useWinterVisibility();
+  return <div ref={ref} className="wsb-perch" aria-hidden="true">
     <svg className="wsb-floor" viewBox="0 0 248 34" height="34" preserveAspectRatio="none" focusable="false">
       <Pines />
+      <g transform="translate(91 4)">
+        <path d="M3 3V1Q6 -4 9 1V3M0 6L6 2 12 6ZM1 17H11" stroke="#b88348" fill="#4b3545" strokeWidth="1.6" />
+        <rect className="wsb-lantern" x="2" y="6" width="8" height="10" rx="1" fill="#ffda82" stroke="#91612d" />
+        <path d="M6 9V14" stroke="#fff7bf" strokeWidth="2.5" />
+      </g>
       <Drift id="wsb-floor" {...FLOOR} />
       {/* small footprints wandering towards the snowman, and a dropped clump */}
       <path d="M143 15.6h1.6M149.5 17.6h1.6M156 15.4h1.6M162.5 17.2h1.6" stroke="#8aa2cd" strokeWidth="1.9" />
@@ -132,16 +139,20 @@ export function WinterSnowman() {
       <path d="M31.6 36.8h0M31.8 42h0" stroke="#fff" strokeWidth=".9" />
       {/* face */}
       <path d="M26.4 21.6h.8M37.2 21.6h.8" stroke="#f29aa6" strokeWidth="2.6" opacity=".6" />
+      <g className="wsb-eyes">
       <path d="M28.6 18.2h0M35.4 18.2h0" stroke="#1f2740" strokeWidth="2.8" />
       <path d="M28.1 17.7h0M34.9 17.7h0" stroke="#fff" strokeWidth=".9" />
+      </g>
       <path d="M28.6 23.4h0M30.2 24.5h0M32.1 24.9h0M34 24.6h0M35.6 23.7h0" stroke="#2b3450" strokeWidth="1.1" />
       <path d="M31.6 19.6C32.6 18.6 34.4 18.8 35.4 19.3L43.4 22.3Q43.6 23 42.8 23L33 22.3C31.4 22 30.8 20.5 31.6 19.6Z" fill="#f7953d" />
       <path d="M32.4 22L42.8 23C39 23.7 34.6 23.3 32.4 22Z" fill="#c05a1e" />
       <path d="M34.6 19.6 34.2 20.9M37.2 20.5 36.9 21.6M39.6 21.4 39.4 22.2" stroke="#c96a24" strokeWidth=".6" />
       {/* knitted muffler: shadow, fringed tail, ribbed wrap and its fold */}
       <path d="M24 29.4C28 33.8 36 34 40.6 29.6C39.6 33 36.4 34.4 32.2 34.4C28.4 34.4 25.4 32.8 24 29.4Z" fill="#5a73a4" opacity=".45" />
+      <g className="wsb-tail">
       <path d="M26 30C24.4 34 23.4 37 22.4 40.4L28 41.8C28.8 38.4 29.6 35.2 30.8 32Z" fill="#4f83b6" />
       <path d="M25 34.2 29.6 35.4M24 37.2 28.8 38.4M23.2 40.6 22.6 43M24.8 41 24.4 43.4M26.4 41.4 26.2 43.6M27.8 41.8 27.8 43.6" stroke="#3f6d9d" strokeWidth=".9" />
+      </g>
       <path d="M23.8 25.6C27.5 28.4 36.5 28.6 40.4 25.4C42.2 26.8 42.2 29.8 40.2 31C35.8 33.8 28 33.8 23.8 31C22 29.6 22.2 27 23.8 25.6Z" fill="#5b8fc2" />
       <path d="M26.4 27.8 25.4 31.6M29.4 28.6 28.6 32.6M32.6 28.8 32 33M35.8 28.6 35.4 32.6M38.8 27.6 38.6 31.4" stroke="#4474a6" strokeWidth="1" />
       <path d="M24.6 26.8C28.6 29.2 35.8 29.4 39.8 26.6M23.6 29.8C28 32.4 36 32.4 40.6 29.6" fill="none" stroke="#a9cdef" strokeWidth=".8" />

@@ -17,6 +17,48 @@ describe("live calendar endpoint", () => {
     expect(calendarEvents(payload, { courses: "CRM,ECOM", sections: "ECOM:A", exams: "0" })).toHaveLength(1);
   });
 
+  it("shows a moved session with the other section, and ignores malformed moves", () => {
+    const rows = ["A", "B"].flatMap(section => ["5 (Prof. X)", "6 (Prof. X)"].map((session, i) => (
+      { date: `2027-01-0${6 + i}`, code: "SA", name: "SA", section, session, start: section === "A" ? "10:00" : "14:30", end: section === "A" ? "11:30" : "16:00", type: "class" })));
+    const query = { courses: "SA", sections: "SA:A", reminder: "0" };
+    const starts = moves => calendarEvents({ CLASSES: rows }, { ...query, moves }).map(e => e.start);
+    expect(starts("SA:5:B")).toEqual(["14:30", "10:00"]);
+    for (const bad of ["", "SA:5:A", "SA:5:C", "SA:x:B", "FRM:5:B", "SA:99:B", "SA:5:B:z"]) expect(starts(bad), bad).toEqual(["10:00", "10:00"]);
+    const ics = buildCalendar(calendarEvents({ CLASSES: rows }, { ...query, moves: "SA:5:B" }), query);
+    expect(ics).toContain("UID:20270106-SA-143000-B@termflow.tech");
+    expect(ics).toContain("DESCRIPTION:Section B");
+    expect(validCalendarQuery({ ...query, moves: "SA:5:B" })).toBe(true);
+    expect(validCalendarQuery({ ...query, moves: "x".repeat(1300) })).toBe(false);
+  });
+
+  it("adds attendance links to classes only, filed under the student's own section", () => {
+    const rows = [
+      { date: "2027-01-06", code: "SA", name: "SA", section: "A", session: "5 (Prof. X)", start: "10:00", end: "11:30", type: "class" },
+      { date: "2027-01-06", code: "SA", name: "SA", section: "B", session: "5 (Prof. X)", start: "14:30", end: "16:00", type: "class" },
+      { date: "2027-02-01", code: "SA", name: "SA", section: "A", session: "MID TERM", start: "10:00", end: "11:30", type: "class" },
+    ];
+    const query = { courses: "SA", sections: "SA:A", moves: "SA:5:B", reminder: "0" };
+    const links = { registroUrl: "https://registro.test/a" };
+    const ics = buildCalendar(calendarEvents({ CLASSES: rows }, query), query, links);
+    expect(ics.match(/Mark attendance/g)).toHaveLength(1);
+    expect(ics).toContain("DESCRIPTION:Section B\\n\\nMark attendance: https://pgp2.termflow.tech/?view=attendance&attend=2027-01-06_14%3A30_SA_A\\nOfficial record (Registro): https://registro.test/a");
+    expect(buildCalendar(calendarEvents({ CLASSES: rows }, query), query)).not.toContain("attend=");
+  });
+
+  it("follows the admin attendance switches", async () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://supabase.invalid");
+    vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
+    const body = async flags => {
+      vi.stubGlobal("fetch", async url => Response.json(new URL(url).hostname === "script.google.com" ? { CLASSES: [event()] } : [{ flags }]));
+      const get = requestResponse();
+      await handler(get.request, get.response);
+      return get.response.send.mock.calls[0][0];
+    };
+    expect(await body({})).toMatch(/attend=2026-10-01_10%3A00_CRM_A\\nOfficial record \(Registro\): https:\/\/registro/);
+    expect(await body({ enableRegistroSync: false })).not.toContain("Registro");
+    expect(await body({ enableAttendance: false })).not.toContain("Mark attendance");
+  });
+
   it("creates a valid calendar with a reminder", () => {
     const ics = buildCalendar(payload.CLASSES.slice(0, 1), { reminder: "30" });
     expect(ics).toContain("BEGIN:VCALENDAR");

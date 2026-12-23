@@ -91,6 +91,7 @@ export default function WrappedDetailModal({ detail, onClose }) {
 
   useEffect(() => {
     if (!detail) return undefined;
+    const origin = document.activeElement;
     const oldOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const timer = setTimeout(() => closeRef.current?.focus(), 0);
@@ -108,6 +109,7 @@ export default function WrappedDetailModal({ detail, onClose }) {
     return () => {
       clearTimeout(timer);
       document.body.style.overflow = oldOverflow;
+      origin?.focus();
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [detail, closeModal]);

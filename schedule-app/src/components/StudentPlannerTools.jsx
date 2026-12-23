@@ -8,6 +8,7 @@ import {
   calendarSubscriptionUrl, careerSummary, offlineInventory, readToolkitValue,
   upcomingStudySessions, writeToolkitValue,
 } from "../lib/studentToolkit.js";
+import { saveCalendarPrefs } from "../lib/calendarSubscribe.js";
 import "../styles/student-toolkit.css";
 
 const STAGES = ["interested", "applying", "applied", "shortlisted", "interview", "offered", "rejected", "withdrawn"];
@@ -68,19 +69,19 @@ export function CareerPlanner({ onNavigate }) {
   </div>;
 }
 
-export function SmartCalendar({ enrolled = {} }) {
+export function SmartCalendar({ enrolled = {}, moves = [] }) {
   const codes = Object.keys(enrolled);
   const [prefs, setPrefs] = useState(() => ({ ...DEFAULT_CALENDAR_PREFS, selectedCodes: codes, ...readToolkitValue(TOOLKIT_KEYS.calendar, {}) }));
   const [copied, setCopied] = useState(false);
   const save = change => { const next = { ...prefs, ...change }; setPrefs(next); writeToolkitValue(TOOLKIT_KEYS.calendar, next); };
-  const url = calendarSubscriptionUrl(typeof location === "undefined" ? "https://pgp2.termflow.tech" : location.origin, enrolled, prefs);
+  const url = calendarSubscriptionUrl(typeof location === "undefined" ? "https://pgp2.termflow.tech" : location.origin, enrolled, { ...prefs, moves });
   const webcal = url.replace(/^https?:/, "webcal:");
   const copy = async () => { await navigator.clipboard.writeText(webcal); setCopied(true); setTimeout(() => setCopied(false), 1800); };
   const toggleCode = code => save({ selectedCodes: prefs.selectedCodes.includes(code) ? prefs.selectedCodes.filter(value => value !== code) : [...prefs.selectedCodes, code] });
   return <div className="toolkit-stack">
     <section className="toolkit-card toolkit-calendar-hero">
       <div className="toolkit-card-head"><div><span>LIVE CALENDAR</span><h2>Subscribe once, receive timetable updates</h2><p>The feed contains course and section preferences, but no name or email.</p></div><CalendarSync size={22} /></div>
-      <div className="toolkit-calendar-actions"><a className="toolkit-primary" href={webcal}><Link2 size={15} /> Subscribe</a><button onClick={copy}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy link"}</button></div>
+      <div className="toolkit-calendar-actions"><a className="toolkit-primary" href={webcal} onClick={() => saveCalendarPrefs({ subscribedAt: Date.now(), subscribedMoves: new URL(url).searchParams.get("moves") || "" })}><Link2 size={15} /> Subscribe</a><button onClick={copy}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copied" : "Copy link"}</button></div>
       <code className="toolkit-url">{webcal}</code>
     </section>
     <section className="toolkit-card">
