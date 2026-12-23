@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase.js';
 import { isMaintenanceActive } from '../lib/maintenanceGate.js';
 import { myAdminRole } from '../lib/adminRoles.js';
 import { watchAdminRole } from '../lib/adminRoleWatcher.js';
+import { useWinter } from '../hooks/useWinter.js';
+import { getSpecialDay } from '../lib/datetime.js';
 import Pgp1Welcome from './Pgp1Welcome.jsx';
 
 export default function Pgp1Workspace({ user, signOut, accountPreview = false, onExitPreview, renderExplore, children }) {
@@ -12,6 +14,21 @@ export default function Pgp1Workspace({ user, signOut, accountPreview = false, o
   const [adminRole, setAdminRole] = useState(null);
   const [surface, setSurface] = useState('welcome');
   const [bidflowFrom, setBidflowFrom] = useState('welcome');
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  // Same account key as the explored app, so one choice covers every PGP1 screen.
+  const specialDay = access.flags?.features?.specialDayTheme !== false ? getSpecialDay(now) : null;
+  const winter = useWinter(user.id, now, access.flags, specialDay);
+  // The explored app (and the admin workspace) colour the page themselves.
+  const ownsPage = surface !== 'explore' && (!adminRole || accountPreview);
+  useEffect(() => {
+    if (!ownsPage || !winter.enabled) return undefined;
+    document.body.classList.add('theme-winter');
+    return () => document.body.classList.remove('theme-winter');
+  }, [ownsPage, winter.enabled]);
 
   useEffect(() => {
     document.body.classList.add('premium-mode');
@@ -57,6 +74,6 @@ export default function Pgp1Workspace({ user, signOut, accountPreview = false, o
     onBack={() => setSurface(bidflowFrom)} backLabel={bidflowFrom === 'explore' ? 'Back to app' : 'Back to welcome'}
     onSwitchWorkspace={onExitPreview} onSignOut={signOut} />;
   if (surface === 'explore') return renderExplore({ flags: access.flags, accountPreview, onOpenBidFlow: openBidFlow, onBack: () => setSurface('welcome'), onSwitchWorkspace: onExitPreview });
-  return <Pgp1Welcome user={user} accountPreview={accountPreview} onOpenBidFlow={openBidFlow}
+  return <Pgp1Welcome user={user} winter={winter} motion={access.flags?.greetingPets?.motion !== false} now={now} accountPreview={accountPreview} onOpenBidFlow={openBidFlow}
     onExplore={() => setSurface('explore')} onSwitchWorkspace={onExitPreview} signOut={signOut} />;
 }

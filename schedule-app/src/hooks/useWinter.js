@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { readWinterFlags, readWinterPrefs, saveWinterFlags, saveWinterPrefs, winterCampaign, winterStorageKey } from '../lib/winter.js';
 
-export function useWinter(userId, now, liveFlags, specialDay) {
+// Local preview only (dropped from production builds): ?winterDay=2026-12-24
+const previewDay = import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('winterDay') : null;
+
+export function useWinter(userId, realNow, liveFlags, specialDay) {
+  const now = previewDay ? new Date(`${previewDay}T12:00:00+05:30`) : realNow;
   // Admin flags arrive after first paint, and not at all offline. Until then use
   // the last ones seen, so a switched-off season never flashes up.
   const [cachedFlags] = useState(readWinterFlags);

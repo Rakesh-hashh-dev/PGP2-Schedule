@@ -4,6 +4,7 @@
 .whs-hero{margin-top:14px}
 .whs-hero>.hero{margin-top:0}
 .whs-social{--whs-corner:24px}
+.whs-pgp1{--whs-corner:var(--tf-surface-radius,18px)}
 .whs-cap,.whs-ground{position:absolute;overflow:hidden;pointer-events:none;user-select:none;z-index:1}
 .whs-cap{left:-1px;right:-1px;top:-5px;height:46px;border-radius:calc(var(--whs-corner) + 3px) calc(var(--whs-corner) + 3px) 0 0}
 .whs-cap svg,.whs-ground svg{display:block}
@@ -14,12 +15,12 @@
 .whs-back{fill:#8ca4cb}
 .whs-cast{fill:#050a18;opacity:.3}
 /* White snow on a white card needs its shape from shade, so go bluer and deeper. */
-html:not([data-theme="dark"]) .whs-social .whs-mid{stop-color:#e3edfb}
-html:not([data-theme="dark"]) .whs-social .whs-low{stop-color:#94b3df}
-html:not([data-theme="dark"]) .whs-social .whs-back{fill:#7397cc}
-html:not([data-theme="dark"]) .whs-social .whs-cast{fill:#3d5f96;opacity:.22}
-html:not([data-theme="dark"]) .whs-social .whs-front{stroke:#b4cbea;stroke-width:.7}
-html:not([data-theme="dark"]) .whs-social .whs-drift .whs-front{stroke:none}
+html:not([data-theme="dark"]) :is(.whs-social,.whs-pgp1) .whs-mid{stop-color:#e3edfb}
+html:not([data-theme="dark"]) :is(.whs-social,.whs-pgp1) .whs-low{stop-color:#94b3df}
+html:not([data-theme="dark"]) :is(.whs-social,.whs-pgp1) .whs-back{fill:#7397cc}
+html:not([data-theme="dark"]) :is(.whs-social,.whs-pgp1) .whs-cast{fill:#3d5f96;opacity:.22}
+html:not([data-theme="dark"]) :is(.whs-social,.whs-pgp1) .whs-front{stroke:#b4cbea;stroke-width:.7}
+html:not([data-theme="dark"]) :is(.whs-social,.whs-pgp1) .whs-drift .whs-front{stroke:none}
 /* The pines need the empty corner of the "Up next" card; other cards skip them. */
 .whs-wrap:not(:has(>.hero-upnext)) .whs-trees{display:none}
 @media(width<1367px){.mobile-ui-v2 .whs-hero{--whs-corner:18px}}

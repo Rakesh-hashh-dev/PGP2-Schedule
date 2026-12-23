@@ -30,13 +30,13 @@ export function WinterMenu({ winter, variant }) {
 }
 
 /** Shown on Today until answered once, so turning it off never needs a hunt. */
-export function WinterIntro({ winter }) {
+export function WinterIntro({ winter, where = 'in the menu' }) {
   if (!winter.full || winter.prefs.seen) return null;
   // The note disappears once answered; move focus on to the page so keyboard and
   // screen-reader users aren't dropped back at the top.
   const answer = act => () => { act(); document.getElementById('main-content')?.focus({ preventScroll: true }); };
   return <section className="winter-intro" aria-label="Winter theme">
-    <span><Snowflake size={15} aria-hidden="true" /> Winter theme is on. You can change it later in the menu.</span>
+    <span><Snowflake size={15} aria-hidden="true" /> Winter theme is on. You can change it later {where}.</span>
     <span className="winter-intro-actions">
       <button type="button" onClick={answer(winter.dismissIntro)}>Keep it</button>
       <button type="button" onClick={answer(() => winter.setLevel('colours'))}>Colours only</button>

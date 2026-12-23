@@ -100,8 +100,8 @@ export default function BidFlowPage({ userId, studentName, timetable, onApply, o
             <CatalogTime label="Published" value={catalog.publishedAt} />
             <CatalogTime label="Last checked" value={catalog.checkedAt} />
           </div>
-          <button className="bf-quiet" type="button" onClick={() => void refreshControls()} disabled={catalog.status === 'checking'}>
-            <RefreshCw size={15} aria-hidden="true" /> Check for updates
+          <button className="bf-quiet" type="button" onClick={() => void refreshControls()} disabled={catalog.status === 'checking'} aria-label="Check for updates" title="Check for updates">
+            <RefreshCw size={15} aria-hidden="true" /> Check
           </button>
         </section>}
         timetable={timetable} onApply={onApply} onClose={onBack} studentName={studentName} />

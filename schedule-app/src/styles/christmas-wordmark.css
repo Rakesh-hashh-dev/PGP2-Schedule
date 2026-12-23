@@ -1,0 +1,8 @@
+.xw { display: inline-flex; align-items: baseline; white-space: nowrap; }
+/* The ring sits on the baseline at about the height of an "o"; the bow rises above it. */
+.xw-o { flex: none; width: 1.06em; height: 1.106em; margin: -.5em .015em -.2em .045em; overflow: visible; }
+/* The phone title clips long page names, which would shave the bow. */
+.brand-name:has(.xw) { overflow: visible !important; }
+@media (forced-colors: active) { .xw-o { forced-color-adjust: none; } }
+/* The sidebar clips this column only to hide it while collapsed. */
+.sidebar:not(.collapsed) .sb-brand-text:has(.xw) { overflow: visible; }

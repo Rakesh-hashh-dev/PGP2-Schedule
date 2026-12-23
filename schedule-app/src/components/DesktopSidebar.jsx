@@ -6,7 +6,7 @@ import { useAppControls } from '../lib/appControls.js';
 // `renderSbAvatarWrap`/`renderSbUtilStrip` stay as render-prop functions from
 // App.jsx since they close over a large amount of profile/sync/admin state
 // that isn't worth prop-drilling separately.
-import { Fragment, useState, useLayoutEffect, useRef } from "react";
+import { Fragment, Suspense, lazy, useState, useLayoutEffect, useRef } from "react";
 import {
   Search, ChevronDown, ExternalLink, Shield, ChevronsRight, ChevronsLeft, CloudOff, Pin, SlidersHorizontal,
   Check, X, ArrowUp, ArrowDown,
@@ -27,6 +27,9 @@ import { NAV_GROUPS, itemsForGroup, badgeLabel } from "../lib/navItems.js";
 import { SIDEBAR_PINS_KEY, SIDEBAR_COMPACT_KEY, MAX_SIDEBAR_PINS, normalizeSidebarPins, toggleSidebarPin } from "../lib/sidebarPreferences.js";
 import "../styles/sidebar-enhancements.css";
 
+// Two days a year, so the art stays out of the main bundle.
+const ChristmasWordmark = lazy(() => import("./ChristmasWordmark.jsx").catch(() => ({ default: () => "TermFlow" })));
+
 export default function DesktopSidebar({
   sbCollapsed, sbStyle, specialDay, termLabel, termProgressPct, termWeekInfo,
   termSwitcherEl, isOffline, setCmdOpen, isMac, view, showSbTip, hideSbTip,
@@ -35,7 +38,7 @@ export default function DesktopSidebar({
   showSbTools, wrappedActive, companionEnabled, setSbToolsOpen,
   setMessMenuOpen, activeQuickLinks, showAdminUI, renderSbUtilStrip,
   renderSbAvatarWrap, syncing, scheduleStatus = { label: "Saved timetable", live: false }, toggleSidebar, isTablet,
-  tabletControls = false, tabletSidebarOpen = false, onCloseTabletSidebar, snow = false,
+  tabletControls = false, tabletSidebarOpen = false, onCloseTabletSidebar, snow = false, christmas = false,
 }) {
   const { payload: appControls } = useAppControls();
   const sidebarRef = useRef(null);
@@ -168,7 +171,7 @@ export default function DesktopSidebar({
         <div className="sb-brand-mark" aria-hidden="true" />
         <div className="logo"><img src="/termflow-icon.svg" alt="TermFlow" width={20} height={20} /></div>
         <div className="sb-brand-text">
-          <div className="sb-brand-name">TermFlow {specialDay && <IndiaFlagIcon size={12} className="sb-brand-flag" />}</div>
+          <div className="sb-brand-name">{christmas ? <Suspense fallback="TermFlow"><ChristmasWordmark /></Suspense> : "TermFlow"} {specialDay && <IndiaFlagIcon size={12} className="sb-brand-flag" />}</div>
           <div className="sb-brand-sub">
             <div>IIM Sambalpur</div>
             <div className="sb-brand-date">{termLabel}</div>

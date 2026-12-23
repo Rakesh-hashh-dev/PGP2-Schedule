@@ -86,6 +86,7 @@ const DiwaliFireworks = lazy(() => import("./components/DiwaliFireworks.jsx").ca
 // Decoration must never take the app down: a chunk that fails to load is skipped.
 const WinterAmbience = lazy(() => import("./components/WinterAmbience.jsx").catch(() => ({ default: () => null })));
 const DiwaliAmbience = lazy(() => import("./components/DiwaliAmbience.jsx"));
+const ChristmasWordmark = lazy(() => import("./components/ChristmasWordmark.jsx").catch(() => ({ default: () => "TermFlow" })));
 const NewYearCelebration = lazy(() => import("./components/NewYearCelebration.jsx").catch(() => ({ default: () => null })));
 const LeavePlanner = lazy(() => import("./components/LeavePlanner.jsx"));
 const FriendsPanel = lazy(() => import("./components/FriendsPanel.jsx"));
@@ -2830,6 +2831,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     .map(q => ({ ...q, url: safeUrl(q.url) }))
     .filter(q => q.url);
 
+  const christmasLogo = winter.full && winter.campaign.occasion === "christmas";
   const mobileV2Title = mobileV2MoreOpen ? "More"
     : view === "today" || view === "tomorrow" ? "TermFlow"
       : view === "week" || view === "fullSchedule" ? "Schedule"
@@ -3419,6 +3421,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
         scheduleStatus={scheduleStatus} isTablet={isTablet} sidebarCollapsed={sidebarCollapsed} toggleSidebar={toggleSidebar}
         tabletControls={isTablet} tabletSidebarOpen={tabletSidebarOpen} onCloseTabletSidebar={closeTabletSidebar}
         snow={winter.full}
+        christmas={christmasLogo}
       />
 
       <SbFloatTip />
@@ -3429,8 +3432,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
             <div className="logo"><img src="/termflow-icon.svg" alt="TermFlow" width={22} height={22} /></div>
             <div>
               <div className="brand-name">
-                <span className="mobile-v1-only">TermFlow</span>
-                <span className="mobile-v2-only">{mobileV2Title}</span>
+                <span className="mobile-v1-only">{christmasLogo ? <Suspense fallback="TermFlow"><ChristmasWordmark /></Suspense> : "TermFlow"}</span>
+                <span className="mobile-v2-only">{christmasLogo && mobileV2Title === "TermFlow" ? <Suspense fallback="TermFlow"><ChristmasWordmark /></Suspense> : mobileV2Title}</span>
               </div>
               <div className="brand-sub">
                 <span className="mobile-v1-only">IIM Sambalpur · {termLabel}</span>

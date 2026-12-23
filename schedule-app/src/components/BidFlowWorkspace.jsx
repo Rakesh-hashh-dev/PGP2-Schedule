@@ -3,6 +3,7 @@ import { X, Search, Layers, Check, Plus, ArrowLeftRight, Download, FileText, Boo
 import { addCredits, availablePlan, bidflowMilestones, bidflowSpecializations, bidflowTimetableReview, creditStatus, formatCredits, generateBidFlowCsv, loadBidflowWorkspace, officialCourseCode, summarizeBidflowPlan, swapBidflowChoices, termDisplayLabel, termKey } from '../lib/bidflowPlan.js';
 import { bidflowCatalog, reconcileBidflowPlan } from '../lib/bidflowCatalog.js';
 import BidFlowPlanList from './BidFlowPlanList.jsx';
+import BidFlowTermRings from './BidFlowTermRings.jsx';
 import BidFlowPlanSummary from './BidFlowPlanSummary.jsx';
 import BidFlowSavedPlans from './BidFlowSavedPlans.jsx';
 import BidFlowTimetableReview from './BidFlowTimetableReview.jsx';
@@ -253,14 +254,18 @@ export default function BidFlowWorkspace({ onClose, config, storageKey, accountI
   return <>
     <header className="bf-heading">
       <div className="bf-brand"><Layers aria-hidden="true" size={22} /></div>
-      <div>
+      <div className="bf-heading-title">
         <Heading>BidFlow</Heading>
         <p>{preview ? 'Student preview' : 'Elective planner'}{!catalogNotice && ' · ' + cohort}</p>
       </div>
       {preview && <button type="button" className="bf-icon bf-close" onClick={onClose} aria-label="Close BidFlow"><X size={20} /></button>}
+      {!preview && <>
+        <span className="bf-heading-art" aria-hidden="true" />
+        {!catalogNotice && <BidFlowTermRings termSummary={termSummary} />}
+        {catalogStatus}
+      </>}
     </header>
 
-    {catalogStatus}
     {milestones.length > 0 && <ul className="bf-catalog-milestones" aria-label="BidFlow milestones">
       {milestones.map(({ id, label, date }) => <li key={id}><span>{label}</span><time dateTime={date}>
         {new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))}
