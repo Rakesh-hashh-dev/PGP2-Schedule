@@ -22,9 +22,10 @@ export default function BidFlowBackup({ accountId, cycle, workspace, onRestore }
       setBackup(data);
       setMessage(success);
     } catch (failure) {
-      if (failure.code === '40001') setBackup(undefined);
+      const changedElsewhere = failure.code === 'PT409';
+      if (changedElsewhere) setBackup(undefined);
       setError(true);
-      setMessage(failure.code === '40001' ? 'The account backup changed. Check it again before replacing it.'
+      setMessage(changedElsewhere ? 'The account backup changed. Check it again before replacing it.'
         : 'The account backup is unavailable. Your plans can still be edited on this device.');
     } finally {
       setBusy(false);
