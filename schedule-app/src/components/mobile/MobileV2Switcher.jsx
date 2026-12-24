@@ -19,9 +19,12 @@ export default function MobileV2Switcher({ view, examsEnabled, onNavigate }) {
     return null;
   }
 
+  items = items.filter(([id]) => navVisible(id, payload.navigation));
+  const active = items.findIndex(([id]) => id === view);
+
   return (
-    <div className="mobile-v2-switcher" role="tablist" aria-label={label}>
-      {items.filter(([id]) => navVisible(id, payload.navigation)).map(([id, text]) => (
+    <div className="mobile-v2-switcher" role="tablist" aria-label={label} data-active={active} data-count={items.length}>
+      {items.map(([id, text]) => (
         <button
           type="button"
           key={id}

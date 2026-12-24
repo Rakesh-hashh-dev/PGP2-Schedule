@@ -1,22 +1,23 @@
-import AdminDiwaliControls from './AdminDiwaliControls.jsx';
-import AdminWinterControls from './AdminWinterControls.jsx';
+import { missingRpc } from "../lib/feedbackInbox.js";
+import AdminDiwaliControlsPanel from './AdminDiwaliControls.jsx';
+import AdminWinterControlsPanel from './AdminWinterControls.jsx';
 import { diwaliDecorEnabled } from '../../supabase/functions/_shared/diwali.js';
 import { istDate } from "../lib/messControls.js";
-import AdminMessControls from './AdminMessControls.jsx';
-import AdminTermRollover from './AdminTermRollover.jsx';
-import AdminBidFlowControls from './AdminBidFlowControls.jsx';
-import AdminNavigationControls from './AdminNavigationControls.jsx';
-import AdminDashboardDefaults from './AdminDashboardDefaults.jsx';
-import AdminStudentNotes from './AdminStudentNotes.jsx';
+import AdminMessControlsPanel from './AdminMessControls.jsx';
+import AdminTermRolloverPanel from './AdminTermRollover.jsx';
+import AdminBidFlowControlsPanel from './AdminBidFlowControls.jsx';
+import AdminNavigationControlsPanel from './AdminNavigationControls.jsx';
+import AdminDashboardDefaultsPanel from './AdminDashboardDefaults.jsx';
+import AdminStudentNotesPanel from './AdminStudentNotes.jsx';
 import AdminPublishWorkspace from './AdminPublishWorkspace.jsx';
-import AdminScheduledPublications from './AdminScheduledPublications.jsx';
-import AdminDraftRecovery from './AdminDraftRecovery.jsx';
-import AdminModerationQueue from './AdminModerationQueue.jsx';
-import AdminMediaManager from './AdminMediaManager.jsx';
-import AdminNotificationDiagnostics from './AdminNotificationDiagnostics.jsx';
-import AdminHistoryExplorer from './AdminHistoryExplorer.jsx';
-import AdminStudentSupport from './AdminStudentSupport.jsx';
-import AdminWorkspaceShortcuts from './AdminWorkspaceShortcuts.jsx';
+import AdminScheduledPublicationsPanel from './AdminScheduledPublications.jsx';
+import AdminDraftRecoveryPanel from './AdminDraftRecovery.jsx';
+import AdminModerationQueuePanel from './AdminModerationQueue.jsx';
+import AdminMediaManagerPanel from './AdminMediaManager.jsx';
+import AdminNotificationDiagnosticsPanel from './AdminNotificationDiagnostics.jsx';
+import AdminHistoryExplorerPanel from './AdminHistoryExplorer.jsx';
+import AdminStudentSupportPanel from './AdminStudentSupport.jsx';
+import AdminWorkspaceShortcutsPanel from './AdminWorkspaceShortcuts.jsx';
 import { availableAdminCommands, adminCommandDate } from '../lib/adminCommands.js';
 import { csvCell } from '../lib/adminOperationalSearch.js';
 import { mergePublishedDomain } from '../lib/adminPublication.js';
@@ -67,18 +68,22 @@ function editOverrideKey(cls, section, ident = classIdent(cls)) {
 }
 import AdminCommandPalette from "./AdminCommandPalette";
 import ActiveUsersTodayPanel from "./ActiveUsersTodayPanel.jsx";
-import FeedbackFlashScheduler from "./FeedbackFlashScheduler.jsx";
-import FeedbackResponseTracking from "./FeedbackResponseTracking.jsx";
-import PushDeliveryDiagnostics from "./PushDeliveryDiagnostics.jsx";
-import ConfigHistoryPanel from "./ConfigHistoryPanel.jsx";
+import FeedbackFlashSchedulerPanel from "./FeedbackFlashScheduler.jsx";
+import FeedbackResponseTrackingPanel from "./FeedbackResponseTracking.jsx";
+import PushDeliveryDiagnosticsPanel from "./PushDeliveryDiagnostics.jsx";
+import ConfigHistoryPanelPanel from "./ConfigHistoryPanel.jsx";
 import SystemSectionNav from "./SystemSectionNav.jsx";
-import CompanionAdmin from "./CompanionAdmin.jsx";
+import CompanionAdminPanel from "./CompanionAdmin.jsx";
 import { stageConfigSnapshot } from "../lib/configHistory.js";
 import { WhatsNewPill, WhatsNewModal } from "./WhatsNew.jsx";
 import { PETS, getPetByKey } from "./greetingPets.jsx";
 import { SERVER_LEVEL_CAP } from "../lib/pet.js";
 import { buildBroadcastAudience, feedbackState, previewScheduleChange, previewStagedScheduleChanges } from "../lib/adminWorkflow.js";
-import { AdoptionTrends, AttendanceRisk, BroadcastAudienceBuilder, ChangeTimeline, IncidentCenter, ScheduleImpactWeek, SupportQueue, DataQualityMonitor, ScheduleChangePreview, FeedbackTriage, HandoffNotes } from "./AdminWorkflowPanels.jsx";
+import * as WorkflowPanels from "./AdminWorkflowPanels.jsx";
+import guardCard from "./AdminCardBoundary.jsx";
+import { moveToSection } from "../lib/sections.js";
+import { updateStudentCourses, withoutCourseKey } from "../lib/adminProfiles.js";
+import "../styles/admin-responsive.css";
 
 // Render-stable "now" captured at module load — used for relative-time math in
 // render (inactivity windows, cron staleness) without an impure Date.now() call.
@@ -192,6 +197,42 @@ const DATABASE_TABLES = [
 
 import PushPreview from "./PushPreview.jsx";
 import { pushImage } from "../../supabase/functions/_shared/pushPresentation.ts";
+
+// Each panel gets its own error boundary, so one bad response shows a small
+// error card in its place instead of replacing the whole admin page.
+const { BroadcastAudienceBuilder, ScheduleChangePreview } = WorkflowPanels;
+const AdoptionTrends = guardCard(WorkflowPanels.AdoptionTrends, "Adoption trends", "insights");
+const AttendanceRisk = guardCard(WorkflowPanels.AttendanceRisk, "Attendance coverage");
+const ChangeTimeline = guardCard(WorkflowPanels.ChangeTimeline, "Change timeline");
+const IncidentCenter = guardCard(WorkflowPanels.IncidentCenter, "Incident center", "overview");
+const ScheduleImpactWeek = guardCard(WorkflowPanels.ScheduleImpactWeek, "Next seven days", "schedule");
+const SupportQueue = guardCard(WorkflowPanels.SupportQueue, "Student support queue", "users");
+const DataQualityMonitor = guardCard(WorkflowPanels.DataQualityMonitor, "Data quality monitor", "schedule");
+const FeedbackTriage = guardCard(WorkflowPanels.FeedbackTriage, "Feedback triage", "users");
+const HandoffNotes = guardCard(WorkflowPanels.HandoffNotes, "Handoff notes", "overview");
+const AdminDiwaliControls = guardCard(AdminDiwaliControlsPanel, "Diwali celebration", "system");
+const AdminWinterControls = guardCard(AdminWinterControlsPanel, "Winter theme", "system");
+const AdminMessControls = guardCard(AdminMessControlsPanel, "Mess menu controls", "schedule");
+const AdminTermRollover = guardCard(AdminTermRolloverPanel, "Term rollover", "system");
+const AdminBidFlowControls = guardCard(AdminBidFlowControlsPanel, "BidFlow catalog", "schedule");
+const AdminNavigationControls = guardCard(AdminNavigationControlsPanel, "Navigation menu", "system");
+const AdminDashboardDefaults = guardCard(AdminDashboardDefaultsPanel, "Student dashboard defaults", "system");
+const AdminStudentNotes = guardCard(AdminStudentNotesPanel, "Private admin notes");
+const AdminScheduledPublications = guardCard(AdminScheduledPublicationsPanel, "Scheduled publications", "system");
+const AdminDraftRecovery = guardCard(AdminDraftRecoveryPanel, "Private drafts");
+const AdminModerationQueue = guardCard(AdminModerationQueuePanel, "Reported content", "moderation");
+const AdminMediaManager = guardCard(AdminMediaManagerPanel, "Media manager", "database");
+const AdminNotificationDiagnostics = guardCard(AdminNotificationDiagnosticsPanel, "Notification diagnostics", "insights");
+const AdminHistoryExplorer = guardCard(AdminHistoryExplorerPanel, "Record search", "database");
+const AdminStudentSupport = guardCard(AdminStudentSupportPanel, "Student support");
+const AdminWorkspaceShortcuts = guardCard(AdminWorkspaceShortcutsPanel, "Your shortcuts");
+const FeedbackFlashScheduler = guardCard(FeedbackFlashSchedulerPanel, "Feedback flash scheduler", "broadcast");
+const FeedbackResponseTracking = guardCard(FeedbackResponseTrackingPanel, "Response tracking", "users");
+const PushDeliveryDiagnostics = guardCard(PushDeliveryDiagnosticsPanel, "Push delivery");
+const ConfigHistoryPanel = guardCard(ConfigHistoryPanelPanel, "Configuration history", "system");
+const CompanionAdmin = guardCard(CompanionAdminPanel, "Companion", "companion");
+
+const USERS_PER_PAGE = 25;
 
 
 function Avatar({ name, email }) {
@@ -435,7 +476,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   }, [activeTab]);
   const [previewTheme, setPreviewTheme] = useState("dark"); // announcement banner preview
 
-  const [flags, setFlags] = useState(()=>structuredClone(ADMIN_DEFAULT_FLAGS));
+  // applyFlags is for loading, restoring and publishing. Edits made by a person go
+  // through setFlags (below the role checks), which refuses read-only roles.
+  const [flags, applyFlags] = useState(()=>structuredClone(ADMIN_DEFAULT_FLAGS));
   
   const [popularCourses, setPopularCourses] = useState([]);
   const [overrideClass, setOverrideClass] = useState("");
@@ -482,6 +525,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   const [loadingUsers, setLoadingUsers] = useState(true);
 
   // New states
+  const [replyVersion, setReplyVersion] = useState(0);
   const [feedbackList, setFeedbackList] = useState([]);
   const [feedbackTriage, setFeedbackTriage] = useState({});
   const [triageUnavailable, setTriageUnavailable] = useState(false);
@@ -565,6 +609,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     return (allUsers || []).filter(u => u.courses?._registro != null || u.registro_sync != null).length;
   }, [registroAdopterCount, allUsers]);
   const [userSectionFilter, setUserSectionFilter] = useState("All");
+  const [userPage, setUserPage] = useState({ key: "", limit: USERS_PER_PAGE });
   const [userCourseFilter, setUserCourseFilter] = useState("");
   const [userStatusFilter, setUserStatusFilter] = useState("all");
   const [userSort, setUserSort] = useState("recent");
@@ -875,6 +920,10 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     : activeTab === 'broadcast' ? 'communications.publish'
     : activeTab === 'moderation' ? 'moderation.write' : 'system.publish';
   const isReadOnlyAdmin = !originalFlags || !hasAdminCapability(myRole, areaCapability);
+  const setFlags = next => {
+    if (isReadOnlyAdmin) { alert(READ_ONLY_MESSAGE); return; }
+    applyFlags(next);
+  };
   // admin_set_role / admin_remove_role refuse anyone but a superadmin.
   const canManageRoles = myRole === "superadmin";
   function runAdminCommand(id) {
@@ -1120,7 +1169,16 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
     async function fetchFeedbackAndLogs() {
       const { data: fb } = await supabase.from("feedback").select("*").order("created_at", { ascending: false }).limit(200);
-      if (fb) setFeedbackList(fb);
+      if (fb) {
+        const { data: activity } = await supabase.rpc("admin_feedback_activity");
+        const byId = new Map((activity || []).map(row => [row.feedback_id, row]));
+        const recent = new Set(fb.map(item => item.id));
+        const missing = [...byId.keys()].filter(id => !recent.has(id));
+        const older = missing.length ? await supabase.from("feedback").select("*").in("id",missing) : null;
+        setFeedbackList([...fb, ...(older?.data || [])].map(item => ({
+          ...item, activity: byId.get(item.id),
+        })).sort((a,b) => Date.parse(b.activity?.last_activity || b.created_at) - Date.parse(a.activity?.last_activity || a.created_at)));
+      }
 
       const [triageResult, handoffResult, responseColumns, incidentColumns] = await Promise.all([
         supabase.from("admin_feedback_triage").select("*").limit(500),
@@ -1359,7 +1417,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             setAnnouncement(data.announcement);
           }
           if (data.flags) {
-            setFlags(prev => ({ ...prev, ...data.flags }));
+            applyFlags(prev => ({ ...prev, ...data.flags }));
             setOriginalFlags(data.flags);
             setOriginalAnnouncement(data.announcement ?? null);
             if (data.flags.updatePrompt) {
@@ -1452,7 +1510,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       impact: "Students are not affected because these edits are not live yet.",
       confirmLabel: "Discard changes",
       tone: "danger",
-      onConfirm: () => setFlags(originalFlags),
+      onConfirm: () => applyFlags(originalFlags),
     });
   }
 
@@ -1575,6 +1633,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   // ── Holiday / day-off bulk cancel ──
   function applyHolidayCancel() {
+    if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
     if (!holidayStart || !holidayEnd) return alert("Pick a start and end date.");
     if (holidayEnd < holidayStart) return alert("End date must be after start date.");
     const affected = liveSchedule.filter(c => c.date >= holidayStart && c.date <= holidayEnd && c.type !== "break");
@@ -1604,6 +1663,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   }
 
   function applyBulkTimeShift() {
+    if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
     if (!shiftCourseCode || !shiftMinutes || !shiftFromDate) {
       return alert("Pick course, shift minutes, and starting date.");
     }
@@ -1640,6 +1700,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   }
 
   function applyHolidayCsv() {
+    if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
     const raw = holidayCsvInput.trim();
     if (!raw) return;
     const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -1688,6 +1749,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   // ── Bulk room relocation (e.g. "all A01 classes → A04" for a date range) ──
   function applyRoomRelocation() {
+    if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
     const from = relocFrom.trim(), to = relocTo.trim();
     if (!from || !to || !relocStart || !relocEnd) return alert("Fill from-room, to-room and both dates.");
     if (relocEnd < relocStart) return alert("End date must be after start date.");
@@ -2160,34 +2222,42 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     else alert("Failed: " + (res?.data?.error || "unknown"));
   }
 
+  // Runs one profile edit per student and keeps going past failures, so the
+  // result can say exactly who was and wasn't saved.
+  async function editStudentProfiles(ids, edit, extra) {
+    const saved = new Map(), unchanged = [], failed = [];
+    let firstError = "";
+    for (const uid of ids) {
+      try {
+        const result = await updateStudentCourses(supabase, uid, edit, extra);
+        if (result.changed) saved.set(uid, result.courses);
+        else unchanged.push(uid);
+      } catch (err) {
+        failed.push(uid);
+        firstError ||= err.message;
+      }
+    }
+    if (saved.size) {
+      const apply = u => saved.has(u.user_id) ? { ...u, ...extra, courses: saved.get(u.user_id) } : u;
+      setAllUsers(users => users.map(apply));
+      setSelectedUser(current => current && apply(current));
+    }
+    return { saved, unchanged, failed, firstError };
+  }
+
   async function applyBulkSectionAssign() {
     if (!selectedUserIds.size || !bulkSectionTarget) return;
     if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
-    if (!confirm(`Move ${selectedUserIds.size} student${selectedUserIds.size > 1 ? "s" : ""} to Section ${bulkSectionTarget}?`)) return;
+    if (!confirm(`Move ${selectedUserIds.size} student${selectedUserIds.size > 1 ? "s" : ""} to Section ${bulkSectionTarget}? Courses without a Section ${bulkSectionTarget} stay as they are.`)) return;
     setBulkAssigning(true);
     try {
-      for (const uid of selectedUserIds) {
-        const u = allUsers.find(x => x.user_id === uid);
-        const updatedCourses = { ...(u?.courses || {}) };
-        for (const k of Object.keys(updatedCourses)) {
-          if (!k.startsWith("_")) updatedCourses[k] = bulkSectionTarget;
-        }
-        await supabase.from("profiles").update({ courses: updatedCourses }).eq("user_id", uid);
-      }
-      setAllUsers(users => users.map(u => {
-        if (!selectedUserIds.has(u.user_id)) return u;
-        const updatedCourses = { ...(u.courses || {}) };
-        for (const k of Object.keys(updatedCourses)) {
-          if (!k.startsWith("_")) updatedCourses[k] = bulkSectionTarget;
-        }
-        return { ...u, courses: updatedCourses, section: bulkSectionTarget };
-      }));
-      await logAdminAction(admin_id, "bulk_section_assign", { target: bulkSectionTarget, count: selectedUserIds.size });
-      setSaveMsg(`Moved ${selectedUserIds.size} students to Section ${bulkSectionTarget}`);
-      setSelectedUserIds(new Set());
-      setBulkSectionTarget("");
-    } catch (err) {
-      alert(`Could not complete bulk section assignment: ${err.message}`);
+      const taught = taughtSectionsByCode(getSnapshot().CLASSES);
+      const { saved, unchanged, failed, firstError } = await editStudentProfiles([...selectedUserIds], courses => moveToSection(courses, bulkSectionTarget, taught));
+      if (saved.size) await logAdminAction(admin_id, "bulk_section_assign", { target: bulkSectionTarget, count: saved.size, failed: failed.length });
+      const summary = `Moved ${saved.size} student${saved.size === 1 ? "" : "s"} to Section ${bulkSectionTarget}.${unchanged.length ? ` ${unchanged.length} had nothing to move.` : ""}`;
+      setSelectedUserIds(new Set(failed));
+      if (failed.length) alert(`${summary}\n\n${failed.length} could not be saved and are still selected: ${firstError}`);
+      else { setSaveMsg(summary); setBulkSectionTarget(""); }
     } finally {
       setBulkAssigning(false);
     }
@@ -2200,29 +2270,12 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     if (!confirm(`Clear Registro sync & cached elective metadata for ${ids.length} student${ids.length > 1 ? "s" : ""}? They will re-sync cleanly on next open.`)) return;
     setBulkAssigning(true);
     try {
-      const idSet = new Set(ids);
-      for (const uid of ids) {
-        const u = allUsers.find(x => x.user_id === uid);
-        const updatedCourses = { ...(u?.courses || {}) };
-        delete updatedCourses._registro;
-        await supabase.from("profiles").update({ courses: updatedCourses, registro_sync: null }).eq("user_id", uid);
-      }
-      setAllUsers(users => users.map(u => {
-        if (!idSet.has(u.user_id)) return u;
-        const updatedCourses = { ...(u.courses || {}) };
-        delete updatedCourses._registro;
-        return { ...u, courses: updatedCourses, registro_sync: null };
-      }));
-      if (selectedUser && idSet.has(selectedUser.user_id)) {
-        const updatedCourses = { ...(selectedUser.courses || {}) };
-        delete updatedCourses._registro;
-        setSelectedUser({ ...selectedUser, courses: updatedCourses, registro_sync: null });
-      }
-      await logAdminAction(admin_id, "reset_user_registro", { count: ids.length, target_users: ids.slice(0, 10) });
-      setSaveMsg(`Cleared Registro sync for ${ids.length} student${ids.length > 1 ? "s" : ""}`);
-      if (ids.length > 1) setSelectedUserIds(new Set());
-    } catch (err) {
-      alert(`Could not reset Registro data: ${err.message}`);
+      const { saved, failed, firstError } = await editStudentProfiles(ids, withoutCourseKey("_registro"), { registro_sync: null });
+      if (saved.size) await logAdminAction(admin_id, "reset_user_registro", { count: saved.size, target_users: [...saved.keys()].slice(0, 10) });
+      const summary = `Cleared Registro sync for ${saved.size} student${saved.size === 1 ? "" : "s"}.`;
+      if (ids.length > 1) setSelectedUserIds(new Set(failed));
+      if (failed.length) alert(`${summary}\n\n${failed.length} could not be saved: ${firstError}`);
+      else setSaveMsg(summary);
     } finally {
       setBulkAssigning(false);
     }
@@ -2391,13 +2444,10 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     if (!confirm(`Clear status for ${target.name || "this student"}?`)) return;
     setModerationBusyId(target.user_id);
     setModerationMessage("");
-    const updated = { ...target.courses };
-    delete updated._status;
-    const { error } = await supabase.from("profiles").update({ courses: updated }).eq("user_id", target.user_id);
-    if (error) setModerationMessage(`Could not clear status: ${error.message}`);
+    const { failed, firstError } = await editStudentProfiles([target.user_id], withoutCourseKey("_status"));
+    if (failed.length) setModerationMessage(`Could not clear status: ${firstError}`);
     else {
       await logAdminAction(admin_id, "clear_user_status", { target_user: target.user_id });
-      setAllUsers(users => users.map(item => item.user_id === target.user_id ? { ...item, courses: updated } : item));
       setModerationMessage(`Status cleared for ${target.name || "student"}.`);
     }
     setModerationBusyId(null);
@@ -2541,7 +2591,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
       if (error) throw error;
 
-      setFlags(updatedFlags);
+      applyFlags(updatedFlags);
       setOriginalFlags(updatedFlags);
 
       try {
@@ -2649,6 +2699,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     return userSort === "oldest" ? aSeen - bSeen : bSeen - aSeen;
   });
 
+  // Any filter or sort change starts again from the first page.
+  const userPageKey = [searchQuery, userSectionFilter, userCourseFilter, userStatusFilter, userSort].join("|");
+  const userLimit = userPage.key === userPageKey ? userPage.limit : USERS_PER_PAGE;
+  const listedUsers = filteredUsers.slice(0, userLimit);
+
   // `start` (the class's original feed start) scopes the cancel to one session;
   // omitted, it cancels every session of that code/section on the date.
   const cancelClass = (date, code, section, start) => {
@@ -2685,6 +2740,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   };
 
   const handleAddOverride = () => {
+    if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
     const code = overrideClass.trim().toUpperCase();
     // Quick-cancel targets *today in IST*, computed at click time — a UTC date
     // frozen at mount cancelled yesterday's class between 00:00 and 05:29 IST,
@@ -2701,6 +2757,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   };
 
   const handleAddRoomOverride = () => {
+    if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
     if (!roomOverrideDate || !roomOverrideClass || (!roomOverrideRoom && !roomOverrideStart && !roomOverrideEnd)) {
       alert("Please fill in Date, Class Code, and at least one change (Room, Start Time, or End Time).");
       return;
@@ -3012,7 +3069,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               </button>
               <button
                 onClick={() => setShowShortcutsHelp(true)}
-                className="admin-hero-action-btn"
+                className="admin-hero-action-btn admin-hero-action-btn--keys"
                 title="Keyboard Shortcuts (?)"
                 aria-label="Keyboard Shortcuts"
                 style={{ fontWeight: 700, fontSize: 13 }}
@@ -3165,7 +3222,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       <AdminWorkspaceShortcuts key={`shortcuts:${admin_id}`} userId={admin_id} role={myRole} onCommand={runAdminCommand} />
       {originalFlags && <AdminDraftRecovery key={`drafts:${admin_id}`} role={myRole} flags={preparedFlags} originalFlags={originalFlags} announcement={activeAnnouncement} originalAnnouncement={originalAnnouncement} baseOverrides={draftBases} resetKeys={draftResetKeys}
         onResume={(domain,payload,base) => {
-          setFlags(current=>({...structuredClone(ADMIN_DEFAULT_FLAGS),...mergePublishedDomain(current,domain,payload)}));
+          applyFlags(current=>({...structuredClone(ADMIN_DEFAULT_FLAGS),...mergePublishedDomain(current,domain,payload)}));
           setDraftBases(current=>({...current,[domain]:base}));
           if(domain==='communications') {
             setActiveAnnouncement(payload.announcement);
@@ -3251,7 +3308,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
         </section>
 
         <section className="admin-card admin-span-all admin-g-overview admin-overview-activity">
-          <div className="admin-overview-section-head"><div><span>Accountability</span><h2>Recent admin activity</h2></div><button type="button" onClick={() => goToAdminTab("insights")}>Full audit trail</button></div>
+          <div className="admin-overview-section-head"><div><span>Accountability</span><h2>Recent admin activity</h2></div><button type="button" onClick={() => goToAdminTab("moderation")}>Full audit trail</button></div>
           <div className="admin-overview-activity-grid">
             {auditLogs.slice(0, 5).map(log => <div key={log.id || `${log.created_at}-${log.action}`}><span className="admin-overview-activity-icon"><Shield size={14} /></span><span><strong>{String(log.action || "Admin action").replaceAll("_", " ")}</strong><small>{log.admin_id || "Admin"} · {log.created_at ? new Date(log.created_at).toLocaleString("en-IN") : "Time unavailable"}</small></span></div>)}
             {auditLogs.length === 0 && <p className="admin-overview-list-empty">No recent admin actions are available.</p>}
@@ -3271,11 +3328,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               </div>
               <div className="scc-head-actions">
                 <CancellationVisibilitySelect value={cancelVisibility} onChange={setCancelVisibility} label="New cancellations" />
-                <button className="admin-btn primary scc-head-btn"
+                <button className="admin-btn primary scc-head-btn" disabled={isReadOnlyAdmin}
                   onClick={() => openLiveEditorModal({ date: liveEditorDate, code: "", name: "", type: "class", section: "All" }, true)}>
                   <CalendarDays size={15} /> Add class
                 </button>
-                <button className="admin-btn outline scc-head-btn scc-head-btn--danger"
+                <button className="admin-btn outline scc-head-btn scc-head-btn--danger" disabled={isReadOnlyAdmin}
                   onClick={() => {
                     const dayClasses = liveSchedule.filter(c => c.date === liveEditorDate && c.type !== "break");
                     if (dayClasses.length === 0) return alert("No classes to cancel on this date.");
@@ -3505,7 +3562,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                           <div className="sched-class-actions">
                             {isCancelled && <CancellationVisibilitySelect value={cancellationVisibility(override)} onChange={value => updateCancellationVisibility(liveEditorDate, sessionKey, override, value)} />}
                             {isCancelled ? (
-                              <button title="Restore class" onClick={() => {
+                              <button title="Restore class" disabled={isReadOnlyAdmin} onClick={() => {
                                 const prev = flags.classOverrides;
                                 restoreClass(liveEditorDate, ident, c.section, c.start);
                                 setCmdUndoStack(s => [{ label: `Restored: ${c.code} on ${liveEditorDate}`, prevOverrides: prev }, ...s.slice(0, 9)]);
@@ -3513,7 +3570,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                                 <RefreshCw size={12} /> Restore
                               </button>
                             ) : (
-                              <button title="Quick cancel this class" onClick={() => {
+                              <button title="Quick cancel this class" disabled={isReadOnlyAdmin} onClick={() => {
                                 if (!window.confirm(`Cancel ${c.code} on ${liveEditorDate}?`)) return;
                                 const prev = flags.classOverrides;
                                 if (c._ovrKey) {
@@ -3527,13 +3584,13 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                                 <XCircle size={12} /> Cancel
                               </button>
                             )}
-                            <button disabled={isCancelled} title={isCancelled ? "Restore the class to change its room" : "Quick room change"} onClick={() => {
+                            <button disabled={isCancelled || isReadOnlyAdmin} title={isCancelled ? "Restore the class to change its room" : "Quick room change"} onClick={() => {
                               setCmdQuickRoom(isQuickRoomOpen ? null : { date: liveEditorDate, classKey: sessionKey });
                               setCmdQuickRoomValue(displayRoom || "");
                             }} className="sched-class-btn" style={{ borderColor: isQuickRoomOpen ? "var(--blue)" : "var(--border)", background: isQuickRoomOpen ? "rgba(59,130,246,0.10)" : "var(--bg)", color: isQuickRoomOpen ? "var(--blue)" : "var(--muted)" }}>
                               📍 Room
                             </button>
-                            <button disabled={isCancelled} title={isCancelled ? "Restore the class to edit it" : "Full edit (timing, name, section, exam)"} onClick={() => openLiveEditorModal(c)} className="sched-class-btn">
+                            <button disabled={isCancelled || isReadOnlyAdmin} title={isCancelled ? "Restore the class to edit it" : "Full edit (timing, name, section, exam)"} onClick={() => openLiveEditorModal(c)} className="sched-class-btn">
                               <Pencil size={12} /> Edit
                             </button>
                           </div>
@@ -3575,20 +3632,20 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               <div className="admin-field-row" style={{ marginTop: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
                 <div className="admin-field">
                   <label>Class Code</label>
-                  <input type="text" list="cancel-course-codes" placeholder="e.g. BM" className="admin-input" value={overrideClass} onChange={e => setOverrideClass(e.target.value)} />
+                  <input aria-label="Class Code" type="text" list="cancel-course-codes" placeholder="e.g. BM" className="admin-input" value={overrideClass} onChange={e => setOverrideClass(e.target.value)} />
                   <datalist id="cancel-course-codes">
                     {Object.entries(LEGEND).map(([code, info]) => <option key={code} value={code}>{info.name}</option>)}
                   </datalist>
                 </div>
                 <div className="admin-field">
                   <label>Section</label>
-                  <select className="admin-input" value={overrideSection} onChange={e => setOverrideSection(e.target.value)}>
+                  <select aria-label="Section" className="admin-input" value={overrideSection} onChange={e => setOverrideSection(e.target.value)}>
                     <option value="All">All Sections</option>
                     <option value="A">Section A</option>
                     <option value="B">Section B</option>
                   </select>
                 </div>
-                <button className="admin-btn danger" onClick={handleAddOverride} style={{ flex: "0 0 auto", marginBottom: 10, padding: "9px 16px" }}>
+                <button className="admin-btn danger" disabled={isReadOnlyAdmin} onClick={handleAddOverride} style={{ flex: "0 0 auto", marginBottom: 10, padding: "9px 16px" }}>
                   <CancelClassIcon size={16} /> Cancel Class
                 </button>
               </div>
@@ -3651,9 +3708,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <p className="admin-subtext">Cancel every class across a date range in one action (e.g. a festival break). Stages overrides — Review &amp; Deploy Config to apply.</p>
             <CancellationVisibilitySelect value={cancelVisibility} onChange={setCancelVisibility} />
             <div className="admin-field-row sched-range-row">
-              <div className="admin-field"><label>From</label><input type="date" className="admin-input" value={holidayStart} onChange={e => setHolidayStart(e.target.value)} /></div>
-              <div className="admin-field"><label>To</label><input type="date" className="admin-input" value={holidayEnd} onChange={e => setHolidayEnd(e.target.value)} /></div>
-              <button className="admin-btn danger sched-range-btn" onClick={applyHolidayCancel}><XCircle size={15} /> Cancel All</button>
+              <div className="admin-field"><label>From</label><input aria-label="From" type="date" className="admin-input" value={holidayStart} onChange={e => setHolidayStart(e.target.value)} /></div>
+              <div className="admin-field"><label>To</label><input aria-label="To" type="date" className="admin-input" value={holidayEnd} onChange={e => setHolidayEnd(e.target.value)} /></div>
+              <button className="admin-btn danger sched-range-btn" disabled={isReadOnlyAdmin} onClick={applyHolidayCancel}><XCircle size={15} /> Cancel All</button>
             </div>
             {holidayStart && holidayEnd && holidayEnd >= holidayStart && (
               <div className="sched-range-note">{liveSchedule.filter(c => c.date >= holidayStart && c.date <= holidayEnd && c.type !== "break").length} class(es) will be cancelled in this range.</div>
@@ -3674,7 +3731,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 type="button"
                 className="admin-btn primary sched-range-btn"
                 onClick={applyHolidayCsv}
-                disabled={!holidayCsvInput.trim()}
+                disabled={isReadOnlyAdmin || !holidayCsvInput.trim()}
               >
                 <XCircle size={14} /> Import &amp; cancel all
               </button>
@@ -3693,11 +3750,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               </div>
             </details>
             <div className="admin-field-row sched-range-row">
-              <div className="admin-field"><label>From room</label><input className="admin-input" value={relocFrom} onChange={e => setRelocFrom(e.target.value)} placeholder="A01" /></div>
-              <div className="admin-field"><label>To room</label><input className="admin-input" value={relocTo} onChange={e => setRelocTo(e.target.value)} placeholder="A04" /></div>
-              <div className="admin-field"><label>From date</label><input type="date" className="admin-input" value={relocStart} onChange={e => setRelocStart(e.target.value)} /></div>
-              <div className="admin-field"><label>To date</label><input type="date" className="admin-input" value={relocEnd} onChange={e => setRelocEnd(e.target.value)} /></div>
-              <button className="admin-btn primary sched-range-btn" onClick={applyRoomRelocation}><CalendarDays size={15} /> Relocate</button>
+              <div className="admin-field"><label>From room</label><input aria-label="From room" className="admin-input" value={relocFrom} onChange={e => setRelocFrom(e.target.value)} placeholder="A01" /></div>
+              <div className="admin-field"><label>To room</label><input aria-label="To room" className="admin-input" value={relocTo} onChange={e => setRelocTo(e.target.value)} placeholder="A04" /></div>
+              <div className="admin-field"><label>From date</label><input aria-label="From date" type="date" className="admin-input" value={relocStart} onChange={e => setRelocStart(e.target.value)} /></div>
+              <div className="admin-field"><label>To date</label><input aria-label="To date" type="date" className="admin-input" value={relocEnd} onChange={e => setRelocEnd(e.target.value)} /></div>
+              <button className="admin-btn primary sched-range-btn" disabled={isReadOnlyAdmin} onClick={applyRoomRelocation}><CalendarDays size={15} /> Relocate</button>
             </div>
             {relocFrom.trim() && relocStart && relocEnd && relocEnd >= relocStart && (
               <div className="sched-range-note">{liveSchedule.filter(c => c.date >= relocStart && c.date <= relocEnd && c.type !== "break" && (c.room || "").toLowerCase() === relocFrom.trim().toLowerCase()).length} class(es) in {relocFrom.trim()} will move.</div>
@@ -3711,7 +3768,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <div className="admin-field-row sched-range-row">
               <div className="admin-field" style={{ minWidth: 160 }}>
                 <label>Course</label>
-                <select className="admin-input" value={shiftCourseCode} onChange={e => setShiftCourseCode(e.target.value)}>
+                <select aria-label="Course" className="admin-input" value={shiftCourseCode} onChange={e => setShiftCourseCode(e.target.value)}>
                   <option value="">Pick course…</option>
                   {[...new Set(liveSchedule.map(c => c.code))].filter(Boolean).sort().map(code => (
                     <option key={code} value={code}>{code}</option>
@@ -3720,7 +3777,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               </div>
               <div className="admin-field" style={{ width: 110 }}>
                 <label>Shift (±min)</label>
-                <input
+                <input aria-label="Shift (±min)"
                   type="number"
                   className="admin-input"
                   value={shiftMinutes}
@@ -3733,7 +3790,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               </div>
               <div className="admin-field">
                 <label>From date</label>
-                <input
+                <input aria-label="From date"
                   type="date"
                   className="admin-input"
                   value={shiftFromDate}
@@ -3743,7 +3800,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               <button
                 type="button"
                 className="admin-btn primary sched-range-btn"
-                disabled={!shiftCourseCode || !shiftMinutes || !shiftFromDate}
+                disabled={isReadOnlyAdmin || !shiftCourseCode || !shiftMinutes || !shiftFromDate}
                 onClick={applyBulkTimeShift}
               >
                 <Clock size={15} /> Apply shift
@@ -3791,15 +3848,15 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <div className="admin-field-row sched-editor-row" style={{ marginTop: 10 }}>
               <div className="admin-field sched-ed-wide">
                 <label>Date</label>
-                <input type="date" className="admin-input" value={roomOverrideDate} onChange={e => setRoomOverrideDate(e.target.value)} />
+                <input aria-label="Date" type="date" className="admin-input" value={roomOverrideDate} onChange={e => setRoomOverrideDate(e.target.value)} />
               </div>
               <div className="admin-field">
                 <label>Class Code</label>
-                <input type="text" placeholder="e.g. BM" className="admin-input" value={roomOverrideClass} onChange={e => setRoomOverrideClass(e.target.value)} />
+                <input aria-label="Class Code" type="text" placeholder="e.g. BM" className="admin-input" value={roomOverrideClass} onChange={e => setRoomOverrideClass(e.target.value)} />
               </div>
               <div className="admin-field">
                 <label>Section</label>
-                <select className="admin-input" value={roomOverrideSection} onChange={e => setRoomOverrideSection(e.target.value)}>
+                <select aria-label="Section" className="admin-input" value={roomOverrideSection} onChange={e => setRoomOverrideSection(e.target.value)}>
                   <option value="All">All Sections</option>
                   <option value="A">Section A</option>
                   <option value="B">Section B</option>
@@ -3809,15 +3866,15 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <div className="admin-field-row sched-editor-row">
               <div className="admin-field">
                 <label>New Start <span className="admin-optional">(optional)</span></label>
-                <input type="time" className="admin-input" value={roomOverrideStart} onChange={e => setRoomOverrideStart(e.target.value)} />
+                <input aria-label="New Start" type="time" className="admin-input" value={roomOverrideStart} onChange={e => setRoomOverrideStart(e.target.value)} />
               </div>
               <div className="admin-field">
                 <label>New End <span className="admin-optional">(optional)</span></label>
-                <input type="time" className="admin-input" value={roomOverrideEnd} onChange={e => setRoomOverrideEnd(e.target.value)} />
+                <input aria-label="New End" type="time" className="admin-input" value={roomOverrideEnd} onChange={e => setRoomOverrideEnd(e.target.value)} />
               </div>
               <div className="admin-field sched-ed-wide">
                 <label>New Classroom <span className="admin-optional">(optional)</span></label>
-                <input type="text" placeholder="e.g. C-104" className="admin-input" value={roomOverrideRoom} onChange={e => setRoomOverrideRoom(e.target.value)} />
+                <input aria-label="New Classroom" type="text" placeholder="e.g. C-104" className="admin-input" value={roomOverrideRoom} onChange={e => setRoomOverrideRoom(e.target.value)} />
               </div>
             </div>
             {conflictWarnings.length > 0 && (
@@ -3826,7 +3883,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               </div>
             )}
             <div className="sched-editor-actions">
-               <button className="admin-btn blue" onClick={handleAddRoomOverride}><CalendarDays size={15} /> Save Change</button>
+               <button className="admin-btn blue" onClick={handleAddRoomOverride} disabled={isReadOnlyAdmin}><CalendarDays size={15} /> Save Change</button>
                {roomOverrideDate && roomOverrideClass && flags.classOverrides?.[roomOverrideDate]?.[makeOverrideKey(roomOverrideClass, roomOverrideSection)] && (
                  <button onClick={() => {
                     const overrideKey = makeOverrideKey(roomOverrideClass, roomOverrideSection);
@@ -3853,14 +3910,14 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <div className="admin-field-row sched-editor-row" style={{ marginTop: 12 }}>
                    <div className="admin-field">
                       <label>Source Date</label>
-                      <input type="date" className="admin-input" value={copySourceDate} onChange={e => setCopySourceDate(e.target.value)} />
+                      <input aria-label="Source Date" type="date" className="admin-input" value={copySourceDate} onChange={e => setCopySourceDate(e.target.value)} />
                    </div>
                    <div className="admin-field">
                       <label>Target Date</label>
-                      <input type="date" className="admin-input" value={copyTargetDate} onChange={e => setCopyTargetDate(e.target.value)} />
+                      <input aria-label="Target Date" type="date" className="admin-input" value={copyTargetDate} onChange={e => setCopyTargetDate(e.target.value)} />
                    </div>
                 </div>
-                <button className="admin-btn outline sched-bulk-btn" onClick={() => {
+                <button className="admin-btn outline sched-bulk-btn" disabled={isReadOnlyAdmin} onClick={() => {
                    if(!copySourceDate || !copyTargetDate) return alert("Select both dates.");
                    if(!flags.classOverrides?.[copySourceDate]) return alert("No overrides found on source date.");
                    if(!window.confirm(`Copy all overrides from ${copySourceDate} to ${copyTargetDate}?`)) return;
@@ -3877,7 +3934,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <CancellationVisibilitySelect value={cancelVisibility} onChange={setCancelVisibility} />
                 <textarea className="admin-textarea sched-csv-input" value={bulkCsv} onChange={e => setBulkCsv(e.target.value)} placeholder="2026-07-20,BM,A,C-104,10:00,11:30,false&#10;2026-07-21,QM,B,,,,true" rows={4} aria-label="Bulk override CSV"></textarea>
                 <div className="sched-bulk-actions">
-                <button className="admin-btn outline" onClick={() => {
+                <button className="admin-btn outline" disabled={isReadOnlyAdmin} onClick={() => {
                    if (!bulkCsv.trim()) return;
                    try {
                       const next = {...flags.classOverrides};
@@ -3969,7 +4026,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               {staleOverrideDates.length > 0 && (
                 <div className="aco-stale">
                   <span><AlertTriangle size={15} color="var(--amber-text)" style={{ verticalAlign: "middle", marginRight: 6 }} />{staleOverrideDates.length} override date(s) are in the past — students still download them.</span>
-                  <button className="admin-btn outline" onClick={purgeStaleOverrides} style={{ borderColor: "var(--amber)", color: "var(--amber-text)" }}><Trash2 size={14} /> Purge expired</button>
+                  <button className="admin-btn outline" disabled={isReadOnlyAdmin} onClick={purgeStaleOverrides} style={{ borderColor: "var(--amber)", color: "var(--amber-text)" }}><Trash2 size={14} /> Purge expired</button>
                 </div>
               )}
 
@@ -4043,7 +4100,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                           <div className="aco-actions">
                             {isCancelled && <CancellationVisibilitySelect value={cancellationVisibility(override)} onChange={value => updateCancellationVisibility(date, code, override, value)} />}
                             {isCancelled && (
-                              <button title="Restore class" onClick={() => {
+                              <button title="Restore class" disabled={isReadOnlyAdmin} onClick={() => {
                                 const prev = flags.classOverrides;
                                 const next = { ...flags.classOverrides };
                                 const forDate = { ...next[date] };
@@ -4057,7 +4114,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                               </button>
                             )}
                             {!isCancelled && (
-                              <button title="Edit inline" onClick={() => {
+                              <button title="Edit inline" disabled={isReadOnlyAdmin} onClick={() => {
                                 if (isEditing) { setOvrEditKey(null); return; }
                                 setOvrEditKey(rowKey);
                                 setOvrEditValues({ room: override.room || "", start: override.start || "", end: override.end || "" });
@@ -4065,7 +4122,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                                 <Pencil size={12} /> {isEditing ? "Close" : "Edit"}
                               </button>
                             )}
-                            <button title="Delete override" onClick={() => {
+                            <button title="Delete override" disabled={isReadOnlyAdmin} onClick={() => {
                               const prev = flags.classOverrides;
                               const next = { ...prev };
                               next[date] = { ...next[date] };
@@ -4084,15 +4141,15 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                           <div className="aco-edit">
                             <div className="admin-field aco-edit-field aco-edit-field--wide">
                               <label>Room</label>
-                              <input type="text" placeholder="e.g. C-104" className="admin-input" value={ovrEditValues.room} onChange={e => setOvrEditValues(v => ({ ...v, room: e.target.value }))} />
+                              <input aria-label="Room" type="text" placeholder="e.g. C-104" className="admin-input" value={ovrEditValues.room} onChange={e => setOvrEditValues(v => ({ ...v, room: e.target.value }))} />
                             </div>
                             <div className="admin-field aco-edit-field">
                               <label>New Start</label>
-                              <input type="time" className="admin-input" value={ovrEditValues.start} onChange={e => setOvrEditValues(v => ({ ...v, start: e.target.value }))} />
+                              <input aria-label="New Start" type="time" className="admin-input" value={ovrEditValues.start} onChange={e => setOvrEditValues(v => ({ ...v, start: e.target.value }))} />
                             </div>
                             <div className="admin-field aco-edit-field">
                               <label>New End</label>
-                              <input type="time" className="admin-input" value={ovrEditValues.end} onChange={e => setOvrEditValues(v => ({ ...v, end: e.target.value }))} />
+                              <input aria-label="New End" type="time" className="admin-input" value={ovrEditValues.end} onChange={e => setOvrEditValues(v => ({ ...v, end: e.target.value }))} />
                             </div>
                             <button className="admin-btn primary aco-edit-btn"
                               onClick={() => {
@@ -4552,11 +4609,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   <div className="admin-field-row">
                     <div className="admin-field">
                       <label>Title</label>
-                      <input className="admin-input" value={pushTitle} onChange={e => setPushTitle(e.target.value)} placeholder="e.g. Room change: FIN-201 today" maxLength={80} />
+                      <input aria-label="Title" className="admin-input" value={pushTitle} onChange={e => setPushTitle(e.target.value)} placeholder="e.g. Room change: FIN-201 today" maxLength={80} />
                     </div>
                     <div className="admin-field">
                       <label>Open URL <span className="admin-optional">(optional)</span></label>
-                      <input className="admin-input" value={pushUrl} onChange={e => setPushUrl(e.target.value)} placeholder="/?view=today" />
+                      <input aria-label="Open URL" className="admin-input" value={pushUrl} onChange={e => setPushUrl(e.target.value)} placeholder="/?view=today" />
                     </div>
                   </div>
                   <div className="admin-field">
@@ -4576,11 +4633,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   {pushMode === "schedule" && <div className="admin-field-row broadcast-schedule-fields">
                     <div className="admin-field">
                       <label>Schedule date</label>
-                      <input type="date" className="admin-input" value={pushScheduleDate} min={todayISO} onChange={e => setPushScheduleDate(e.target.value)} />
+                      <input aria-label="Schedule date" type="date" className="admin-input" value={pushScheduleDate} min={todayISO} onChange={e => setPushScheduleDate(e.target.value)} />
                     </div>
                     <div className="admin-field">
                       <label>Schedule time <span className="admin-optional">Local time</span></label>
-                      <input type="time" className="admin-input" value={pushScheduleTime} onChange={e => setPushScheduleTime(e.target.value)} />
+                      <input aria-label="Schedule time" type="time" className="admin-input" value={pushScheduleTime} onChange={e => setPushScheduleTime(e.target.value)} />
                     </div>
                   </div>}
 
@@ -4763,7 +4820,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   <div className="broadcast-step-heading"><span>1</span><div><strong>Compose the flash</strong><small>A brief toast appears to students with an active session.</small></div></div>
                   <div className="admin-field">
                     <label>Title</label>
-                    <input className="admin-input" value={socialFlashTitle} onChange={e => setSocialFlashTitle(e.target.value)} placeholder="⚡ New Social Update" />
+                    <input aria-label="Title" className="admin-input" value={socialFlashTitle} onChange={e => setSocialFlashTitle(e.target.value)} placeholder="⚡ New Social Update" />
                   </div>
                   <div className="admin-field">
                     <label>Message</label>
@@ -4773,7 +4830,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   <div className="admin-grid-2">
                     <div className="admin-field">
                       <label>Icon Style</label>
-                      <select className="admin-input" value={socialFlashIcon} onChange={e => setSocialFlashIcon(e.target.value)}>
+                      <select aria-label="Icon Style" className="admin-input" value={socialFlashIcon} onChange={e => setSocialFlashIcon(e.target.value)}>
                         <option value="social">Social (Purple)</option>
                         <option value="alert">Alert (Amber)</option>
                         <option value="announcement">Announcement (Blue)</option>
@@ -4783,7 +4840,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                     </div>
                     <div className="admin-field">
                       <label>Display Duration</label>
-                      <select className="admin-input" value={socialFlashDuration} onChange={e => setSocialFlashDuration(Number(e.target.value))}>
+                      <select aria-label="Display Duration" className="admin-input" value={socialFlashDuration} onChange={e => setSocialFlashDuration(Number(e.target.value))}>
                         <option value={5000}>5 Seconds</option>
                         <option value={6000}>6 Seconds (Default)</option>
                         <option value={7000}>7 Seconds</option>
@@ -4792,7 +4849,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   </div>
                   <div className="admin-field">
                     <label>Action Link <span className="admin-optional">(Optional)</span></label>
-                    <input className="admin-input" value={socialFlashUrl} onChange={e => setSocialFlashUrl(e.target.value)} placeholder="https://termflow.app/friends or /meetups" />
+                    <input aria-label="Action Link" className="admin-input" value={socialFlashUrl} onChange={e => setSocialFlashUrl(e.target.value)} placeholder="https://termflow.app/friends or /meetups" />
                   </div>
 
                   {/* Toast preview */}
@@ -5013,11 +5070,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   <div className="admin-field-row content-emoji-row">
                     <div className="admin-field content-emoji-field">
                       <label>Emoji</label>
-                      <input className="admin-input" value={wnEmoji} onChange={e => setWnEmoji(e.target.value)} placeholder="🔔" maxLength={4} />
+                      <input aria-label="Emoji" className="admin-input" value={wnEmoji} onChange={e => setWnEmoji(e.target.value)} placeholder="🔔" maxLength={4} />
                     </div>
                     <div className="admin-field">
                       <label>Feature Title</label>
-                      <input className="admin-input" value={wnTitle} onChange={e => setWnTitle(e.target.value)} placeholder="e.g. Class reminders are here" maxLength={60} />
+                      <input aria-label="Feature Title" className="admin-input" value={wnTitle} onChange={e => setWnTitle(e.target.value)} placeholder="e.g. Class reminders are here" maxLength={60} />
                     </div>
                   </div>
                   <div className="admin-field">
@@ -5197,7 +5254,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   <div className="content-hub-editor-head"><div><strong>Version update message</strong><span>Shown when a new version is ready to refresh.</span></div><span>Live preview below</span></div>
                   <div className="admin-field">
                     <label>Title</label>
-                    <input className="admin-input" value={updatePromptTitle} onChange={e => setUpdatePromptTitle(e.target.value)} placeholder="TermFlow just got better" />
+                    <input aria-label="Title" className="admin-input" value={updatePromptTitle} onChange={e => setUpdatePromptTitle(e.target.value)} placeholder="TermFlow just got better" />
                   </div>
                   <div className="admin-field">
                     <label>Description</label>
@@ -5453,7 +5510,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 filteredUsers.forEach(u => e.target.checked ? next.add(u.user_id) : next.delete(u.user_id));
                 setSelectedUserIds(next);
               }} />
-              <span>Select visible</span>
+              <span>Select all {filteredUsers.length}</span>
             </label>
             <span><strong>{filteredUsers.length}</strong> of {allUsers.length} users</span>
           </div>
@@ -5483,7 +5540,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                      </button>
                    )}
 
-                   <button className="admin-btn danger" onClick={() => {
+                   <button className="admin-btn danger" disabled={isReadOnlyAdmin} onClick={() => {
                       if (!confirm(`Ban ${selectedUserIds.size} selected user${selectedUserIds.size > 1 ? "s" : ""}? Takes effect on next Deploy.`)) return;
                       const next = [...(flags.bannedUsers || [])];
                       selectedUserIds.forEach(id => { if(!next.includes(id)) next.push(id) });
@@ -5491,7 +5548,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                       setSelectedUserIds(new Set());
                    }}><Ban size={13} /> Ban</button>
                    
-                   <button className="admin-btn outline" onClick={() => {
+                   <button className="admin-btn outline" disabled={isReadOnlyAdmin} onClick={() => {
                       let next = [...(flags.bannedUsers || [])];
                       selectedUserIds.forEach(id => { next = next.filter(b => b !== id) });
                       setFlags({...flags, bannedUsers: next});
@@ -5515,7 +5572,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             ) : filteredUsers.length === 0 ? (
               <div className="admin-empty">No users found.</div>
             ) : (
-              filteredUsers.map(u => {
+              listedUsers.map(u => {
                 const banned = flags.bannedUsers?.includes(u.user_id);
                 const pushEnabled = pushSubscriberIds.has(u.user_id);
                 const courseCount = userCourseCount(u);
@@ -5549,7 +5606,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                     <button onClick={() => startImpersonation(u)} className="admin-btn-icon" title="Impersonate user" aria-label={`Impersonate ${u.name || "user"}`}>
                       <VenetianMask size={18} />
                     </button>
-                    <button onClick={() => {
+                    <button disabled={isReadOnlyAdmin} onClick={() => {
                        const prevBanned = flags.bannedUsers || [];
                        const isBanned = prevBanned.includes(u.user_id);
                        const next = isBanned ? prevBanned.filter(id => id !== u.user_id) : [...prevBanned, u.user_id];
@@ -5564,6 +5621,15 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               )})
             )}
           </div>
+          {!loadingUsers && filteredUsers.length > USERS_PER_PAGE && (
+            <div className="admin-users-more">
+              <span role="status">Showing {listedUsers.length} of {filteredUsers.length}</span>
+              {listedUsers.length < filteredUsers.length && <div>
+                <button type="button" className="admin-btn outline" onClick={() => setUserPage({ key: userPageKey, limit: userLimit + USERS_PER_PAGE })}>Show {Math.min(USERS_PER_PAGE, filteredUsers.length - listedUsers.length)} more</button>
+                <button type="button" className="admin-btn outline" onClick={() => setUserPage({ key: userPageKey, limit: filteredUsers.length })}>Show all</button>
+              </div>}
+            </div>
+          )}
         </section>
 
           {/* Inactive users + re-engagement */}
@@ -5573,7 +5639,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <div className="admin-field-row admin-inline-form inactive-form">
               <div className="admin-field">
                 <label>Inactive for at least (days)</label>
-                <input type="number" min={1} max={120} className="admin-input" value={inactiveDays} onChange={e => setInactiveDays(Math.max(1, Number(e.target.value) || 1))} />
+                <input aria-label="Inactive for at least (days)" type="number" min={1} max={120} className="admin-input" value={inactiveDays} onChange={e => setInactiveDays(Math.max(1, Number(e.target.value) || 1))} />
               </div>
               <button className="admin-btn primary admin-inline-form-btn" onClick={sendReEngagement} disabled={reEngaging}>
                 <BellRing size={14} /> {reEngaging ? "Sending…" : `Nudge ${inactiveUsers.length}`}
@@ -6057,11 +6123,24 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
              </section>
 
         {/* Feedback Section */}
-        <FeedbackTriage feedback={feedbackList} users={allUsers} triage={feedbackTriage} roster={adminRoster} busyId={triageBusyId} onSave={saveFeedbackTriage} onInspect={setSelectedUser} readOnly={isReadOnlyAdmin} unavailable={triageUnavailable} tags={flags.feedbackTags || {}} onToggleTag={(id, tag) => { const current = flags.feedbackTags?.[id] || []; const next = current.includes(tag) ? current.filter(value => value !== tag) : [...current, tag]; setFlags({ ...flags, feedbackTags: { ...(flags.feedbackTags || {}), [id]: next } }); }}
+        <FeedbackTriage client={supabase} replyVersion={replyVersion} feedback={feedbackList} users={allUsers} triage={feedbackTriage} roster={adminRoster} busyId={triageBusyId} onSave={saveFeedbackTriage} onInspect={setSelectedUser} readOnly={isReadOnlyAdmin} unavailable={triageUnavailable} tags={flags.feedbackTags || {}} onToggleTag={(id, tag) => { const current = flags.feedbackTags?.[id] || []; const next = current.includes(tag) ? current.filter(value => value !== tag) : [...current, tag]; setFlags({ ...flags, feedbackTags: { ...(flags.feedbackTags || {}), [id]: next } }); }}
           onReply={async (item, student) => {
-            const message = prompt(`Reply to ${student?.name || "user"} via push:`);
-            if (!message?.trim()) return;
-            const result = await pushToUserIds([item.user_id], { title: "Reply from TermFlow admin", body: message.trim() });
+            if (isReadOnlyAdmin) return;
+            const message = prompt(`Reply to ${student?.name || "user"} and notify via push:`)?.trim();
+            if (!message) return;
+            if (message.length > 2000) return alert("Please limit your reply to 2,000 characters.");
+            const { error } = await supabase.rpc("add_feedback_message", {
+              p_id: item.id, p_message: message, p_request: crypto.randomUUID(), p_admin: true,
+            });
+            if (error && !missingRpc(error)) return alert("Reply could not be saved. No notification sent.");
+            if (!error) {
+              setReplyVersion(n => n + 1);
+              setFeedbackList(list => list.map(row => row.id === item.id ?
+                {...row, activity: {...row.activity, awaiting_reply:false}} : row));
+            }
+            const result = await pushToUserIds([item.user_id], {
+              title: "Reply from TermFlow admin", body: error ? message : "Open My feedback to read your reply.",
+            });
             if (result?.ok) {
               await logAdminAction(admin_id, "feedback_reply", { feedback: item.id });
               const prior = feedbackTriage[String(item.id)];
@@ -6078,7 +6157,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 alert("Reply push queued and response time recorded.");
               }
             }
-            else alert("Failed: " + (result?.data?.error || "error"));
+            else alert(error ? "Reply push failed." : "Reply saved to My feedback. Push notification failed.");
           }}
           onWhatsNew={item => { setWnTitle(item.message.slice(0, 58)); setWnDesc(item.message); setWnEmoji("✨"); setActiveTab("broadcast"); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
         <FeedbackResponseTracking feedback={feedbackList} users={allUsers} triage={feedbackTriage} busyId={triageBusyId} onSetTarget={setFeedbackResponseTarget} readOnly={isReadOnlyAdmin} unavailable={triageUnavailable || responseTrackingUnavailable} />
@@ -6117,7 +6196,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               <span className="system-kicker">Configuration · JSON</span>
               <div className="system-btn-row">
                 <button type="button" className="admin-btn outline" onClick={_exportConfigJSON}><Download size={15} /> Export config</button>
-                <button type="button" className="admin-btn outline" onClick={() => configFileRef.current?.click()}><FileText size={15} /> Import config</button>
+                <button type="button" className="admin-btn outline" disabled={isReadOnlyAdmin} onClick={() => configFileRef.current?.click()}><FileText size={15} /> Import config</button>
                 <input ref={configFileRef} type="file" accept="application/json,.json" onChange={handleImportConfig} hidden />
               </div>
             </div>
@@ -7254,7 +7333,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             baseOverrides={draftBases}
             onClose={() => setReviewOpen(false)}
             onPublished={async (domain,payload,revision) => {
-              setFlags(current => ({...structuredClone(ADMIN_DEFAULT_FLAGS),...mergePublishedDomain(current,domain,payload)}));
+              applyFlags(current => ({...structuredClone(ADMIN_DEFAULT_FLAGS),...mergePublishedDomain(current,domain,payload)}));
               setOriginalFlags(current => mergePublishedDomain(current,domain,payload));
               setDraftBases(current => { const next={...current}; delete next[domain]; return next; });
               setDraftResetKeys(current => ({...current,[domain]:(current[domain]||0)+1}));
@@ -7689,12 +7768,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   <button onClick={async () => {
                      if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
                      if (confirm(`Clear active status for ${selectedUser.name}?`)) {
-                        const updated = { ...selectedUser.courses };
-                        delete updated._status;
-                        await supabase.from("profiles").update({ courses: updated }).eq("user_id", selectedUser.user_id);
+                        const { failed, firstError } = await editStudentProfiles([selectedUser.user_id], withoutCourseKey("_status"));
+                        if (failed.length) return alert(`Could not clear status: ${firstError}`);
                         await logAdminAction(admin_id, "clear_user_status", { target_user: selectedUser.user_id });
-                        setAllUsers(allUsers.map(u => u.user_id === selectedUser.user_id ? { ...u, courses: updated } : u));
-                        setSelectedUser({ ...selectedUser, courses: updated });
                      }
                   }} className="admin-btn outline admin-user-xray-clear-status">
                     <Shield size={16} /> Clear Status
@@ -7708,9 +7784,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <button onClick={async () => {
                   if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
                   if (typedConfirm("RESET", `Reset ${selectedUser.name || "this user"}'s setup? They will have to onboard again.`)) {
-                    await supabase.from("profiles").update({ courses: null }).eq("user_id", selectedUser.user_id);
+                    const { failed, firstError } = await editStudentProfiles([selectedUser.user_id], () => null);
+                    if (failed.length) return alert(`Could not reset setup: ${firstError}`);
                     await logAdminAction(admin_id, "reset_user_setup", { target_user: selectedUser.user_id });
-                    setAllUsers(allUsers.map(u => u.user_id === selectedUser.user_id ? { ...u, courses: null } : u));
                     setSelectedUser(null);
                     alert("User setup cleared.");
                   }
@@ -7940,11 +8016,11 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <div className="admin-field">
                     <label>Course Code</label>
-                    <input type="text" className="admin-input" value={modalCode} onChange={e => setModalCode(e.target.value)} placeholder="e.g. WAI" />
+                    <input aria-label="Course Code" type="text" className="admin-input" value={modalCode} onChange={e => setModalCode(e.target.value)} placeholder="e.g. WAI" />
                   </div>
                   <div className="admin-field">
                     <label>Title</label>
-                    <input type="text" className="admin-input" value={modalName} onChange={e => setModalName(e.target.value)} placeholder="e.g. WAI End Term" />
+                    <input aria-label="Title" type="text" className="admin-input" value={modalName} onChange={e => setModalName(e.target.value)} placeholder="e.g. WAI End Term" />
                   </div>
                   <div className="admin-field">
                     <label>Type</label>
@@ -8028,7 +8104,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                   <div style={{ color: "var(--muted)", fontSize: 13 }}>{liveEditorModal.date} | {liveEditorModal.start} – {liveEditorModal.end} | Section {liveEditorModal.section}</div>
                   <div className="admin-field" style={{ marginTop: 12 }}>
                     <label>Class Name</label>
-                    <input type="text" className="admin-input" value={modalName} onChange={e => setModalName(e.target.value)} placeholder="e.g. Teachers Day" />
+                    <input aria-label="Class Name" type="text" className="admin-input" value={modalName} onChange={e => setModalName(e.target.value)} placeholder="e.g. Teachers Day" />
                   </div>
                 </>
               )}
@@ -8215,12 +8291,12 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <div className="admin-field" style={{ flex: 1 }}>
                   <label>New Start</label>
-                  <input type="time" className="admin-input" value={modalStart} onChange={e => setModalStart(e.target.value)} />
+                  <input aria-label="New Start" type="time" className="admin-input" value={modalStart} onChange={e => setModalStart(e.target.value)} />
                 </div>
                 <span style={{ color: "var(--muted)", marginTop: 22 }}>–</span>
                 <div className="admin-field" style={{ flex: 1 }}>
                   <label>New End</label>
-                  <input type="time" className="admin-input" value={modalEnd} onChange={e => setModalEnd(e.target.value)} />
+                  <input aria-label="New End" type="time" className="admin-input" value={modalEnd} onChange={e => setModalEnd(e.target.value)} />
                 </div>
               </div>
 

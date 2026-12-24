@@ -75,7 +75,7 @@ export function findPlanConflicts(occurrences, participants, allClasses, commitm
   return { conflicts, unknown };
 }
 
-export function sharedTimeSuggestions({ enrolled, friends, groups = [], allClasses = [], now, presence = {}, userId, duration = 30, preferredStart = "08:00", preferredEnd = "22:00", dayType = "all", commitments = [], circleId = "all" }) {
+export function sharedTimeSuggestions({ enrolled, friends, groups = [], allClasses = [], now, presence = {}, userId, duration = 30, preferredStart = "08:00", preferredEnd = "22:00", dayType = "all", commitments = [], circleId = "all", selectedIds = [], firstOnly = false }) {
   if (!now || !hasKnownSchedule(enrolled, allClasses)) return [];
   const minutes = Number(duration);
   const windowStart = toMinutes(preferredStart); const windowEnd = toMinutes(preferredEnd);
@@ -83,6 +83,10 @@ export function sharedTimeSuggestions({ enrolled, friends, groups = [], allClass
   const myClasses = friendVisibleClasses(allClasses, enrolled);
   const eligible = friends.filter(f => f.cloudId && hasKnownSchedule(f.courses, allClasses));
   const circles = eligible.filter(f => circleId === "all" || circleId === `friend:${f.cloudId}`).map(f => ({ name: f.name, members: [f] }));
+  if (circleId === "selected") {
+    const members = [...new Set(selectedIds)].map(id => eligible.find(friend => friend.cloudId === id));
+    if (members.length && members.every(Boolean)) circles.push({ name: "Selected friends", members });
+  }
   for (const group of groups) {
     if (circleId !== "all" && circleId !== `group:${group.id}`) continue;
     const cloudIds = group.isReceived ? (group.cloudMemberIds || []).filter(id => id !== userId)
@@ -90,6 +94,7 @@ export function sharedTimeSuggestions({ enrolled, friends, groups = [], allClass
     const members = cloudIds.map(id => eligible.find(f => f.cloudId === id));
     if (members.length > 1 && members.every(Boolean)) circles.push({ name: group.name, members, groupId: group.id, groupName: group.name });
   }
+  if (!circles.length) return [];
   const suggestions = [];
   for (let offset = 0; offset < 7; offset++) {
     const day = new Date(now); day.setDate(day.getDate() + offset);
@@ -123,6 +128,7 @@ export function sharedTimeSuggestions({ enrolled, friends, groups = [], allClass
           id: `${circle.groupId || "friend"}:${date}:${slot.start}:${circle.members.map(f => f.cloudId).sort().join(",")}` });
       }
     }
+    if (firstOnly && suggestions.length) break;
   }
   return [...new Map(suggestions.map(s => [s.id, s])).values()].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || b.names.length - a.names.length);
 }

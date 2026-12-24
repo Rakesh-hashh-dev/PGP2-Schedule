@@ -1,11 +1,12 @@
 import { SnowCard } from "./WinterTouches.jsx";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import GroupChat from "./GroupChat.jsx";
 import "../styles/friends.css";
 import { Copy, Link2, Sparkles, UserPlus, Users, Trash2, ArrowRight, Plus, X, Check, ChevronDown, ChevronUp, ChevronRight, RefreshCw, Globe, Lock, CheckCircle, AlertCircle, Info, AlertTriangle, Star, CalendarOff, Smile, CalendarPlus, BellRing, Coffee, BookOpen, Utensils, Dumbbell, Moon, MessageSquare, Search, LayoutDashboard, GripVertical } from "lucide-react";
 import { SkeletonText, EmptyState } from "./ui.jsx";
 import MeetupsStrip from "./Meetups.jsx";
 import SocialOverviewExtras from "./SocialOverviewExtras.jsx";
+import { rankSuggestions, studyDraft } from "../lib/socialStudy.js";
 import SocialActivity from "./SocialActivity.jsx";
 import GroupWorkspace from "./GroupWorkspace.jsx";
 import BuddyPreferences from "./BuddyPreferences.jsx";
@@ -29,7 +30,6 @@ import {
 import { filterSocialFriends, SOCIAL_VIEW_ITEMS, readSocialNavigation, groupActivitySummary, orderGroupsByActivity, groupWorkspaceRequest } from "../lib/socialWorkspace.js";
 import { fmtTime12 } from "../lib/datetime.js";
 
-const SHARE_HINT_KEY = "pgp2.share-hint-seen";
 import { groupInvite, groupInviteUrl } from "../lib/groupInvites.js";
 import { useBackClose } from "../lib/backClose.js";
 import { useDialog, dialogProps } from "../hooks/useDialog.js";
@@ -324,20 +324,11 @@ export default function FriendsPanel({
   const [friendFilter, setFriendFilter] = useState("all");
   const [workspaceSearch, setWorkspaceSearch] = useState("");
   const [showConnectModal, setShowConnectModal] = useState(false);
-  // One-time thought-cloud nudge pointing at "Add people": the share code
-  // lives inside that sheet and people kept missing it. Retires for good once
-  // they open the sheet, copy their code/link, or dismiss the cloud.
-  const [shareHintSeen, setShareHintSeen] = useState(() => {
-    try { return localStorage.getItem(SHARE_HINT_KEY) === "1"; } catch { return true; }
-  });
-  const retireShareHint = () => {
-    if (shareHintSeen) return;
-    setShareHintSeen(true);
-    try { localStorage.setItem(SHARE_HINT_KEY, "1"); } catch { }
-  };
-  const openConnect = () => { retireShareHint(); setShowConnectModal(true); };
-
-  const [myCode, setMyCode] = useState(null);
+  // Dismiss the cloud only for this visit to Social.
+  const [dismissedHintOwner, setDismissedHintOwner] = useState(null);
+  const [shareCode, setShareCode] = useState(null);
+  const myCode = shareCode?.userId === userId ? shareCode?.code : null;
+  const openConnect = () => setShowConnectModal(true);
   const isGenerating = !!userId && !myCode; // code still being fetched/created
   const [isAdding, setIsAdding] = useState(false);
   const [syncingFriendId, setSyncingFriendId] = useState(null);
@@ -473,8 +464,18 @@ export default function FriendsPanel({
     } finally { optOutRequests.current.delete(owner); if (currentAccount.current === owner) setOptOutBusyOwner(null); }
   };
   const suggestedBuddiesRaw = buddySnapshot?.userId === userId ? buddySnapshot.matches : null;
-  const consentedBuddies = (suggestedBuddiesRaw || []).map(match => ({ ...match, ...matchBuddy(enrolled, match.courses, buddyPreferences, match.courses?._buddy_preferences) })).filter(match => match.eligible);
-  const suggestedBuddies = !discoveryReady || !userId || !enrolled || optOutMatchmaker ? [] : filterBuddyMatches(consentedBuddies, activeBuddyFilters).filter(match => !friends.some(friend => friend.cloudId === match.user_id));
+  const minute = Math.floor(now.getTime() / 60000);
+  const { loaded: plansReady, commitments } = discoveryAvailability;
+  const ranked = useMemo(() => {
+    if (socialView !== "friends" || !discoveryReady || !userId || !enrolled || optOutMatchmaker) return [];
+    const candidates = (suggestedBuddiesRaw || [])
+      .filter(match => !friends.some(friend => friend.cloudId === match.user_id))
+      .map(match => ({ ...match, ...matchBuddy(enrolled, match.courses, buddyPreferences, match.courses?._buddy_preferences) }))
+      .filter(match => match.eligible);
+    return rankSuggestions(candidates, meetupsEnabled && plansReady
+      ? { userId, enrolled, allClasses, now: new Date(minute * 60000), commitments } : null);
+  }, [socialView, discoveryReady, userId, enrolled, optOutMatchmaker, suggestedBuddiesRaw, friends, buddyPreferences, meetupsEnabled, plansReady, allClasses, minute, commitments]);
+  const suggestedBuddies = filterBuddyMatches(ranked, activeBuddyFilters);
 
   useEffect(() => {
     if (!userId || !enrolled || optOutMatchmaker || !discoveryReady) return;
@@ -588,7 +589,11 @@ export default function FriendsPanel({
 
   useEffect(() => {
     if (!userId) return;
-    getOrCreateShareCode(userId, userName || "User").then(setMyCode);
+    let live = true;
+    getOrCreateShareCode(userId, userName || "User").then(code => {
+      if (live) setShareCode({ userId, code });
+    });
+    return () => { live = false; };
   }, [userId, userName]);
 
   useEffect(() => {
@@ -603,7 +608,7 @@ export default function FriendsPanel({
   }, []);
 
   const myCodeDisplay = codeDisplayPart(myCode);
-  const showShareHint = !shareHintSeen && !!myCode && !showConnectModal;
+  const showShareHint = dismissedHintOwner !== userId && !!myCode && !showConnectModal;
 
   // In-app browsers (WhatsApp, Instagram, LinkedIn) often lack or block
   // navigator.clipboard — fall back to the legacy textarea + execCommand path.
@@ -630,14 +635,12 @@ export default function FriendsPanel({
   async function copyCode() {
     if (!myCode) return;
     const ok = await copyText(myCode);
-    if (ok) retireShareHint();
     showToast(ok ? "Code copied!" : "Failed to copy", ok ? "success" : "error");
   }
 
   async function copyLink() {
     if (!myCode) return;
     const ok = await copyText(buildShareUrl(myCode));
-    if (ok) retireShareHint();
     showToast(ok ? "Link copied!" : "Failed to copy", ok ? "success" : "error");
   }
 
@@ -869,6 +872,7 @@ export default function FriendsPanel({
     return a.name.localeCompare(b.name);
   });
   const freeNowFriends = sortedFriends.filter(friend => { const status = getFriendStatusNow(friend); return status?.state === "free" || (status?.state === "available" && status.scheduleKnown); });
+  const availableNow = sortedFriends.filter(friend => getFriendStatusNow(friend).state === "available");
   const incomingRequests = friendNotifItems?.filter(item => item.kind === "friend_request") || [];
   const filteredWorkspaceFriends = filterSocialFriends(sortedFriends, {
     query: workspaceSearch,
@@ -1359,11 +1363,17 @@ export default function FriendsPanel({
     );
   };
 
-  const buddyFilterControls = <div className="fr-buddy-filters">
+  const filtering = activeBuddyFilters.course !== "all" || activeBuddyFilters.purpose !== "all";
+  const resetBuddies = () => setBuddyFilters({ userId, course: "all", purpose: "all" });
+  const buddyFilterControls = <details className="fr-study-filters">
+    <summary>Filters · {activeBuddyFilters.course === "all" ? "All courses" : activeBuddyFilters.course} · {activeBuddyFilters.purpose === "all" ? "All purposes" : activeBuddyFilters.purpose}</summary>
+    <div className="fr-buddy-filters">
     <label>Shared course<select className="fr-add-input" value={activeBuddyFilters.course} onChange={event => setBuddyFilters({ userId, ...activeBuddyFilters, course: event.target.value })}><option value="all">All shared courses</option>{Object.keys(enrolled || {}).filter(code => !code.startsWith("_")).map(code => <option key={code} value={code}>{code}</option>)}</select></label>
     <div role="group" aria-label="Shared study purpose"><button type="button" className="fr-btn fr-btn-small" aria-pressed={activeBuddyFilters.purpose === "all"} onClick={() => setBuddyFilters({ userId, ...activeBuddyFilters, purpose: "all" })}>All purposes</button>{STUDY_PURPOSES.map(purpose => <button type="button" key={purpose} className="fr-btn fr-btn-small" disabled={!buddyPreferences.discoverable} aria-pressed={activeBuddyFilters.purpose === purpose} onClick={() => setBuddyFilters({ userId, ...activeBuddyFilters, purpose })}>{purpose}</button>)}</div>
     {!buddyPreferences.discoverable && <small>Enable matching in Study-buddy preferences to use consent-based purpose matches.</small>}
-  </div>;
+    {filtering && <button type="button" className="fr-text-button" onClick={resetBuddies}>Reset filters</button>}
+    </div>
+  </details>;
   const requestBuddy = async (match, study = false) => {
     if (!userId || connectionRequests.current.has(userId)) return;
     const owner = userId;
@@ -1382,9 +1392,9 @@ export default function FriendsPanel({
     const [c1, c2] = avatarGradient(match.name);
     const score = match.score || 0;
     const compatLabel = match.reasons?.join(" · ") || "Shared courses";
-    const slot = meetupsEnabled && discoveryAvailability.loaded ? buddySharedSlot({ candidate: match, userId, enrolled, allClasses, now, commitments: discoveryAvailability.commitments }) : null;
+    const slot = match.slot;
     return (
-      <div key={match.user_id} className={`fr-friend-card fr-buddy ${isCompact ? "compact" : ""}`}
+      <div key={match.user_id} className={`fr-friend-card fr-buddy fr-buddy-suggestion ${isCompact ? "compact" : ""}`}
         style={{ '--buddy-c1': c1, '--buddy-c2': c2 }}>
         <div className="fr-buddy-avatar-wrap">
           <div className="fr-friend-avatar" style={{ background: `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)` }}>
@@ -1404,6 +1414,10 @@ export default function FriendsPanel({
             </span>
           </div>
           <span className="fr-buddy-compat">{compatLabel}</span>
+          <details className="fr-match-why"><summary>Why this match?</summary>
+            Course overlap counts shared courses out of all distinct courses you both take. Shared study preferences count when both people enable matching.
+            {match.timeBonus > 0 && (match.timeBonus === 12 ? " A shared hour today boosts this match." : " A shared hour this week boosts this match.")}
+          </details>
           {match.sharedCourses?.length > 0 && <span className="fr-buddy-compat">Courses: {match.sharedCourses.join(", ")}</span>}
           {meetupsEnabled && <span className="fr-buddy-window">{!discoveryAvailability.loaded ? "Shared time unavailable until your plans finish loading." : slot ? `Shared timetable window: ${new Date(`${slot.date}T12:00:00`).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })} · ${fmtTime12(slot.start)}–${fmtTime12(slot.end)}` : "No known shared hour in the next seven days."} {slot && "Your known plans are checked; confirm their availability."}</span>}
         </div>
@@ -1661,7 +1675,7 @@ export default function FriendsPanel({
               <div className="fr-friend-list">
                 {buddyFilterControls}
                 {suggestedBuddies.map(match => renderBuddyCard(match, true))}
-                {!suggestedBuddies.length && <p className="fr-extra-help">No buddies match these filters. Try another course or purpose.</p>}
+                {!suggestedBuddies.length && <p className="fr-extra-help">No buddies match these filters. <button type="button" className="fr-text-button" onClick={resetBuddies}>Clear filters</button></p>}
               </div>
             </div>
           </div>
@@ -1755,7 +1769,7 @@ export default function FriendsPanel({
                     <small><code>{myCodeDisplay}</code> tap to copy &amp; invite</small>
                   </span>
                 </button>
-                <button type="button" className="fr-share-cloud-close" onClick={retireShareHint} aria-label="Dismiss share code tip">
+                <button type="button" className="fr-share-cloud-close" onClick={() => setDismissedHintOwner(userId)} aria-label="Dismiss share code tip">
                   <X size={13} />
                 </button>
                 <span className="fr-share-cloud-dot fr-share-cloud-dot-lg" aria-hidden="true" />
@@ -1810,11 +1824,16 @@ export default function FriendsPanel({
         })}
       </nav>
 
+      {statusEnabled && socialView === "overview" && <section className="fr-extra-section">
+        <h3 className="fr-section-title">Available now · {availableNow.length}</h3>
+        <p className="fr-extra-help">{availableNow.length ? "These friends marked themselves available." : "Nobody has marked themselves available. Check timetable gaps below."}</p>
+        <div className="fr-study-strip">{availableNow.map(friend => <button type="button" key={friend.id} onClick={() => onCompare(friend)}>{friend.name}<small>Compare</small></button>)}</div>
+      </section>}
       {meetupsEnabled && (socialView === "overview" || socialView === "friends") && studyIntents.length > 0 && <section className="fr-extra-section" aria-label="Study connection follow-ups">
         <div className="fr-extra-head"><div><span className="fr-card-kicker">Your study connections</span><h2>Plan after connecting</h2></div></div>
         {readyStudies.map(intent => <div key={intent.candidateId} className="fr-study-followup"><span><strong>You’re connected with {intent.friend.name}.</strong><small>Choose a time and review the invitation before sending.</small></span><button type="button" className="fr-btn fr-btn-primary fr-btn-small" disabled={!discoveryAvailability.loaded} onClick={() => {
           const fresh = buddySharedSlot({ candidate: { user_id: intent.candidateId, name: intent.friend.name, courses: intent.friend.courses }, userId, enrolled, allClasses, now: new Date(), commitments: discoveryAvailability.commitments });
-          setGroupPlanDraft({ ...(fresh || {}), title: "Study session", duration: 60, memberCloudIds: [intent.candidateId] }); setSocialView("overview");
+          setGroupPlanDraft(studyDraft(fresh || { durationMin: 60, memberCloudIds: [intent.candidateId] }, friends, enrolled)); setSocialView("overview");
         }}>Plan study session</button><button type="button" className="fr-text-button" onClick={() => changeStudyIntent({ user_id: intent.candidateId, name: intent.name }, true)}>Dismiss</button></div>)}
         {studyIntents.filter(intent => !readyStudies.some(ready => ready.candidateId === intent.candidateId)).map(intent => <div key={intent.candidateId} className="fr-study-followup"><span>Waiting for {intent.name} to accept your connection. A study invitation has not been sent.</span><button type="button" className="fr-text-button" onClick={() => changeStudyIntent({ user_id: intent.candidateId, name: intent.name }, true)}>Dismiss</button></div>)}
         {!discoveryAvailability.loaded && <p className="fr-extra-help">{discoveryAvailability.error || "Loading your known plans before choosing a study time…"}<button type="button" className="fr-text-button" onClick={discoveryAvailability.refresh}>Retry availability</button></p>}
@@ -1861,7 +1880,7 @@ export default function FriendsPanel({
           <section className="fr-overview-card fr-free-card">
             <div className="fr-overview-card-head">
               <div><span className="fr-card-kicker fr-live-kicker"><i /> Timetable gaps</span><h2>Friends without scheduled classes</h2></div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div className="fr-free-tools">
                 {friends.length >= 2 && onGroupCompare && (
                   <button
                     type="button"
@@ -2105,9 +2124,11 @@ export default function FriendsPanel({
               <span style={{ fontSize: 13 }}>You are hidden from the matchmaker.</span>
            </div>
         )}
-        {!optOutMatchmaker && (!suggestedBuddies || suggestedBuddies.length === 0) && (
+        {!optOutMatchmaker && discoveryReady && !discoveryError && !suggestedBuddiesRaw && <p className="fr-extra-help" role="status">Finding study matches…</p>}
+        {!optOutMatchmaker && discoveryReady && !discoveryError && suggestedBuddiesRaw && !suggestedBuddies.length && (
            <div className="fr-empty-state" style={{ padding: "16px", minHeight: "auto", background: "rgba(0,0,0,0.02)" }}>
-              <span style={{ fontSize: 13 }}>No high-match buddies found right now.</span>
+              <span>{filtering ? "No matches for these filters." : "No matches yet. Update your study preferences or find someone by name."}</span>
+              <button type="button" className="fr-text-button" onClick={filtering ? resetBuddies : openDirectory}>{filtering ? "Clear filters" : "Find students"}</button>
            </div>
         )}
 

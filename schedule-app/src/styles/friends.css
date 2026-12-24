@@ -169,7 +169,82 @@
   box-shadow: 0 10px 30px rgba(31, 25, 52, .05);
 }
 
-.fr-free-card { grid-row: span 2; }
+.fr-free-card {
+  grid-row: span 2;
+  container: free-friends / inline-size;
+}
+
+.fr-free-card .fr-overview-card-head,
+.fr-free-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.fr-free-tools .fr-text-button {
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.fr-free-card .fr-friend-card.compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.fr-free-card .fr-friend-info {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "name" "status" "meta";
+}
+
+.fr-free-card .fr-friend-name,
+.fr-free-card .fr-friend-selfstatus,
+.fr-free-card .fr-friend-pet,
+.fr-free-card .fr-friend-meta-row {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+}
+
+.fr-free-card .fr-friend-card.compact .fr-friend-actions {
+  padding: 0;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  opacity: 1;
+  transform: none;
+}
+
+.fr-free-card .fr-friend-actions .fr-btn { min-height: 40px; }
+.fr-free-card .fr-friend-actions .fr-btn-icon { width: 40px; }
+
+@container free-friends (max-width: 590px) {
+  .fr-free-card .fr-friend-card.compact {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "avatar name" "avatar status" "meta meta";
+    row-gap: 5px;
+  }
+  .fr-free-card .fr-friend-avatar { grid-area: avatar; }
+  .fr-free-card .fr-friend-status { justify-self: start; }
+  .fr-free-card .fr-friend-info { display: contents; }
+  .fr-free-card .fr-friend-selfstatus,
+  .fr-free-card .fr-friend-actions { grid-column: 1 / -1; }
+  .fr-free-card .fr-friend-actions { margin-top: 4px; }
+}
+
+@container free-friends (max-width: 480px) {
+  .fr-free-tools { width: 100%; justify-content: space-between; }
+  .fr-free-card .fr-overview-card-head { margin-bottom: 6px; }
+  .fr-free-card .fr-friend-actions .fr-btn-compare {
+    padding-inline: 6px;
+    font-size: 12px;
+    gap: 4px;
+    justify-content: center;
+  }
+  .fr-free-card .fr-friend-icon-group { margin-left: auto; }
+}
 .fr-requests-card { grid-column: 1 / -1; }
 
 .fr-overview-card-head,
@@ -2134,8 +2209,7 @@ html[data-theme="dark"] .fr-pings-title { color: #FCD34D; }
 /* Phones — every iPhone/Samsung/Oppo portrait width (up to ~430px) fits here.
    Compare + the icon buttons never shrink, so on a single row they squeeze
    the name down to nothing; wrap them onto their own full-width row instead.
-   Suggested Study Buddies (.fr-buddy) is excluded: its one small "Add" button
-   always fits comfortably beside the name, so it stays a single row. */
+   Suggested Study Buddies uses its own card-width rules below. */
 @media (max-width: 1200px) {
   .fr-friend-card {
       flex-wrap: wrap;
@@ -2621,19 +2695,44 @@ html[data-theme="dark"] .fr-pings-title { color: #FCD34D; }
   padding-left: 0px;
 }
 
-/* Revert buddy header layout for mobile (stack vertically) */
-@media (max-width: 899px) {
-  .fr-buddy-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    margin-bottom: 0;
-  }
+.fr-sec-buddies .fr-section-header {
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-@media (min-width: 900px) {
-  .fr-buddy-match-text {
-    display: none;
+/* Directory cards also use .fr-buddy, but have different actions. */
+.fr-buddy-suggestion {
+  container: buddy / inline-size;
+  flex-wrap: wrap;
+}
+
+.fr-buddy-header {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.fr-buddy-suggestion .fr-buddy-header .fr-friend-name,
+.fr-buddy-suggestion .fr-buddy-match {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.fr-buddy-suggestion .fr-friend-actions .fr-btn {
+  min-height: 44px;
+  white-space: normal;
+  justify-content: center;
+}
+
+@container buddy (max-width: 560px) {
+  .fr-buddy-divider { display: none; }
+
+  .fr-buddy-suggestion .fr-friend-actions {
+    flex-basis: 100%;
+  }
+
+  .fr-buddy-suggestion .fr-friend-actions .fr-btn {
+    flex: 1 1 auto;
   }
 }
 

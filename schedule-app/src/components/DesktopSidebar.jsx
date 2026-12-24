@@ -1,3 +1,4 @@
+import TermFlowIcon from "./TermFlowIcon.jsx";
 import { useAppControls } from '../lib/appControls.js';
 // Desktop sidebar (<aside className="sidebar">).
 //
@@ -169,7 +170,7 @@ export default function DesktopSidebar({
       {snow && <WinterSnowCap aurora={sbStyle === "aurora"} />}
       <div className="sb-brand">
         <div className="sb-brand-mark" aria-hidden="true" />
-        <div className="logo"><img src="/termflow-icon.svg" alt="TermFlow" width={20} height={20} /></div>
+        <div className="logo"><TermFlowIcon alt="TermFlow" width={20} height={20} /></div>
         <div className="sb-brand-text">
           <div className="sb-brand-name">{christmas ? <Suspense fallback="TermFlow"><ChristmasWordmark /></Suspense> : "TermFlow"} {specialDay && <IndiaFlagIcon size={12} className="sb-brand-flag" />}</div>
           <div className="sb-brand-sub">

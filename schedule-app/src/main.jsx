@@ -1,3 +1,4 @@
+import { watchSeasonalIcons } from "./lib/seasonalIcons.js";
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import "./styles.css";
@@ -12,6 +13,9 @@ import RootErrorBoundary from "./components/RootErrorBoundary.jsx";
 import { initSentry } from "./lib/sentry.js";
 import { loadMobileV2Styles } from "./lib/mobileV2Styles.js";
 import { readMobileUiVersion, supportsV2Viewport } from "./hooks/useMobileUiVersion.js";
+
+const stopSeasonalIcons = watchSeasonalIcons();
+if (import.meta.hot) import.meta.hot.dispose(stopSeasonalIcons);
 
 initSentry();
 

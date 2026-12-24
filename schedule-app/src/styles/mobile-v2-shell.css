@@ -2417,16 +2417,24 @@
   }
   .mobile-ui-v2 .bar {
     border-bottom: 1px solid var(--v2-border-soft);
-    background: color-mix(in srgb, var(--bg) 91%, transparent);
+    background: var(--bg);
     box-shadow: none;
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .mobile-ui-v2 .bar .logo {
-    border: 1px solid var(--v2-border-accent);
-    background: var(--v2-accent-soft);
+    border: 0;
+    background: none;
     box-shadow: none;
+  }
+
+  /* The artwork is its own tile, so it fills the frame. */
+  .mobile-ui-v2 .bar .logo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
   }
 
   .mobile-ui-v2 .bar .brand-name {
@@ -2458,8 +2466,10 @@
     padding: 3px;
     border-color: var(--v2-border-soft);
     border-radius: var(--v2-radius-md);
-    background: color-mix(in srgb, var(--v2-surface) 92%, transparent);
+    background: var(--v2-surface);
     box-shadow: var(--v2-shadow-sm);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .mobile-ui-v2 .mobile-v2-switcher button {
@@ -2805,15 +2815,43 @@
     padding: 6px;
     border: 1px solid var(--v2-border-soft);
     border-radius: 22px;
-    background: color-mix(in srgb, var(--card) 94%, transparent);
+    background: var(--card);
     box-shadow: 0 8px 28px -10px color-mix(in srgb, var(--text) 24%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent);
   }
 
   .mobile-ui-v2 .mobile-v2-tabbar button {
     min-height: 58px;
     border-radius: 16px;
-    gap: 4px;
+    gap: 2px;
     padding: 4px 1px;
+  }
+
+  /* The label clips its overflow for long names, so its line box needs room
+     for descenders — at line-height 1 the "y" in Today was cut off. */
+  .mobile-ui-v2 .mobile-v2-tab-label {
+    line-height: 1.4;
+  }
+
+  /* The bar floats above the screen edge; fade the page out behind it so
+     scrolling text doesn't show in the gap underneath. */
+  .mobile-ui-v2::after {
+    content: "";
+    position: fixed;
+    z-index: 239;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: calc(var(--mobile-v2-tabbar) + 10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(to bottom, transparent, var(--bg) 65%);
+    pointer-events: none;
+  }
+
+  /* Run More to the screen edge, under the floating bar, so the page beneath
+     it can't show around the bar; the padding lets the last row clear it. */
+  .mobile-ui-v2 .mobile-v2-more-page {
+    bottom: 0;
+    padding-bottom: calc(var(--mobile-v2-bottom-clearance) + 24px);
+    scroll-padding-bottom: var(--mobile-v2-bottom-clearance);
   }
 
   .mobile-ui-v2 .mobile-v2-tabbar button.is-active {
@@ -3162,4 +3200,201 @@
     text-transform: none !important;
     letter-spacing: 0 !important;
   }
+}
+
+/* ── Polish pass, 24 Dec 2026 ── */
+@media (width < 1367px) {
+  /* Buttons fall back to Arial unless told otherwise. No specificity, so any
+     button that already picks a font keeps it. */
+  :where(.mobile-ui-v2) :where(button) { font-family: inherit; }
+
+  html .app-shell.mobile-ui-v2 header.bar { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+  /* Tucked against the app bar, so nothing scrolls through a gap between them. */
+  .mobile-ui-v2 .mobile-v2-switcher { top: calc(var(--mobile-v2-appbar) + env(safe-area-inset-top, 0px) - 2px); }
+
+  /* The day header parks under the Week / Full timetable switch, not behind it. */
+  .mobile-ui-v2 .fs-day-header {
+    top: calc(var(--mobile-v2-appbar) + env(safe-area-inset-top, 0px) + 44px);
+    padding-top: 12px;
+    background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* Sliding highlight behind the active switch option. */
+  .mobile-ui-v2 .mobile-v2-switcher[data-count="2"]::before {
+    content: "";
+    grid-area: 1 / 1;
+    border: 1px solid var(--v2-border-accent);
+    border-radius: 11px;
+    background: var(--card);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 10%, transparent);
+    transition: transform 240ms var(--mobile-v2-motion);
+  }
+  .mobile-ui-v2 .mobile-v2-switcher[data-active="1"]::before { transform: translateX(calc(100% + 3px)); }
+  .mobile-ui-v2 .mobile-v2-switcher[data-count="2"] button { position: relative; grid-row: 1; }
+  .mobile-ui-v2 .mobile-v2-switcher[data-count="2"] button:nth-child(1) { grid-column: 1; }
+  .mobile-ui-v2 .mobile-v2-switcher[data-count="2"] button:nth-child(2) { grid-column: 2; }
+  .mobile-ui-v2 .mobile-v2-switcher[data-count="2"] button.is-active {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-ui-v2 .mark-prompt .att-b { width: auto; height: auto; min-height: 40px; border-radius: 10px; box-shadow: none; }
+
+  /* Mark all present, with undo. */
+  .mobile-ui-v2 .v2-mark-all {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--v2-border-accent);
+    border-radius: 10px;
+    background: var(--v2-accent-soft);
+    color: var(--violet);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .mobile-ui-v2 .mark-prompt .v2-mark-all { width: 100%; margin-top: 12px; }
+  .mobile-ui-v2 .atx-date-group:has(> .v2-mark-all) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 10px;
+  }
+  .mobile-ui-v2 .atx-date-group > .v2-mark-all { margin-bottom: 6px; padding: 0 12px; font-size: 12px; }
+  .mobile-ui-v2 .atx-date-group:has(> .v2-mark-all) > .atx-pending-list { grid-column: 1 / -1; min-width: 0; }
+  /* Floats above the bar: the card it came from may have scrolled away. */
+  .mobile-ui-v2 .v2-bulk-undo {
+    position: fixed;
+    z-index: 860;
+    right: 16px;
+    bottom: calc(var(--mobile-v2-bottom-clearance) + 12px);
+    left: 16px;
+    max-width: 440px;
+    margin-inline: auto !important;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 6px 4px 14px;
+    border: 1px solid color-mix(in srgb, var(--live) 32%, var(--border));
+    border-radius: var(--v2-radius-md);
+    background: var(--card);
+    box-shadow: 0 12px 32px -12px color-mix(in srgb, #000 45%, transparent);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  /* "Mark all" earns XP too: its toast rises above the Undo bar, not over it. */
+  .mobile-ui-v2:has(.v2-bulk-undo) .xp-toast { bottom: calc(var(--mobile-v2-bottom-clearance) + 76px) !important; }
+  .mobile-ui-v2 .v2-bulk-undo svg { flex: none; color: var(--live-text); }
+  .mobile-ui-v2 .v2-bulk-undo span { flex: 1; min-width: 0; }
+  .mobile-ui-v2 .v2-bulk-undo button {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: var(--violet);
+    font-weight: 750;
+    cursor: pointer;
+  }
+  .mobile-ui-v2 :is(.v2-mark-all, .v2-bulk-undo button, .mobile-v2-notices-more):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Today's notices: first one shown, the rest behind a button. */
+  .mobile-ui-v2 .mobile-v2-notices { margin-bottom: 14px; }
+  .mobile-ui-v2 .mobile-v2-notices.is-empty { display: none; }
+  .mobile-ui-v2 .mobile-v2-notice > * { margin-block: 0; }
+  .mobile-ui-v2 .mobile-v2-notice:empty { display: none; }
+  .mobile-ui-v2 .mobile-v2-notice:not(:empty) ~ .mobile-v2-notice:not(:empty) { margin-top: 10px; }
+  .mobile-ui-v2 .mobile-v2-notices:not(.is-open) .mobile-v2-notice:not(:empty) ~ .mobile-v2-notice { display: none; }
+  .mobile-ui-v2 .mobile-v2-notices-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .mobile-ui-v2 .mobile-v2-notices-more svg { transition: transform 180ms ease; }
+  .mobile-ui-v2 .mobile-v2-notices.is-open .mobile-v2-notices-more svg { transform: rotate(180deg); }
+
+  /* Tomorrow: one card that answers when, where and until when. */
+  .mobile-ui-v2 .tmrw-brief-first { display: grid; gap: 3px; min-width: 0; }
+  .mobile-ui-v2 .tmrw-brief-first strong { color: var(--text); font: 780 30px/1.1 var(--display); letter-spacing: -.03em; }
+  .mobile-ui-v2 .tmrw-brief-first span { color: var(--text); font-size: 15px; font-weight: 650; line-height: 1.35; }
+  .mobile-ui-v2 .tmrw-brief-first small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; }
+  .mobile-ui-v2 .tmrw-brief-facts {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 12px;
+    margin: 14px 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--v2-border-soft);
+  }
+  .mobile-ui-v2 .tmrw-brief-facts dt { color: var(--muted); font-size: 11.5px; }
+  .mobile-ui-v2 .tmrw-brief-facts dd { margin: 2px 0 0; color: var(--text); font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .mobile-ui-v2 .tmrw-brief-today { margin-top: 14px; }
+  .mobile-ui-v2 .tmrw-brief-today > small { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11.5px; font-weight: 650; }
+  .mobile-ui-v2 .tmrw-brief-today > .now-banner { margin: 0; }
+  .mobile-ui-v2 .tmrw-brief-today .now-banner-name .ses { display: none; }
+
+  /* Loading placeholder. */
+  .mobile-ui-v2 .mobile-v2-skeleton { display: grid; gap: 10px; min-height: 60vh; align-content: start; }
+  .mobile-ui-v2 .mobile-v2-skeleton > div {
+    border: 1px solid var(--v2-border-soft);
+    border-radius: var(--v2-radius-lg);
+    background: var(--v2-surface);
+    animation: mobile-v2-skeleton 1.4s ease-in-out infinite alternate;
+  }
+  .mobile-ui-v2 .mobile-v2-skeleton .is-hero { height: 150px; }
+  .mobile-ui-v2 .mobile-v2-skeleton .is-row { display: grid; align-content: center; gap: 9px; height: 74px; padding: 0 16px; }
+  .mobile-ui-v2 .mobile-v2-skeleton i { width: 62%; height: 11px; border-radius: 6px; background: var(--v2-surface-muted); }
+  .mobile-ui-v2 .mobile-v2-skeleton i + i { width: 38%; }
+}
+@keyframes mobile-v2-skeleton { from { opacity: 1; } to { opacity: .55; } }
+
+@media (max-width: 767px) {
+  /* Quick mark says "Absent" as well as showing the cross. */
+  .mobile-ui-v2 .atx-pending-card .atx-mark-actions.compact .atx-mark-button.absent span { display: inline; }
+  .mobile-ui-v2 .atx-pending-card .atx-mark-button { font-size: 13px; }
+  .mobile-ui-v2 .atx-sync-btn { font-size: 12px; }
+  .mobile-ui-v2 .atx-show-more { font-size: 13px; }
+
+  /* The empty state has its own Add button; the floating one covered it. */
+  .mobile-ui-v2 .assign-page:has(.assign-empty) .assign-fab { display: none !important; }
+  .mobile-ui-v2 .assign-page { padding-bottom: 72px; }
+
+  /* Clear of the bar on every phone, and out of the way while reading down. */
+  .mobile-ui-v2 .fs-scroll-top {
+    right: 16px;
+    bottom: calc(var(--mobile-v2-bottom-clearance) + 14px);
+    width: 44px;
+    height: 44px;
+    transition: opacity 160ms ease, visibility 160ms;
+  }
+  .mobile-ui-v2 .fs-scroll-top.is-scrolling-down { visibility: hidden; opacity: 0; }
+}
+@media (max-width: 359px) {
+  .mobile-ui-v2 .atx-heading { flex-wrap: wrap; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-ui-v2 .mobile-v2-switcher::before { transition: none; }
+  .mobile-ui-v2 .mobile-v2-skeleton > div { animation: none; }
 }

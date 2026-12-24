@@ -102,6 +102,13 @@ export function sortAttendanceCourses(courses) {
   });
 }
 
+/** Newest sessions first, at least `size` of them, never stopping mid-day. */
+export function previewPendingSessions(sessions, size) {
+  const sorted = [...sessions].sort((a, b) => b.date.localeCompare(a.date) || b.start.localeCompare(a.start));
+  const lastDate = sorted[size - 1]?.date;
+  return sorted.filter((session, index) => index < size || session.date === lastDate);
+}
+
 export function groupPendingSessions(sessions) {
   const groups = new Map();
   [...sessions]

@@ -1,3 +1,4 @@
+import TermFlowIcon from "./TermFlowIcon.jsx";
 import { useState, useEffect, useRef } from "react";
 import { Sun, Moon, Sparkles, ArrowUpRight, CalendarDays, Check, SlidersHorizontal, X, ArrowRight, ShieldCheck, ChevronLeft, ChevronRight, ChevronDown, Pause, Play } from "lucide-react";
 import { useSignIn } from "@clerk/clerk-react";
@@ -73,7 +74,7 @@ export default function Login() {
       <section className="tf-login-intro" aria-labelledby="tf-login-heading">
         <LoginSlideshow />
         <a className="tf-login-brand" href="/" aria-label="TermFlow home">
-          <img src="/termflow-icon.svg" alt="" width="36" height="36" />
+          <TermFlowIcon alt="" width="36" height="36" />
           <span>TermFlow<span className="tf-login-brand-sub">IIM SAMBALPUR</span></span>
         </a>
         <div className="tf-login-intro-content">
@@ -101,7 +102,7 @@ export default function Login() {
 
         <div className="tf-login-panel-main">
           <section className="tf-login-card" aria-labelledby="tf-signin-heading">
-            <div className="tf-login-card-icon"><img src="/termflow-icon.svg" alt="" width="44" height="44" /></div>
+            <div className="tf-login-card-icon"><TermFlowIcon alt="" width="44" height="44" /></div>
             <span className="tf-login-card-eyebrow">STUDENT PORTAL</span>
             <h2 id="tf-signin-heading">Welcome back</h2>
             <p id="tf-signin-description">Use your institute Google account to open your personal TermFlow.</p>

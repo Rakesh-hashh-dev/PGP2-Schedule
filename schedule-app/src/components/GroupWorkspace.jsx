@@ -5,8 +5,9 @@ import PollCard, { PollComposer } from "./PollCard.jsx";
 import { supabase } from "../lib/supabase.js";
 import { createPoll, POLL_MARKER } from "../lib/polls.js";
 import { sendGroupChatMessage, sendSocialNotification } from "../lib/friends.js";
+import { studyPoll } from "../lib/socialStudy.js";
 
-function GroupPolls({ group, userId, userName }) {
+function GroupPolls({ group, userId, userName, now }) {
   const [polls, setPolls] = useState(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
@@ -36,8 +37,10 @@ function GroupPolls({ group, userId, userName }) {
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return <div className="fr-workspace-polls">
-    <button type="button" className="fr-btn fr-btn-secondary" onClick={() => setCompose(value => !value)} aria-expanded={compose}>Create poll</button>
-    {compose && <PollComposer onSubmit={create} onCancel={() => setCompose(false)} busy={busy} />}
+    <button type="button" className="fr-btn fr-btn-secondary" onClick={() => setCompose(value => !value)} aria-expanded={Boolean(compose)}>{compose ? "Close composer" : "Create poll"}</button>
+    {!compose && <button type="button" className="fr-btn fr-btn-secondary" onClick={() => setCompose(studyPoll(now))}>Study time poll</button>}
+    {compose?.options && <p className="fr-extra-help">Edit these suggested evenings before posting. Members can vote for multiple times.</p>}
+    {compose && <PollComposer initial={compose === true ? undefined : compose} onSubmit={create} onCancel={() => setCompose(false)} busy={busy} />}
     {error && <p className="fr-meetup-error" role="alert">{error} <button type="button" className="fr-text-button" onClick={() => setReload(value => value + 1)}>Retry loading</button></p>}
     {!polls && !error && <p className="fr-extra-help">Loading polls…</p>}
     {polls?.length === 0 && <p className="fr-extra-help">No polls in this group yet. Create one to gather everyone’s preference.</p>}
@@ -58,7 +61,7 @@ export default function GroupWorkspace({ group, userId, userName, chat, children
       {current === "members" ? children : !shared ? <p className="fr-extra-help">Share this group with members to use {current}. Membership and privacy are available in Members.</p> : <>
         {current === "chat" && chat}
         {current === "plans" && <MeetupsStrip userId={userId} userName={userName} groupId={group.id} group={group} friends={friends} allClasses={allClasses} enrolled={enrolled} now={now} showToast={showToast} />}
-        {current === "polls" && <GroupPolls group={group} userId={userId} userName={userName} />}
+        {current === "polls" && <GroupPolls now={now} group={group} userId={userId} userName={userName} />}
         {current === "pins" && <GroupPins group={group} userId={userId} userName={userName} />}
       </>}
     </section>

@@ -226,3 +226,47 @@
 .fr-plan-actions label { display: grid; gap: 3px; font-size: 11px; }
 .fr-private-availability input { min-width: 0; width: 100%; box-sizing: border-box; }
 @media (max-width: 560px) { .fr-private-availability .fr-meetup-when { grid-template-columns: 1fr; } }
+
+/* Social study tools */
+.fr-study-filters summary, .fr-match-why summary {
+  cursor: pointer;
+  color: var(--violet);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  padding-block: 10px;
+}
+.fr-match-why { max-width: 100%; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.fr-match-why summary { padding-block: 5px; }
+.fr-study-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 10px 0; }
+.fr-study-week button, .fr-study-strip button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.fr-study-week strong { font-size: 14px; }
+.fr-study-week button:disabled { opacity: .52; cursor: default; }
+.fr-study-week button[aria-pressed="true"], .fr-study-strip button:hover {
+  border-color: var(--violet);
+  background: color-mix(in srgb, var(--violet) 10%, var(--card));
+}
+.fr-study-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px; }
+.fr-study-strip button { display: flex; align-items: center; padding: 8px 12px; min-height: 44px; white-space: nowrap; }
+.fr-study-strip small, .fr-study-week small { color: var(--violet); font-size: 11px; }
+.fr-study-picker, .fr-study-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.fr-study-picker { margin: 8px 0; padding: 6px; border: 1px solid var(--border); border-radius: 10px; font-size: 12px; }
+.fr-study-picker label { display: flex; align-items: center; gap: 4px; min-height: 40px; overflow-wrap: anywhere; }
+.fr-study-actions .fr-btn { flex: auto; min-height: 42px; justify-content: center; }
+.fr-planning-content { container: study / inline-size; }
+@container study (max-width: 620px) {
+  .fr-planning-slot { grid-template-columns: minmax(0, 1fr); }
+  .fr-study-actions { grid-column: 1 / -1; }
+}

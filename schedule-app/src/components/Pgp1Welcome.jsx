@@ -1,3 +1,4 @@
+import TermFlowIcon from "./TermFlowIcon.jsx";
 import { Suspense, lazy } from 'react';
 import { winterAttributes } from '../lib/winter.js';
 import { ArrowRight, Layers, LogOut, Compass } from 'lucide-react';
@@ -36,7 +37,7 @@ export default function Pgp1Welcome({ user, winter, motion = true, now, accountP
       {season.fireworks && winter.effects?.motion && <DiwaliFireworks enabled bold motion={motion} saver={winter.effects.saver} />}
     </Suspense>}
     <header className="pgp1-welcome-bar">
-      <div className="pgp1-wordmark"><img src="/termflow-icon.svg" alt="" /><div><strong>{christmas ? <Suspense fallback="TermFlow"><ChristmasWordmark /></Suspense> : 'TermFlow'}</strong><span>PGP1 · 2026–28 {accountPreview && '· Account preview'}</span></div></div>
+      <div className="pgp1-wordmark"><TermFlowIcon alt="" /><div><strong>{christmas ? <Suspense fallback="TermFlow"><ChristmasWordmark /></Suspense> : 'TermFlow'}</strong><span>PGP1 · 2026–28 {accountPreview && '· Account preview'}</span></div></div>
       <div className="pgp1-welcome-actions">{accountPreview && <button className="pgp1-welcome-secondary" type="button" onClick={onSwitchWorkspace}>Switch workspace</button>}<button className="pgp1-welcome-secondary" type="button" onClick={signOut}><LogOut size={16} /> Sign out</button></div>
     </header>
     {christmas && <WinterLights />}

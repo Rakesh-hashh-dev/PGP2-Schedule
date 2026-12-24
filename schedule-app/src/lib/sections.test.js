@@ -4,6 +4,7 @@ import {
   provisionalSectionCodes,
   applyRosterAllocation,
   manualSectionCodes,
+  moveToSection,
   unscheduledCodes,
 } from "./sections.js";
 // Term V (archived 2026-12-18) is the real-timetable fixture for the cases that
@@ -14,6 +15,22 @@ import { normalizeClasses } from "../../supabase/functions/_shared/scheduleNorma
 const termV = { ...TERM_V, CLASSES: normalizeClasses(TERM_V.CLASSES, { legend: TERM_V.LEGEND, combinedSections: TERM_V.COMBINED_SECTIONS, decorate: (c) => c }) };
 
 const cls = (code, section, type = "class") => ({ code, section, type });
+
+describe("moveToSection", () => {
+  const taught = { DM: ["A", "B"], SM: ["A", "B"], FT: ["Single"], OLD: ["A"] };
+
+  it("moves only the courses that teach the target section", () => {
+    const status = { text: "A" };
+    expect(moveToSection({ DM: "A", SM: "B", FT: "Single", OLD: "A", GONE: "A", _status: status }, "B", taught))
+      .toEqual({ DM: "B", SM: "B", FT: "Single", OLD: "A", GONE: "A", _status: status });
+  });
+
+  it("returns the same object when there is nothing to move", () => {
+    const courses = { DM: "B", FT: "Single" };
+    expect(moveToSection(courses, "B", taught)).toBe(courses);
+    expect(moveToSection(null, "B", taught)).toBe(null);
+  });
+});
 
 describe("taughtSectionsByCode", () => {
   it("reports the real sections of a two-section course", () => {

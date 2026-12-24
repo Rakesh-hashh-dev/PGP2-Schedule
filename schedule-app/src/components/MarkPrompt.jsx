@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Check, X, ClipboardCheck } from "lucide-react";
 import { sessionKey, isExamSession } from "../lib/attendance.js";
 import { fmtTime12 } from "../lib/datetime.js";
+import { useBulkMark } from "../hooks/useBulkMark.js";
+import BulkMarkUndo from "./mobile/BulkMarkUndo.jsx";
 
 function clsEnd(c) {
   const [Y, Mo, D] = c.date.split("-").map(Number);
@@ -14,7 +16,8 @@ function clsEnd(c) {
  * that have ended but are still unmarked. Disappears as sessions get marked;
  * "Later" hides it until the next class ends (or next app open).
  */
-export default function MarkPrompt({ list, now, attendance, markAttendance }) {
+export default function MarkPrompt({ list, now, attendance, markAttendance, markAll }) {
+  const bulk = useBulkMark(markAll, attendance);
   const [dismissedCount, setDismissedCount] = useState(null);
   const [feedback, setFeedback] = useState("");
 
@@ -33,6 +36,7 @@ export default function MarkPrompt({ list, now, attendance, markAttendance }) {
   const pending = list.filter(
     (c) => c.type === "class" && !isExamSession(c) && clsEnd(c) <= now && !attendance[sessionKey(c)]
   );
+  if (pending.length === 0 && bulk.last) return <BulkMarkUndo bulk={bulk} />;
   if (pending.length === 0) return feedback ? <div className="mark-confirm" role="status"><ClipboardCheck size={16} />{feedback}</div> : null;
   // "Later" hides the card until another class ends (pending count grows)
   if (dismissedCount !== null && pending.length <= dismissedCount) return null;
@@ -64,6 +68,11 @@ export default function MarkPrompt({ list, now, attendance, markAttendance }) {
           </div>
         </div>
       ))}
+      {markAll && pending.length > 1 && (
+        <button type="button" className="v2-mark-all" onClick={() => bulk.markPresent(pending)}>
+          <Check size={15} aria-hidden="true" /> Mark all {pending.length} present
+        </button>
+      )}
       {feedback && <p className="mark-prompt-feedback" role="status">{feedback}</p>}
     </section>
   );

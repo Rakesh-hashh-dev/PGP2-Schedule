@@ -96,6 +96,25 @@ export function applyRosterAllocation(enrolled, allocation, opts = {}) {
 }
 
 /**
+ * Move a student to section `target` in every course that teaches it.
+ *
+ * Combined ("Single") courses and courses that don't run the target section keep
+ * their current value — writing a section the timetable has no rows for would
+ * hide the course. `_`-prefixed keys are profile settings, not courses.
+ * Returns the input untouched when nothing changes.
+ */
+export function moveToSection(courses, target, taught = {}) {
+  const next = { ...(courses || {}) };
+  let changed = false;
+  for (const [code, section] of Object.entries(next)) {
+    if (code.startsWith("_") || section === target || !taught[code]?.includes(target)) continue;
+    next[code] = target;
+    changed = true;
+  }
+  return changed ? next : courses;
+}
+
+/**
  * Codes whose section the student set against an allocation the sheet already
  * publishes — the picks the roster sync must not overwrite.
  *

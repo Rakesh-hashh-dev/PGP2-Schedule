@@ -1,0 +1,63 @@
+/* Admin layout fixes for phones and tablets. Imported last so it wins on
+   source order over the base rules in admin.css. */
+
+.admin-card-failed { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.admin-card-failed > svg { flex: none; color: var(--amber-text); }
+.admin-card-failed > div { flex: 1 1 200px; min-width: 0; }
+.admin-card-failed p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+
+.admin-users-more { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.admin-users-more > div { display: flex; gap: 8px; }
+
+/* A grid column sizes to its content unless told it may shrink; the date and
+   audience fields were pushing the banner form off the right edge. */
+.broadcast-step,
+.broadcast-compose-panel .bcast-acc-body { grid-template-columns: minmax(0, 1fr); }
+
+/* The app's own header is on screen below this breakpoint (the sidebar replaces
+   it above). The student tab strip scrolls away here, and the admin tabs take
+   its place under the header instead of sliding behind it. */
+@media (max-width: 767px), (max-width: 1366px) and (orientation: portrait) {
+  .admin-page { --admin-header: calc(69px + env(safe-area-inset-top, 0px)); }
+  .mobile-ui-v2 .admin-page { --admin-header: calc(var(--mobile-v2-appbar) + env(safe-area-inset-top, 0px)); }
+  body:has(.admin-page) .tabs-wrapper { position: static; }
+  .admin-tabs { top: calc(var(--admin-header) + 4px); }
+  .admin-masonry > *,
+  .admin-masonry[data-active-tab="system"] > * { scroll-margin-top: calc(var(--admin-header) + 66px); }
+
+  .admin-hero-tagline,
+  .admin-hero-shortcuts-wrap { display: none; }
+  .admin-hero-banner { padding: 14px 12px; margin-bottom: 14px; }
+  .admin-hero-top-row { margin-bottom: 12px; }
+}
+
+@media (min-width: 761px) and (max-width: 1366px) and (orientation: portrait) {
+  .system-section-nav { top: calc(var(--admin-header) + 64px); }
+  .admin-masonry[data-active-tab="system"] > * { scroll-margin-top: calc(var(--admin-header) + 126px); }
+  .admin-hero-stats-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .admin-kpi-card { padding: 12px; }
+  .admin-kpi-value { font-size: 24px; }
+}
+
+/* Tablet: every column of the user table fits, Actions included. */
+@media (min-width: 641px) and (max-width: 900px) {
+  .admin-users-table-head,
+  .admin-users-table-row { min-width: 0; grid-template-columns: minmax(150px, 1.5fr) minmax(104px, .9fr) 84px 80px 98px; gap: 8px; padding-inline: 14px; }
+}
+
+@media (max-width: 640px) {
+  .admin-hero-control-title { font-size: 14px; }
+  .admin-hero-shield-icon { flex: none; width: 16px; height: 16px; }
+  /* Keyboard help is no use on a touch screen, and the pill has no room for it. */
+  .admin-hero-action-btn--keys { display: none; }
+
+  .flag-adoption-header,
+  .flag-adoption-row { grid-template-columns: minmax(0, 1fr) 44px 62px; }
+  .flag-adoption-header > :nth-child(2) { display: none; }
+  .flag-adoption-row > .flag-adoption-key { grid-area: 2 / 1; }
+  .flag-adoption-row > .flag-adoption-toggle { grid-area: 1 / 2 / span 2; }
+  .flag-adoption-row > .flag-adoption-count { grid-area: 1 / 3 / span 2; }
+  .flag-adoption-row { row-gap: 2px; }
+
+  .admin-users-more { padding-inline: 14px; }
+}

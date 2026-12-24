@@ -1,3 +1,4 @@
+import { FeedbackThread } from "./FeedbackThread.jsx";
 import { useState } from "react";
 import { Activity, AlertTriangle, ArrowRight, BellRing, CalendarDays, Check, ClipboardList, MessageSquare, ShieldCheck, Users } from "lucide-react";
 import { buildAdoptionTrend, buildChangeTimeline, buildDataQualityIssues, buildScheduleImpact, buildSupportQueue, feedbackState } from "../lib/adminWorkflow.js";
@@ -233,18 +234,29 @@ export function ScheduleChangePreview({ preview, title = "Change preview" }) {
   </section>;
 }
 
-export function FeedbackTriage({ feedback, users, triage, roster, busyId, onSave, onInspect, onReply, onWhatsNew, tags = {}, onToggleTag, readOnly, unavailable }) {
+export function FeedbackTriage({ client, replyVersion, feedback, users, triage, roster, busyId, onSave, onInspect, onReply, onWhatsNew, tags = {}, onToggleTag, readOnly, unavailable }) {
+  const [conversation, setConversation] = useState(null);
   const [filter, setFilter] = useState("open");
-  const items = feedback.filter(item => filter === "all" || (filter === "open" ? !["resolved", "duplicate"].includes(feedbackState(item, triage).status) : feedbackState(item, triage).status === filter));
+  const items = feedback.filter(item => {
+    const status = feedbackState(item, triage).status;
+    if (filter === "open") return item.activity?.awaiting_reply || !["resolved", "duplicate"].includes(status);
+    if (filter === "follow-ups") return item.activity?.awaiting_reply;
+    return filter === "all" || status === filter;
+  });
   return <section className="admin-card admin-g-users admin-users-feedback aw-panel" aria-label="Feedback triage">
     <div className="aw-head"><div><span className="aw-eyebrow"><MessageSquare size={13} /> Feedback</span><h2>Feedback triage <small>{items.length}</small></h2><p>Assign an owner, set severity, and track each report through resolution.</p></div></div>
     {unavailable && <p className="aw-error" role="alert">Private triage storage is unavailable. Apply the admin workflows migration to save assignments and statuses.</p>}
-    <div className="aw-filters" role="group" aria-label="Filter feedback">{["open", "all", "pending", "investigating", "planned", "resolved", "duplicate"].map(value => <button type="button" key={value} className={filter === value ? "active" : ""} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div>
+    <div className="aw-filters" role="group" aria-label="Filter feedback">{["open", "follow-ups", "all", "pending", "investigating", "planned", "resolved", "duplicate"].map(value => <button type="button" key={value} className={filter === value ? "active" : ""} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value[0].toUpperCase() + value.slice(1)}</button>)}</div>
     <div className="aw-list">{items.length ? items.map(item => { const state = feedbackState(item, triage); const student = users.find(user => user.user_id === item.user_id); const disabled = readOnly || unavailable || busyId === item.id; const change = patch => onSave(item, { ...state, ...patch }); return <article className="aw-feedback" key={item.id}>
       <div className="aw-feedback-meta"><strong>{student?.name || "Student"}</strong><span>{new Date(item.created_at).toLocaleString("en-IN")}</span></div>
-      <p>{item.message}</p>
+      <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
+      {client && <div>
+        <button type="button" className="admin-btn outline" aria-expanded={conversation === item.id}
+          onClick={() => setConversation(conversation === item.id ? null : item.id)}>{item.activity?.awaiting_reply ? "Student follow-up" : "Conversation"}{item.activity?.has_image && " · Screenshot"}</button>
+        {conversation === item.id && <FeedbackThread key={item.id} client={client} id={item.id} admin refresh={replyVersion}/>}
+      </div>}
       <div className="aw-fields"><label>Status<select className="admin-input" value={state.status} disabled={disabled} onChange={event => change({ status: event.target.value })}>{["pending", "investigating", "planned", "resolved", "duplicate"].map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}</select></label><label>Severity<select className="admin-input" value={state.severity} disabled={disabled} onChange={event => change({ severity: event.target.value })}>{["low", "normal", "high"].map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}</select></label><label>Owner<select className="admin-input" value={state.ownerId} disabled={disabled} onChange={event => change({ ownerId: event.target.value })}><option value="">Unassigned</option>{roster.map(admin => <option key={admin.user_id} value={admin.user_id}>{admin.name || admin.email || admin.user_id}</option>)}</select></label></div>
-      <div className="aw-actions">{student && <button type="button" className="admin-btn outline" onClick={() => onInspect(student)}>Inspect</button>}{item.user_id && <button type="button" className="admin-btn outline" onClick={() => onReply(item, student)}>Reply</button>}<button type="button" className="admin-btn outline" onClick={() => onWhatsNew(item)}>To What’s New</button></div>
+      <div className="aw-actions">{student && <button type="button" className="admin-btn outline" onClick={() => onInspect(student)}>Inspect</button>}{item.user_id && <button type="button" className="admin-btn outline" disabled={readOnly} onClick={() => onReply(item, student)}>Reply</button>}<button type="button" className="admin-btn outline" onClick={() => onWhatsNew(item)}>To What’s New</button></div>
       <div className="aw-tags">{["bug", "idea", "dup", "wontfix"].map(tag => <button type="button" key={tag} className={`aw-tag-button${(tags[item.id] || []).includes(tag) ? " active" : ""}`} aria-pressed={(tags[item.id] || []).includes(tag)} disabled={readOnly} onClick={() => onToggleTag(item.id, tag)}>{tag}</button>)}<small>Tags are staged until config deployment.</small></div>
     </article>; }) : <div className="admin-empty">No feedback in this filter.</div>}</div>
   </section>;

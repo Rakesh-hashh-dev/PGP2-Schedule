@@ -95,6 +95,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
   const dateDialogRef = useDialog(dateModalOpen, () => setDateModalOpen(false));
   const [dateToJump, setDateToJump] = useState(TODAY);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [scrollingDown, setScrollingDown] = useState(false);
   const [viewMode, setViewMode] = useState("list");
   const [listScope, setListScope] = useState("all"); // "all" | "week"
   const [calWeek, setCalWeek] = useState(() => getWeekStart(TODAY));
@@ -159,7 +160,14 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
   }, [jumpToSession, setJumpToSession, allClasses, onSessionUnavailable]);
 
   useEffect(() => {
-    const handleScroll = () => setShowScrollTop(window.scrollY > 300);
+    let last = window.scrollY;
+    const handleScroll = () => {
+      const y = window.scrollY;
+      setShowScrollTop(y > 300);
+      if (Math.abs(y - last) < 6) return;
+      setScrollingDown(y > last);
+      last = y;
+    };
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -401,17 +409,70 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
     setSelectedDate(null);
   }
 
-  const totalSessions = filtered.filter(c => c.type !== "cancelled").length;
+  // Keep the banner scoped to the selected period without changing the timetable.
+  const { sessions, load, busiest, peak, freeDays } = useMemo(() => {
+    const [year, month, day] = TODAY.split("-").map(Number);
+    let first = baseClasses[0]?.date;
+    let last = baseClasses.at(-1)?.date;
+    if (viewMode === "calendar") {
+      first = weekDays[0];
+      last = weekDays[6];
+    } else if (viewMode === "month") {
+      first = isoOf(new Date(calMonth.year, calMonth.month, 1));
+      last = isoOf(new Date(calMonth.year, calMonth.month + 1, 0));
+    } else if (listScope === "week") {
+      first = TODAY;
+      last = isoOf(new Date(year, month - 1, day + 6));
+    }
 
-  const nextUpcomingLabel = useMemo(() => {
-    if (!nextUpcomingCls) return null;
-    const t = new Date(`${nextUpcomingCls.date}T${nextUpcomingCls.start}:00`);
-    const diffMin = Math.floor((t - new Date()) / 60000);
-    if (diffMin <= 0) return null;
-    if (diffMin < 60) return `in ${diffMin}m`;
-    const h = Math.floor(diffMin / 60), m = diffMin % 60;
-    return m > 0 ? `in ${h}h ${m}m` : `in ${h}h`;
-  }, [nextUpcomingCls, nowMin]);
+    const sessions = filtered.filter(c => c.type !== "cancelled" && c.date >= first && c.date <= last);
+    let load = 0, peak = 0, busiest = null, date, end = 0, daily = 0;
+    // Sessions are ordered by date and start. Count overlapping minutes once.
+    for (const c of sessions) {
+      if (date !== c.date) {
+        date = c.date;
+        end = daily = 0;
+      }
+      const added = Math.max(0, toMin(c.end) - Math.max(end, toMin(c.start)));
+      end = Math.max(end, toMin(c.end));
+      daily += added;
+      load += added;
+      if (daily > peak) {
+        peak = daily;
+        busiest = date;
+      }
+    }
+
+    // A subject filter must never make an occupied day appear free.
+    const dates = allClasses.filter(c => ["class", "exam", "cancelled"].includes(c.type)).map(c => c.date).filter(Boolean).sort();
+    const start = first > dates[0] ? first : dates[0];
+    const finish = last < dates.at(-1) ? last : dates.at(-1);
+    const occupied = new Set(baseClasses.filter(c => c.type !== "cancelled" && c.date >= start && c.date <= finish).map(c => c.date));
+    const days = start && finish && finish >= start ? 1 + (Date.parse(finish) - Date.parse(start)) / 86400000 : 0;
+    return { sessions, load, busiest, peak, freeDays: days - occupied.size };
+  }, [TODAY, allClasses, baseClasses, filtered, viewMode, listScope, weekDays, calMonth]);
+
+  function duration(minutes) {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return [hours && hours + "h", rest && rest + "m"].filter(Boolean).join(" ") || "0h";
+  }
+
+  function showBusiestDay() {
+    if (viewMode === "month") setSelectedDate(busiest);
+    else if (viewMode === "calendar") {
+      document.querySelectorAll(".fs-page .cal-h-row")[weekDays.indexOf(busiest)]?.scrollIntoView({ block: "center" });
+    } else {
+      document.getElementById("day-" + busiest)?.scrollIntoView({ block: "center" });
+    }
+  }
+
+  const bannerNext = sessions.find(c => c.date > TODAY || (c.date === TODAY && toMin(c.start) > nowMin));
+  const nextUpcomingLabel = (() => {
+    if (!bannerNext) return null;
+    if (bannerNext.date !== TODAY) return fmtShort(bannerNext.date);
+    return "in " + duration(toMin(bannerNext.start) - nowMin);
+  })();
 
   return (
     <div className="fs-page">
@@ -425,7 +486,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
             <h1 className="fs-title">Full Schedule</h1>
             <span className="fs-subtitle">
               {filterCodes.length === 1
-                ? (legend[filterCodes[0]]?.name || filterCodes[0])
+                ? (filterCodes[0] === "__EXAMS__" ? "Exams" : legend[filterCodes[0]]?.name || filterCodes[0])
                 : filterCodes.length > 1
                   ? `${filterCodes.length} subjects filtered`
                   : (!showAllClasses ? "My Schedule" : "Whole Timetable")}
@@ -435,19 +496,26 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
         </div>
         <div className="fs-hero-stats">
           <div className="fs-stat-item">
-            <span className="fs-stat-value">{totalSessions}</span>
+            <span className="fs-stat-value">{sessions.length}</span>
             <span className="fs-stat-label">Sessions</span>
           </div>
           <div className="fs-stat-item">
             <span className="fs-stat-value">
-              {filterCodes.length > 0 ? filterCodes.length : subjectCodes.length}
+              {new Set(sessions.map(c => c.code).filter(Boolean)).size}
             </span>
             <span className="fs-stat-label">Subjects</span>
           </div>
-          {nextUpcomingLabel && nextUpcomingCls && (
+          <div className="fs-stat-item"><span className="fs-stat-value">{duration(load)}</span><span className="fs-stat-label">Scheduled</span></div>
+          <div className="fs-stat-item">
+            <span className="fs-stat-value">{freeDays}</span><span className="fs-stat-label">Free days</span>
+          </div>
+          {busiest && <button className="fs-stat-item" onClick={() => showBusiestDay()}>
+            <span className="fs-stat-value">{fmtShort(busiest)}</span><span className="fs-stat-label">Busiest · {duration(peak)}</span>
+          </button>}
+          {nextUpcomingLabel && bannerNext && (
             <div className="fs-stat-item">
               <span className="fs-stat-value" style={{ fontSize: "14px", fontWeight: 700, letterSpacing: "-.01em", color: "var(--violet)" }}>
-                {nextUpcomingCls.code}
+                {bannerNext.code || bannerNext.name}
               </span>
               <span className="fs-stat-label">Next · {nextUpcomingLabel}</span>
             </div>
@@ -1425,7 +1493,7 @@ export default React.memo(function FullSchedulePage({ allClasses, enrolled, lege
       {/* Scroll to top FAB */}
       {showScrollTop && (
         <button
-          className="fs-scroll-top"
+          className={`fs-scroll-top${scrollingDown ? " is-scrolling-down" : ""}`}
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Scroll to top"
         >

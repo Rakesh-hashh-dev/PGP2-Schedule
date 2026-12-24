@@ -135,6 +135,33 @@ const FULL_MANIFEST = {
   ],
 };
 
+// Both manifests ship together so the app can switch without a seasonal rebuild.
+function christmasManifest() {
+  const fileName = 'christmas.webmanifest';
+  const source = JSON.stringify({
+    lang: 'en',
+    ...FULL_MANIFEST,
+    icons: [
+      { src: 'christmas-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: 'christmas-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: 'christmas-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: 'christmas-apple.png', sizes: '180x180', type: 'image/png', purpose: 'any' },
+    ],
+  });
+  return {
+    name: 'christmas-manifest',
+    configureServer(server) {
+      server.middlewares.use('/' + fileName, (_req, res) => {
+        res.setHeader('Content-Type', 'application/manifest+json');
+        res.end(source);
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName, source });
+    },
+  };
+}
+
 const root = APP_DIR;
 const outDir = resolve(APP_DIR, 'dist');
 const publicDir = resolve(APP_DIR, 'public');
@@ -151,6 +178,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    christmasManifest(),
     generateMeta(),
     asyncCssPlugin(),
     VitePWA({
@@ -158,7 +186,7 @@ export default defineConfig({
       devOptions: { enabled: true },
       workbox: {
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webp,jpg}'],
+        globPatterns: ['christmas.webmanifest', '**/*.{js,css,html,ico,png,svg,woff2,webp,jpg}'],
         globIgnores: [
           '**/*.unused.*',
           '**/push-sw.js',

@@ -1,3 +1,4 @@
+import TermFlowIcon from "./TermFlowIcon.jsx";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { ArrowRight, Info, X, Settings2, Download, ChevronDown } from "lucide-react";
 import { subjectClass } from "../lib/subjectColors.js";
@@ -118,7 +119,7 @@ export default function Onboarding({ legend, sectionsByCode, onDone, initialPick
     <div className="ob">
       <header className="bar">
         <div className="brand">
-          <div className="logo"><img src="/termflow-icon.svg" alt="TermFlow" width={22} height={22} /></div>
+          <div className="logo"><TermFlowIcon alt="TermFlow" width={22} height={22} /></div>
           <div>
             <div className="brand-name">TermFlow</div>
             <div className="brand-sub">IIM Sambalpur · {termLabel || "PGP2"}</div>

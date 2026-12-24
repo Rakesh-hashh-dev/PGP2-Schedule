@@ -8,7 +8,10 @@ export function planningCircleOptions(friends, groups) {
 }
 export function sharedSlotDraft(slot) {
   const members = new Map((slot.memberCloudIds || []).map((id, index) => [id, slot.names?.[index] || slot.inviteeNames?.[id]]).filter(([id]) => Boolean(id)));
-  return { ...slot, source: "shared-time", title: slot.groupName || "Catch-up", duration: slot.durationMin, memberCloudIds: [...members.keys()], inviteeNames: Object.fromEntries([...members].filter(([, name]) => Boolean(name))) };
+  // A suggestion key is not a persisted meetup ID.
+  const draft = { ...slot };
+  delete draft.id;
+  return { ...draft, source: "shared-time", title: slot.groupName || "Catch-up", duration: slot.durationMin, memberCloudIds: [...members.keys()], inviteeNames: Object.fromEntries([...members].filter(([, name]) => Boolean(name))) };
 }
 export function groupPlanningSlots(slots) {
   const dates = new Map();

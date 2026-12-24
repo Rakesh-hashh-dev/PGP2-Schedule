@@ -30,7 +30,7 @@ export function filterBuddyMatches(matches, { course = "all", purpose = "all" } 
   return (matches || []).filter(match => (course === "all" || match.sharedCourses?.includes(course)) && (purpose === "all" || match.sharedPurposes?.includes(purpose)));
 }
 export function buddySharedSlot({ candidate, userId, enrolled, allClasses, now, commitments = [] }) {
-  return sharedTimeSuggestions({ userId, enrolled, allClasses, now, commitments, duration: 60, friends: [{ id: candidate.user_id, cloudId: candidate.user_id, name: candidate.name, courses: candidate.courses }], presence: { [candidate.user_id]: { away: candidate.courses?._away } } })[0] || null;
+  return sharedTimeSuggestions({ userId, enrolled, allClasses, now, commitments, duration: 60, firstOnly: true, friends: [{ id: candidate.user_id, cloudId: candidate.user_id, name: candidate.name, courses: candidate.courses }], presence: { [candidate.user_id]: { away: candidate.courses?._away } } })[0] || null;
 }
 export function readyStudyIntents(intents, friends, userId, now) {
   return intents.filter(intent => intent.userId === userId && intent.expiresAt > now.getTime()).map(intent => ({ ...intent, friend: friends.find(friend => friend.cloudId === intent.candidateId) })).filter(intent => intent.friend);

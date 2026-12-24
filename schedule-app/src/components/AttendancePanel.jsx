@@ -1,7 +1,9 @@
+import { useBulkMark } from "../hooks/useBulkMark.js";
+import BulkMarkUndo from "./mobile/BulkMarkUndo.jsx";
 import { useCallback, useMemo, useState } from "react";
 import { ArrowRight, BarChart3, BookOpen, CalendarCheck2, Check, ChevronDown, CircleGauge, Clock, History, ListFilter, RefreshCw, ShieldAlert, X } from "lucide-react";
 import { attendanceCourseSessions, sessionKey, courseSkipStats } from "../lib/attendance.js";
-import { attendanceCourseState, attendanceCoverage, attendanceRequirement, groupPendingSessions, sortAttendanceCourses } from "../lib/attendanceWorkspace.js";
+import { attendanceCourseState, attendanceCoverage, attendanceRequirement, groupPendingSessions, previewPendingSessions, sortAttendanceCourses } from "../lib/attendanceWorkspace.js";
 import { subjectClass, cleanSessionLabel } from "../lib/subjectColors.js";
 import { clsDate, fmtTime12, timeAgo } from "../lib/datetime.js";
 import { EmptyState } from "./ui.jsx";
@@ -59,7 +61,7 @@ function MarkButtons({ session, status, onMark, compact = false }) {
         title={`Mark ${session.name || session.code} as absent`}
       >
         <X size={13} strokeWidth={2.5} />
-        <span>{compact ? "Out" : "Mark absent"}</span>
+        <span>{compact ? "Absent" : "Mark absent"}</span>
       </button>
     </div>
   );
@@ -171,7 +173,7 @@ export default function AttendancePanel({
   isOffline,
   enrolled,
   legend,
-  markAttendance,
+  markAttendance, markAllAttendance,
   weather,
   termNumber,
   onOpenCourse,
@@ -243,8 +245,9 @@ export default function AttendancePanel({
   const pending = useMemo(() => allPast.filter((session) => !attendance[session.key]), [allPast, attendance]);
   const pendingCodes = useMemo(() => [...new Set(pending.map((session) => session.code))], [pending]);
   const filteredPending = pendingFilter === "all" ? pending : pending.filter((session) => session.code === pendingFilter);
-  const visiblePending = showAllPending ? filteredPending : filteredPending.slice().reverse().slice(0, PENDING_PREVIEW_SIZE);
+  const visiblePending = showAllPending ? filteredPending : previewPendingSessions(filteredPending, PENDING_PREVIEW_SIZE);
   const pendingGroups = useMemo(() => groupPendingSessions(visiblePending), [visiblePending]);
+  const bulk = useBulkMark(markAllAttendance, attendance);
   const attentionCourses = byCourse.filter((course) => ["critical", "below", "watch"].includes(course.state.id));
   const filteredCourses = byCourse.filter((course) => {
     if (courseFilter === "attention") return course.state.rank <= 2;
@@ -359,14 +362,15 @@ export default function AttendancePanel({
         </div>
       )}
 
+      <BulkMarkUndo bulk={bulk} />
       {pending.length > 0 && <section className="atx-section atx-pending" id="attendance-pending" aria-labelledby="pending-title">
         <div className="atx-section-head"><div><span className="atx-section-icon"><CalendarCheck2 size={17} /></span><div><h2 id="pending-title">Quick mark</h2><p>Complete recent sessions to make your insights reliable.</p></div></div><span className="atx-count">{filteredPending.length} pending</span></div>
         <div className="atx-filter-scroll" aria-label="Filter pending attendance by course">
           <button className={pendingFilter === "all" ? "active" : ""} onClick={() => { setPendingFilter("all"); setShowAllPending(false); }}>All</button>
           {pendingCodes.map((code) => <button key={code} className={pendingFilter === code ? "active" : ""} onClick={() => { setPendingFilter(code); setShowAllPending(false); }}>{code}</button>)}
         </div>
-        <div className="atx-pending-groups">{pendingGroups.map((group) => <div className="atx-date-group" key={group.date}><h3>{fmtDate(group.date, true)}</h3><div className="atx-pending-list">{group.sessions.map((session) => <PendingCard key={session.key} session={session} onMark={handleMark} />)}</div></div>)}</div>
-        {filteredPending.length > PENDING_PREVIEW_SIZE && <button className="atx-show-more" onClick={() => setShowAllPending((value) => !value)}>{showAllPending ? "Show recent sessions only" : `Show ${filteredPending.length - PENDING_PREVIEW_SIZE} earlier sessions`}<ChevronDown size={15} className={showAllPending ? "open" : ""} /></button>}
+        <div className="atx-pending-groups">{pendingGroups.map((group) => <div className="atx-date-group" key={group.date}><h3>{fmtDate(group.date, true)}</h3>{markAllAttendance && group.sessions.length > 1 && <button type="button" className="v2-mark-all" onClick={() => bulk.markPresent(group.sessions)} aria-label={`Mark all ${group.sessions.length} classes on ${fmtDate(group.date, true)} present`}><Check size={14} aria-hidden="true" /> All {group.sessions.length} present</button>}<div className="atx-pending-list">{group.sessions.map((session) => <PendingCard key={session.key} session={session} onMark={handleMark} />)}</div></div>)}</div>
+        {(showAllPending ? filteredPending.length > PENDING_PREVIEW_SIZE : filteredPending.length > visiblePending.length) && <button className="atx-show-more" onClick={() => setShowAllPending((value) => !value)}>{showAllPending ? "Show recent sessions only" : `Show ${filteredPending.length - visiblePending.length} earlier sessions`}<ChevronDown size={15} className={showAllPending ? "open" : ""} /></button>}
       </section>}
 
       {attentionCourses.length > 0 && (riskWatchDismissed ? (

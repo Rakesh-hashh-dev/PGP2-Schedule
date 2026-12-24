@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /**
  * Custom High-Definition Vector SVGs for TermFlow Calendar Export
  * Authentic Apple, Google, Microsoft, and custom calendar visuals.
@@ -154,9 +156,11 @@ export function AndroidDeviceGuideSVG({ size = 72 }) {
 
 // 7. Live Preview Calendar Event Card SVG Icon
 export function CalendarEventBadgeSVG({ size = 20 }) {
+  // Own id per copy: one borrowed from a copy inside a hidden menu doesn't paint.
+  const gradient = `evBadgeGrad${useId().replace(/\W/g, "")}`;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="3" y="4" width="18" height="17" rx="4" fill="url(#evBadgeGrad)" />
+      <rect x="3" y="4" width="18" height="17" rx="4" fill={`url(#${gradient})`} />
       <path d="M3 8H21" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5" />
       <rect x="7" y="2" width="2" height="4" rx="1" fill="#FFFFFF" />
       <rect x="15" y="2" width="2" height="4" rx="1" fill="#FFFFFF" />
@@ -164,7 +168,7 @@ export function CalendarEventBadgeSVG({ size = 20 }) {
       <circle cx="15.5" cy="13.5" r="1.5" fill="#FFFFFF" />
       <circle cx="12" cy="17" r="1.5" fill="#FFFFFF" />
       <defs>
-        <linearGradient id="evBadgeGrad" x1="3" y1="4" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+        <linearGradient id={gradient} x1="3" y1="4" x2="21" y2="21" gradientUnits="userSpaceOnUse">
           <stop stopColor="#6366F1" />
           <stop offset="1" stopColor="#8B5CF6" />
         </linearGradient>

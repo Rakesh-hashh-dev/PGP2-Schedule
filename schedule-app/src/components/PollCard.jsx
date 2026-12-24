@@ -170,10 +170,10 @@ export default function PollCard({ poll: initialPoll, pollId, userId, userName, 
 
 // Inline composer — used by the group-chat "+ Poll" button and the admin
 // cohort-poll tool. Calls onSubmit({ question, options, multi, closesAt }).
-export function PollComposer({ onSubmit, onCancel, busy = false, allowDuration = true }) {
-  const [question, setQuestion] = useState("");
-  const [options, setOptions] = useState(["", ""]);
-  const [multi, setMulti] = useState(false);
+export function PollComposer({ onSubmit, onCancel, busy = false, allowDuration = true, initial = {} }) {
+  const [question, setQuestion] = useState(initial.question || "");
+  const [options, setOptions] = useState(initial.options || ["", ""]);
+  const [multi, setMulti] = useState(initial.multi || false);
   const [duration, setDuration] = useState("0"); // hours; 0 = no auto-close
 
   const validOptions = options.map(o => o.trim()).filter(Boolean);

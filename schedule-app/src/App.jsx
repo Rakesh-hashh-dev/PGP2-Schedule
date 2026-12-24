@@ -1,3 +1,5 @@
+import TermFlowIcon from "./components/TermFlowIcon.jsx";
+import FeedbackLauncher from "./components/FeedbackLauncher.jsx";
 import { useAppControls, getControls } from './lib/appControls.js';
 import { isMaintenanceActive } from './lib/maintenanceGate.js';
 import { navVisible, navLabel } from './lib/navigationControls.js';
@@ -17,7 +19,7 @@ import { announce } from "./lib/announce.js";
 import BnavLens from "./components/BnavLens.jsx";
 import SbFloatTip from "./components/SbFloatTip.jsx";
 import { startPetMotionWatcher } from "./lib/petMotion.js";
-import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, ClipboardList, GraduationCap, MoreHorizontal, Users, Megaphone, Shield, ShieldAlert, User, CloudOff, MessageSquare, X, SlidersHorizontal, Lock, BookOpenCheck, Sparkles, Wand2, BellRing, CalendarDays, ExternalLink, Download, Share, WifiOff, Zap, PanelBottom, PanelTop, PanelsTopLeft, Check, ChevronDown, Sun, Moon, Monitor, CalendarOff, Camera, Loader2, Radio, History, SendHorizontal } from "lucide-react";
+import { Search, RefreshCw, Calendar, Clock, Sunrise, LogOut, Settings2, Bell, ClipboardList, GraduationCap, MoreHorizontal, Users, Megaphone, Shield, ShieldAlert, User, CloudOff, MessageSquare, X, SlidersHorizontal, Lock, BookOpenCheck, Sparkles, Wand2, BellRing, CalendarDays, ExternalLink, Download, Share, WifiOff, Zap, PanelBottom, PanelTop, PanelsTopLeft, Check, ChevronDown, Sun, Moon, Monitor, CalendarOff, Camera, Loader2, Radio, History } from "lucide-react";
 import { useUser, useClerk } from "@clerk/clerk-react";
 import Hero from "./components/Hero.jsx";
 import { useDiwali } from './hooks/useDiwali.js';
@@ -171,6 +173,8 @@ import { resizeImage } from "./lib/board.js";
 import MobileUiVersionMenu from "./components/mobile/MobileUiVersionMenu.jsx";
 import MobileV2TabBar from "./components/mobile/MobileV2TabBar.jsx";
 import MobileV2Switcher from "./components/mobile/MobileV2Switcher.jsx";
+import MobileV2Notices from "./components/mobile/MobileV2Notices.jsx";
+import MobileV2Skeleton from "./components/mobile/MobileV2Skeleton.jsx";
 import MobileV2MorePage from "./components/mobile/MobileV2MorePage.jsx";
 import MobileV2Breadcrumbs from "./components/mobile/MobileV2Breadcrumbs.jsx";
 import "./styles/mobile-v2.css";
@@ -2507,6 +2511,30 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     }
   }
 
+  // Several sessions in one go (null clears them). Same rules as a single mark:
+  // XP pays once per session; the toast shows one total instead of a queue.
+  const markAllAttendance = (sessions, status) => {
+    const keys = sessions.map(sessionKey);
+    haptic([10]);
+    setAttendance(prev => {
+      const next = { ...prev };
+      for (const key of keys) {
+        if (status === null) delete next[key]; else next[key] = status;
+      }
+      saveAttendance(next);
+      return next;
+    });
+    if (status === null) { keys.forEach(key => pushMark(userId, key, null)); return; }
+    pushMarksBatch(userId, Object.fromEntries(keys.map(key => [key, status])));
+    recordFeatureUse(userId, "attendance_mark");
+    const todayStr = ymd(now);
+    const firstOfDay = !Object.entries(myPet?.awarded ?? {}).some(([k, v]) => k.startsWith("att:") && v[0] === todayStr);
+    const paid = keys.map(petKeyFor.attendance).filter(key => petActions.awardXp(key, petXP.attendance, now));
+    if (paid.length && enableCompanion && isAdopted(myPet)) {
+      setXpToastQueue(q => [...q, { id: `bulk:${paid[0]}`, xp: petXP.attendance * paid.length, label: "attendance", firstOfDay }]);
+    }
+  };
+
   // Present/Absent tapped on an after-class check-in push. Applied once signed
   // in; the mark goes through the offline queue like any in-app mark.
   const applyPushMark = useEffectEvent(({ key, status }) => {
@@ -3268,6 +3296,100 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     deadlines: !exploringPgp1 && <DeadlineStrip visible={visible} legend={enrolledLegend} now={now} onOpenAssignments={() => { setView("assignments"); setCompareTarget(null); }} onOpenExams={enableExams ? () => { setView("exams"); setCompareTarget(null); } : undefined} />,
   } : {};
 
+
+  // Today's notices. Mobile V2 gathers them in one place, most useful first;
+  // elsewhere each keeps its own position on the page.
+  const v2Notices = v2Active && view === "today" && !compareTarget;
+  const whatsNewNotice = unseenWhatsNew.length > 0 && (
+    <WhatsNewPill item={unseenWhatsNew[0]} count={unseenWhatsNew.length} onOpen={() => setWhatsNewOpen(true)} />
+  );
+  const wrappedNudgeNotice = mostRecentArchivedTerm && todayISO >= (TERM?.start || "9999") && (!wrappedNudgeUntil || todayISO <= wrappedNudgeUntil) && !seenWrappedNudges.has(mostRecentArchivedTerm.number) && (
+    <WhatsNewPill
+      item={{ emoji: "🎓", title: `Your Term ${mostRecentArchivedTerm.number} Wrapped is ready` }}
+      onOpen={() => {
+        setSelectedTerm(mostRecentArchivedTerm.number);
+        setView("wrapped");
+        setCompareTarget(null);
+        dismissWrappedNudge(mostRecentArchivedTerm.number);
+      }}
+    />
+  );
+  const winterNotice = view === "today" && <WinterIntro winter={winter} />;
+  const statusNotice = ((view === "today" && !exploringPgp1) || view === "tomorrow" || view === "week") && <ScheduleStatus
+    status={scheduleStatus}
+    isOffline={isOffline}
+    syncing={syncing}
+    onRetry={exploringPgp1 ? undefined : handleSync}
+  />;
+  const feedbackNotice = (view === "today" || view === "tomorrow") && !compareTarget && pendingFeedbackCourses.length > 0 && (
+    <FeedbackAlert
+      pendingCourses={pendingFeedbackCourses}
+      feedbackUrl={registroFeedbackUrl}
+      onOpenRegistroSync={enableRegistroSync ? () => { setView("attendance"); setOpenRegistroSyncSignal((n) => n + 1); } : undefined}
+      onDismissCourse={dismissFeedbackCourse}
+      onDismissAll={dismissAllFeedback}
+    />
+  );
+  const wrappedNotice = view === "today" && !compareTarget && !isArchivedView && isTermVLastWeek && (
+    <button type="button" className="wrapped-banner" onClick={() => { setView("wrapped"); setCompareTarget(null); }}>
+      <span className="wrapped-banner-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22">
+          <defs>
+            <linearGradient id="wbStar" x1="6" y1="4" x2="24" y2="28" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#F5F0FF" />
+              <stop offset=".45" stopColor="#C4B5FD" />
+              <stop offset="1" stopColor="#F0ABFC" />
+            </linearGradient>
+            <linearGradient id="wbSpark" x1="22" y1="3" x2="29" y2="11" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#FDE68A" />
+              <stop offset="1" stopColor="#F9A8D4" />
+            </linearGradient>
+          </defs>
+          <path className="wb-star" fill="url(#wbStar)" d="M14 9c.6 4.9 3.1 7.4 8 8-4.9.6-7.4 3.1-8 8-.6-4.9-3.1-7.4-8-8 4.9-.6 7.4-3.1 8-8Z" />
+          <path className="wb-spark" fill="url(#wbSpark)" d="M25 3c.3 2.2 1.3 3.2 3.5 3.5-2.2.3-3.2 1.3-3.5 3.5-.3-2.2-1.3-3.2-3.5-3.5 2.2-.3 3.2-1.3 3.5-3.5Z" />
+          <circle className="wb-dot" cx="25.5" cy="24" r="1.4" fill="#C4B5FD" />
+        </svg>
+      </span>
+      <span>
+        <strong>Your Term, Wrapped</strong>
+        <span>Your semester in numbers — see your recap</span>
+      </span>
+      <span className="wrapped-banner-go">Open →</span>
+    </button>
+  );
+  const markNotice = view === "today" && !compareTarget && (
+    <MarkPrompt list={todayList} now={now} attendance={attendance} markAttendance={markAttendance} markAll={v2Active ? markAllAttendance : undefined} />
+  );
+  const changesNotice = view === "today" && !compareTarget && todayChangeCount > 0 && (
+    <div className="tmrw-summary">
+      <button type="button" className="tmrw-summary-changes" onClick={() => { setView("notifications"); setCompareTarget(null); }}>
+        <Bell size={13} />
+        {todayChangeCount} schedule update{todayChangeCount > 1 ? "s" : ""} for today's classes
+      </button>
+    </div>
+  );
+  const todayBanner = view === "tomorrow" && (current || (next && next.date === todayISO)) && (
+    <button
+      type="button"
+      className={`now-banner${current ? "" : " is-next"}`}
+      onClick={() => setView("today")}
+      aria-label={`${current ? "Now" : "Up next"}: ${(current || next).name} at ${fmtTime12((current || next).start)}. Go to Today.`}
+    >
+      <span className="now-banner-dot" />
+      <span className="now-banner-label">{current ? "NOW" : "UP NEXT"}</span>
+      <span className="now-banner-name">
+        <span className="now-banner-text">{(current || next).name}</span>
+        {(current || next).session && (
+          <span className={`ses ${subjectClass((current || next).code)}`}>
+            {(current || next).code} {(current || next).session}
+          </span>
+        )}
+      </span>
+      <span className="now-banner-time">{fmtTime12((current || next).start)}{current ? `–${fmtTime12(current.end)}` : ""}</span>
+      <span className="now-banner-go">Today →</span>
+    </button>
+  );
+
   return (
     <div {...winterAttributes(winter)} className={`app-shell${v2Active ? " mobile-ui-v2" : " mobile-ui-v1"}`}>
       <WinterPreferences winter={winter} />
@@ -3449,7 +3571,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
       <div className="app">
         <header className="bar">
           <div className="brand">
-            <div className="logo"><img src="/termflow-icon.svg" alt="TermFlow" width={22} height={22} /></div>
+            <div className="logo"><TermFlowIcon alt="TermFlow" width={22} height={22} /></div>
             <div>
               <div className="brand-name">
                 <span className="mobile-v1-only">{christmasLogo ? <Suspense fallback="TermFlow"><ChristmasWordmark /></Suspense> : "TermFlow"}</span>
@@ -3821,20 +3943,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
 
             {view !== "split" && view !== "attendance" && view !== "notifications" && view !== "exams" && view !== "friends" && view !== "fullSchedule" && view !== "assignments" && view !== "courseHub" && view !== "leave" && view !== "glance" && view !== "wrapped" && view !== "placements" && view !== "board" && !compareTarget && (
               <>
-                {unseenWhatsNew.length > 0 && (
-                  <WhatsNewPill item={unseenWhatsNew[0]} count={unseenWhatsNew.length} onOpen={() => setWhatsNewOpen(true)} />
-                )}
-                {mostRecentArchivedTerm && todayISO >= (TERM?.start || "9999") && (!wrappedNudgeUntil || todayISO <= wrappedNudgeUntil) && !seenWrappedNudges.has(mostRecentArchivedTerm.number) && (
-                  <WhatsNewPill
-                    item={{ emoji: "🎓", title: `Your Term ${mostRecentArchivedTerm.number} Wrapped is ready` }}
-                    onOpen={() => {
-                      setSelectedTerm(mostRecentArchivedTerm.number);
-                      setView("wrapped");
-                      setCompareTarget(null);
-                      dismissWrappedNudge(mostRecentArchivedTerm.number);
-                    }}
-                  />
-                )}
+                {!v2Notices && whatsNewNotice}
+                {!v2Notices && wrappedNudgeNotice}
                 {activeGlobalAnnouncement && (
                   <div className="announcement-banner warning">
                     <Megaphone size={18} style={{ flexShrink: 0 }} />
@@ -3864,7 +3974,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 )}
                 {view === "today" && winter.full && winter.campaign.occasion === "christmas" && <WinterLights />}
                 {view === "today" && <Suspense fallback={null}><DayGreeting winter={winter.full ? winter.campaign : null} winterOutfits={winter.prefs.outfits} winterMotion={winter.effects?.motion} seasonalGreeting={winter.full && winter.campaign.occasion !== "newyear" ? winterGreeting({ campaign: winter.campaign, name: user?.firstName || user?.username, firstClass: firstClassStart({ classes: CLASSES, enrolled, provisional: provisionalSections, todayISO, now }), weatherCode: weather?.code }) : null} now={now} name={user?.firstName || user?.username} petSettings={sysConfig?.flags?.greetingPets} userPetsEnabled={!exploringPgp1 && greetingPetsEnabled} pet={myPet} petActions={petActions} petContext={petContext} companionEnabled={enableCompanion} festive={diwali.enabled} festiveOutfit={diwali.outfit} onOpenPet={() => setView("pet")} /></Suspense>}
-                {view === "today" && <WinterIntro winter={winter} />}
+                {!v2Notices && winterNotice}
                 {exploringPgp1 && view === "today" && <BidFlowEntry awaitingAllocation onOpen={exploration.onOpenBidFlow} />}
                 {view === "today" && diwali.campaign && <Suspense fallback={null}><DiwaliCelebration festival={diwali} name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} onOpenBoard={navVisible("board", appControls.payload.navigation) ? () => { setBoardInitialKind("celebrate"); setView("board"); } : undefined} /></Suspense>}
                 {view === "today" && winter.full && winter.campaign.occasion === "newyear" && <Suspense fallback={null}><NewYearCelebration name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={winter.now} /></Suspense>}
@@ -3896,12 +4006,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                     {(view !== "today" || dashboardCardVisible(dashboardPrefs, "weather")) && <WeatherWidget now={now} weather={weather} />}
                   </div>
                 </div>
-                {((view === "today" && !exploringPgp1) || view === "tomorrow" || view === "week") && <ScheduleStatus
-                  status={scheduleStatus}
-                  isOffline={isOffline}
-                  syncing={syncing}
-                  onRetry={exploringPgp1 ? undefined : handleSync}
-                />}
+                {!v2Notices && statusNotice}
               </>
             )}
             {view !== "split" && view !== "attendance" && view !== "notifications" && view !== "exams" && view !== "friends" && view !== "fullSchedule" && view !== "assignments" && view !== "courseHub" && view !== "leave" && view !== "glance" && view !== "wrapped" && view !== "board" && view !== "placements" && view !== "admin" && view !== "planner" && view !== "pet" && !compareTarget && view !== "tomorrow" && view !== "today" && (
@@ -3909,6 +4014,16 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 ? <div className="hide-mobile"><Hero current={current} next={next} now={now} todayISO={todayISO} tomorrowISO={tomorrowISO} premiumMode={premiumMode} onMarkAttendance={markAttendance} attendance={attendance} sysConfig={sysConfig} onTap={() => setView("fullSchedule")} todayList={todayList} /></div>
                 : <Hero current={current} next={next} now={now} todayISO={todayISO} tomorrowISO={tomorrowISO} premiumMode={premiumMode} onMarkAttendance={markAttendance} attendance={attendance} sysConfig={sysConfig} onTap={() => setView("fullSchedule")} todayList={todayList} />
             )}
+            {v2Notices && <MobileV2Notices>
+              {markNotice}
+              {changesNotice}
+              {statusNotice}
+              {feedbackNotice}
+              {winterNotice}
+              {wrappedNotice}
+              {wrappedNudgeNotice}
+              {whatsNewNotice}
+            </MobileV2Notices>}
             {view === "week" && !compareTarget && (
               <div className="mobile-only">
                 <WeekGlance visible={visible} now={now} offset={weekOffset} todayISO={todayISO} collapsible />
@@ -3943,15 +4058,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 onOpen={(d) => { setJumpToSession({ date: d.date, code: d.code, start: d.time }); setView("fullSchedule"); }}
               />
             )}
-            {(view === "today" || view === "tomorrow") && !compareTarget && pendingFeedbackCourses.length > 0 && (
-              <FeedbackAlert
-                pendingCourses={pendingFeedbackCourses}
-                feedbackUrl={registroFeedbackUrl}
-                onOpenRegistroSync={enableRegistroSync ? () => { setView("attendance"); setOpenRegistroSyncSignal((n) => n + 1); } : undefined}
-                onDismissCourse={dismissFeedbackCourse}
-                onDismissAll={dismissAllFeedback}
-              />
-            )}
+            {!v2Notices && feedbackNotice}
             {(view === "today" || view === "tomorrow") && !compareTarget && isAwayNow(myAway, now) && (
               <button type="button" className="away-banner" onClick={() => { setView("leave"); setCompareTarget(null); }}>
                 <CalendarOff size={16} />
@@ -3962,51 +4069,18 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 <span className="away-banner-go">Manage →</span>
               </button>
             )}
-            {view === "today" && !compareTarget && !isArchivedView && isTermVLastWeek && (
-              <button type="button" className="wrapped-banner" onClick={() => { setView("wrapped"); setCompareTarget(null); }}>
-                <span className="wrapped-banner-mark" aria-hidden="true">
-                  <svg viewBox="0 0 32 32" width="22" height="22">
-                    <defs>
-                      <linearGradient id="wbStar" x1="6" y1="4" x2="24" y2="28" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stopColor="#F5F0FF" />
-                        <stop offset=".45" stopColor="#C4B5FD" />
-                        <stop offset="1" stopColor="#F0ABFC" />
-                      </linearGradient>
-                      <linearGradient id="wbSpark" x1="22" y1="3" x2="29" y2="11" gradientUnits="userSpaceOnUse">
-                        <stop offset="0" stopColor="#FDE68A" />
-                        <stop offset="1" stopColor="#F9A8D4" />
-                      </linearGradient>
-                    </defs>
-                    <path className="wb-star" fill="url(#wbStar)" d="M14 9c.6 4.9 3.1 7.4 8 8-4.9.6-7.4 3.1-8 8-.6-4.9-3.1-7.4-8-8 4.9-.6 7.4-3.1 8-8Z" />
-                    <path className="wb-spark" fill="url(#wbSpark)" d="M25 3c.3 2.2 1.3 3.2 3.5 3.5-2.2.3-3.2 1.3-3.5 3.5-.3-2.2-1.3-3.2-3.5-3.5 2.2-.3 3.2-1.3 3.5-3.5Z" />
-                    <circle className="wb-dot" cx="25.5" cy="24" r="1.4" fill="#C4B5FD" />
-                  </svg>
-                </span>
-                <span>
-                  <strong>Your Term, Wrapped</strong>
-                  <span>Your semester in numbers — see your recap</span>
-                </span>
-                <span className="wrapped-banner-go">Open →</span>
-              </button>
-            )}
-            {view === "today" && !compareTarget && (
-              <MarkPrompt list={todayList} now={now} attendance={attendance} markAttendance={markAttendance} />
-            )}
+            {!v2Notices && wrappedNotice}
+            {!v2Notices && markNotice}
             {view === "week" && !compareTarget && (
               <div className={`dashboard-widgets${view === "today" ? " dashboard-widgets-today" : ""}${dashboardPrefs.density === "compact" ? " is-compact" : ""}`}>
                 <div className="dashboard-widget-summary"><SemSummary enrolled={enrolled} legend={LEGEND} attendance={attendance} visible={visible} todayISO={todayISO} now={now} classes={CLASSES} onAttendanceClick={enableAttendance ? () => setView("attendance") : undefined} onExamsClick={enableExams ? () => setView("exams") : undefined} onSessionsClick={() => setView("fullSchedule")} /></div>
               </div>
             )}
-            {view === "today" && !compareTarget && todayChangeCount > 0 && (
-              <div className="tmrw-summary">
-                <button type="button" className="tmrw-summary-changes" onClick={() => { setView("notifications"); setCompareTarget(null); }}>
-                  <Bell size={13} />
-                  {todayChangeCount} schedule update{todayChangeCount > 1 ? "s" : ""} for today's classes
-                </button>
-              </div>
-            )}
+            {!v2Notices && changesNotice}
             {view === "tomorrow" && (
               <TomorrowSummary
+                brief={v2Active}
+                todayNote={v2Active ? todayBanner : null}
                 list={tomorrowList}
                 weather={weather}
                 changeCount={tomorrowChangeCount}
@@ -4026,27 +4100,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 `next` is the next class on ANY future date, so once today's classes are
                 done it can point at tomorrow's (or a later day's) class — only show it
                 here when it's actually still today's. */}
-            {view === "tomorrow" && (current || (next && next.date === todayISO)) && (
-              <button
-                type="button"
-                className={`now-banner${current ? "" : " is-next"}`}
-                onClick={() => setView("today")}
-                aria-label={`${current ? "Now" : "Up next"}: ${(current || next).name} at ${fmtTime12((current || next).start)}. Go to Today.`}
-              >
-                <span className="now-banner-dot" />
-                <span className="now-banner-label">{current ? "NOW" : "UP NEXT"}</span>
-                <span className="now-banner-name">
-                  <span className="now-banner-text">{(current || next).name}</span>
-                  {(current || next).session && (
-                    <span className={`ses ${subjectClass((current || next).code)}`}>
-                      {(current || next).code} {(current || next).session}
-                    </span>
-                  )}
-                </span>
-                <span className="now-banner-time">{fmtTime12((current || next).start)}{current ? `–${fmtTime12(current.end)}` : ""}</span>
-                <span className="now-banner-go">Today →</span>
-              </button>
-            )}
+            {!v2Active && todayBanner}
             <div
               key={`${view}:${compareTarget ? "compare" : "primary"}`}
               className={`${view === "week" ? "pane-today hide-mobile" : "pane-today"} tf-page-stage`}
@@ -4057,7 +4111,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
               aria-label={compareTarget ? "Compare schedules" : viewTitle(view).replace(/ · TermFlow$/, "")}
             >
               <ViewErrorBoundary resetKey={compareTarget ? "compare" : view}>
-              <Suspense fallback={<div className="loading-screen" style={{ minHeight: "300px" }} role="status" aria-live="polite"><TermFlowLoader size={48} /><span className="tf-section-loading">Opening your page…</span></div>}>
+              <Suspense fallback={v2Active ? <MobileV2Skeleton view={view} /> : <div className="loading-screen" style={{ minHeight: "300px" }} role="status" aria-live="polite"><TermFlowLoader size={48} /><span className="tf-section-loading">Opening your page…</span></div>}>
                 {exploringPgp1 && ["friends", "notifications", "board", "split", "placements", "assignments", "wrapped", "pet"].includes(view)
                   ? <EmptyState icon={Lock} title={viewTitle(view).replace(/ · TermFlow$/, "")} sub="This feature will be available when it is enabled for your cohort." action={<Button onClick={exploration.onBack}>Back to Welcome page</Button>} />
                   : compareTarget
@@ -4235,6 +4289,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                           enrolled={activeEnrolled}
                           legend={activeEnrolledLegend}
                           markAttendance={isArchivedView ? undefined : markAttendance}
+                          markAllAttendance={v2Active && !isArchivedView ? markAllAttendance : undefined}
                           weather={weather}
                           termNumber={activeTerm?.number}
                           onOpenCourse={(code) => { setCourseHubCode(code); setView("courseHub"); }}
@@ -4570,19 +4625,13 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
           </div>
         )}
 
-        <button
-          type="button"
-          className="tf-feedback-fab"
-          aria-label="Give feedback"
-          onClick={() => setFeedbackOpen(true)}
-        >
-          <SendHorizontal size={15} strokeWidth={1.85} aria-hidden="true" />
-          <span>Give feedback</span>
-        </button>
+        <FeedbackLauncher key={userId} userId={userId} open={feedbackOpen} onOpen={() => setFeedbackOpen(true)} />
 
         {feedbackOpen && (
           <Suspense fallback={null}>
-            <FeedbackWidget user={user} onClose={() => setFeedbackOpen(false)} />
+            <FeedbackWidget key={userId} userId={userId}
+              context={[viewTitle(view).replace(/ · TermFlow$/, ""), view === "fullSchedule" && document.querySelector(".fs-page .cal-toggle-active")?.textContent.trim(), "v" + __APP_VERSION__].filter(Boolean).join(" · ")}
+              onClose={() => setFeedbackOpen(false)} />
           </Suspense>
         )}
 
