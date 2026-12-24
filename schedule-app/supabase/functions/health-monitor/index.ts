@@ -142,20 +142,33 @@ Deno.serve(async (req) => {
   if (feedErr) feedErr = await probeFeed(); // first hit usually warms the script
   if (feedErr) add("feed", `${feedErr} after 2 attempts`);
 
-  // 4. Service Worker staleness check (from sw_activated check-ins in last 7 days).
+  // 4. Service Worker staleness check (student version check-ins, last 7 days).
+  //    Optional telemetry: a query error (e.g. tables not migrated yet) skips
+  //    the check rather than failing the monitor or alerting.
   try {
-    const { data: swLogs } = await supabase
-      .from("admin_audit_logs")
-      .select("metadata")
-      .eq("action", "sw_activated")
-      .gte("created_at", new Date(now - 7 * 86400_000).toISOString())
-      .limit(500);
-    const swCheck = evaluateSwStaleness(swLogs ?? [], thresholds.staleSwPct);
-    if (swCheck.exceeded) {
-      add("sw-stale", `Client SW staleness: ${swCheck.stalePct}% on older versions (latest: ${swCheck.latestVersion})`);
+    const { data: versions, error: versionsErr } = await supabase
+      .from("app_versions")
+      .select("version, first_seen_at")
+      .order("first_seen_at", { ascending: false })
+      .order("version", { ascending: false })
+      .limit(1);
+    const { data: checkins, error: checkinsErr } = await supabase
+      .from("app_version_checkins")
+      .select("version, seen_at")
+      .gte("seen_at", new Date(now - 7 * 86400_000).toISOString())
+      .order("seen_at", { ascending: false })
+      .limit(1000);
+    const queryErr = versionsErr ?? checkinsErr;
+    if (queryErr) {
+      console.warn(`SW staleness check skipped: ${queryErr.message}`);
+    } else {
+      const swCheck = evaluateSwStaleness(checkins, versions?.[0], thresholds.staleSwPct);
+      if (swCheck.exceeded) {
+        add("sw-stale", `Client SW staleness: ${swCheck.stalePct}% on older versions (latest: ${swCheck.latestVersion})`);
+      }
     }
   } catch {
-    // Optional telemetry — do not fail health monitor if log query is unavailable
+    // Optional telemetry — do not fail health monitor if the query is unavailable
   }
 
   if (problems.length === 0) {

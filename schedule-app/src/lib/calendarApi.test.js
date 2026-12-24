@@ -49,7 +49,10 @@ describe("live calendar endpoint", () => {
     vi.stubEnv("VITE_SUPABASE_URL", "https://supabase.invalid");
     vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
     const body = async flags => {
-      vi.stubGlobal("fetch", async url => Response.json(new URL(url).hostname === "script.google.com" ? { CLASSES: [event()] } : [{ flags }]));
+      vi.stubGlobal("fetch", async url => {
+        if (new URL(url).hostname === "script.google.com") return Response.json({ CLASSES: [event()] });
+        return Response.json(new URL(url).pathname.endsWith("overrides") ? {} : flags);
+      });
       const get = requestResponse();
       await handler(get.request, get.response);
       return get.response.send.mock.calls[0][0];
@@ -150,14 +153,15 @@ describe("live calendar endpoint", () => {
     return { request: { method, query: options }, response, headers };
   }
 
-  it("reads the published global overrides using an anonymous REST key for GET and HEAD", async () => {
+  it("reads the published overrides through the public functions for GET and HEAD", async () => {
     vi.stubEnv("VITE_SUPABASE_URL", "https://supabase.invalid");
     vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
     const fetch = vi.fn(async (url, opts) => {
       if (new URL(url).hostname === "script.google.com") return Response.json({ CLASSES: [event()] });
-      expect(new URL(url).searchParams.get("id")).toBe("eq.global");
       expect(opts.headers.apikey).toBe("test-public-key");
-      return Response.json([{ flags: { classOverrides: { [date]: { "CRM_A@10:00": { room: "R3" } } } } }]);
+      const { pathname } = new URL(url);
+      expect(pathname).toMatch(/^\/rest\/v1\/rpc\/published_(class_overrides|calendar_switches)$/);
+      return Response.json(pathname.endsWith("overrides") ? { [date]: { "CRM_A@10:00": { room: "R3" } } } : {});
     });
     vi.stubGlobal("fetch", fetch);
     const get = requestResponse();
@@ -169,6 +173,31 @@ describe("live calendar endpoint", () => {
     await handler(head.request, head.response);
     expect(head.response.status).toHaveBeenCalledWith(200);
     expect(head.response.send).toHaveBeenCalledWith("");
+  });
+
+  it("reads the config row directly while the public functions do not exist yet", async () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://supabase.invalid");
+    vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
+    vi.stubGlobal("fetch", async url => {
+      const { hostname, pathname, searchParams } = new URL(url);
+      if (hostname === "script.google.com") return Response.json({ CLASSES: [event()] });
+      if (pathname.includes("/rpc/")) return Response.json({ code: "PGRST202" }, { status: 404 });
+      expect(searchParams.get("id")).toBe("eq.global");
+      return Response.json([{ flags: { classOverrides: { [date]: { "CRM_A@10:00": { room: "R4" } } } } }]);
+    });
+    const get = requestResponse();
+    await handler(get.request, get.response);
+    expect(get.response.status).toHaveBeenCalledWith(200);
+    expect(get.response.send.mock.calls[0][0]).toContain("LOCATION:R4");
+  });
+
+  it("fails rather than publish without overrides when the config row is missing", async () => {
+    vi.stubEnv("VITE_SUPABASE_URL", "https://supabase.invalid");
+    vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-public-key");
+    vi.stubGlobal("fetch", async url => Response.json(new URL(url).hostname === "script.google.com" ? { CLASSES: [event()] } : null));
+    const get = requestResponse();
+    await handler(get.request, get.response);
+    expect(get.response.status).toHaveBeenCalledWith(503);
   });
 
   it("returns a retryable failure if the published config cannot be verified", async () => {

@@ -21,7 +21,8 @@ export async function pushAssignments(userId, assignments) {
   if (!userId) return;
 
   try {
-    const { data } = await supabase.from("profiles").select("courses").eq("user_id", userId).maybeSingle();
+    const { data, error } = await supabase.from("profiles").select("courses").eq("user_id", userId).maybeSingle();
+    if (error) return; // never write back without the cloud copy
     const current = data?.courses || {};
     
     await supabase.from("profiles").upsert(

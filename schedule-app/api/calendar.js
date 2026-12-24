@@ -122,7 +122,7 @@ async function fetchJson(url, headers = {}) {
     headers: { accept: "application/json", ...headers },
     signal: AbortSignal.timeout(8000),
   });
-  if (!result.ok) throw new Error("Calendar source returned " + result.status);
+  if (!result.ok) throw Object.assign(new Error("Calendar source returned " + result.status), { status: result.status });
   const body = await result.text();
   if (new TextEncoder().encode(body).byteLength > MAX_FEED_BYTES) throw new Error("Calendar source exceeded size limit");
   return JSON.parse(body);
@@ -132,10 +132,21 @@ async function fetchPublishedFlags() {
   const url = env.VITE_SUPABASE_URL || env.SUPABASE_URL;
   const apiKey = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY;
   if (!url || !apiKey) throw new Error("Calendar config source is missing");
-  const configUrl = new URL("/rest/v1/system_config", url);
-  configUrl.search = new URLSearchParams({ select: "flags", id: "eq.global", limit: "1" });
-  const rows = await fetchJson(configUrl, { apikey: apiKey });
-  const flags = Array.isArray(rows) && rows[0]?.flags;
+  const read = path => fetchJson(new URL(path, url), { apikey: apiKey });
+  let flags;
+  try {
+    const [classOverrides, switches] = await Promise.all([
+      read("/rest/v1/rpc/published_class_overrides"),
+      read("/rest/v1/rpc/published_calendar_switches"),
+    ]);
+    // Both are null when the config row is missing.
+    flags = isObject(classOverrides) && isObject(switches) ? { ...switches, classOverrides } : null;
+  } catch (error) {
+    // PostgREST answers 404 (PGRST202) until the migration creating them runs.
+    if (error.status !== 404) throw error;
+    const rows = await read("/rest/v1/system_config?" + new URLSearchParams({ select: "flags", id: "eq.global", limit: "1" }));
+    flags = Array.isArray(rows) && rows[0]?.flags;
+  }
   if (!isObject(flags) || (flags.classOverrides != null && !isObject(flags.classOverrides))) {
     throw new Error("Calendar overrides could not be verified");
   }

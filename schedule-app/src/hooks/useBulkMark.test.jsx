@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import MarkPrompt from "../components/MarkPrompt.jsx";
-import TomorrowSummary from "../components/TomorrowSummary.jsx";
 import { useBulkMark } from "./useBulkMark.js";
 import { sessionKey } from "../lib/attendance.js";
 import { previewPendingSessions } from "../lib/attendanceWorkspace.js";
@@ -24,17 +23,6 @@ describe("mark all present", () => {
     expect(html({ list, markAll: () => {} })).toContain("Mark all 2 present");
     expect(html({ list })).not.toContain("Mark all");
     expect(html({ list: list.slice(0, 1), markAll: () => {} })).not.toContain("Mark all");
-  });
-});
-
-describe("Tomorrow brief", () => {
-  it("shows first class, finish, count and time in class in one card", () => {
-    const html = renderToStaticMarkup(<TomorrowSummary brief list={list} changeCount={0} todayNote={<i>today</i>} />);
-    expect(html).toContain("First class");
-    expect(html).toContain("<dt>Classes</dt><dd>2</dd>");
-    expect(html).toContain("<dt>In class</dt><dd>3h</dd>");
-    expect(html).toContain("<i>today</i>");
-    expect(html).not.toContain("tmrw-summary-grid");
   });
 });
 

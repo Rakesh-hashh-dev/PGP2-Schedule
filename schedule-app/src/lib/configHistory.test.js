@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getConfigHistoryDiff, stageConfigSnapshot } from "./configHistory";
 
 describe("configuration restore staging", () => {
-  it("keeps live deployment bookkeeping and does not republish a retired role roster", () => {
+  it("keeps the deploy queue and republishes neither history nor a retired role roster", () => {
     const history = [{ timestamp: "2026-09-01", flags: {} }];
     const queue = [{ id: "later" }];
     const staged = stageConfigSnapshot({
@@ -12,8 +12,7 @@ describe("configuration restore staging", () => {
       adminRoles: { user_1: "superadmin" },
     }, { configHistory: history, scheduledConfigDeploys: queue });
 
-    expect(staged).toEqual({ enableFriends: false, configHistory: history, scheduledConfigDeploys: queue });
-    expect(staged.configHistory).toBe(history);
+    expect(staged).toEqual({ enableFriends: false, scheduledConfigDeploys: queue });
     expect(staged.scheduledConfigDeploys).toBe(queue);
   });
 

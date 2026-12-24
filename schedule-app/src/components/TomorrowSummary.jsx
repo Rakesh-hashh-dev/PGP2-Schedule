@@ -116,9 +116,7 @@ export default function TomorrowSummary({
   nextClass,
   onOpenMess,
   onOpenAssignments,
-  onViewFullSchedule,
-  brief = false,
-  todayNote = null
+  onViewFullSchedule
 }) {
   const classes = list.filter((c) => c.type === "class");
   const wx = weather?.tomorrow;
@@ -264,7 +262,6 @@ export default function TomorrowSummary({
             )}
           </div>
         </div>
-        {todayNote && <div className="tmrw-brief-today"><small>Today</small>{todayNote}</div>}
       </div>
     );
   }
@@ -290,13 +287,11 @@ export default function TomorrowSummary({
       })
     : [];
 
-  const classMinutes = classes.reduce((sum, c) => sum + toMin(c.end) - toMin(c.start), 0);
-
   return (
     <div className="tmrw-summary">
-      <div className={`tmrw-summary-card${brief ? " is-brief" : ""}`}>
+      <div className="tmrw-summary-card">
         <div className="tmrw-summary-head">
-          <span className="tmrw-summary-kicker">{brief ? "First class" : "Tomorrow at a glance"}</span>
+          <span className="tmrw-summary-kicker">Tomorrow at a glance</span>
           {wx && (
             <span className="tmrw-summary-wx">
               {WxIcon && <WxIcon size={14} style={{ color: wIcon(wx.code).color }} />}
@@ -304,24 +299,13 @@ export default function TomorrowSummary({
             </span>
           )}
         </div>
-        {brief ? <>
-          <div className="tmrw-brief-first">
-            <strong>{fmtTime12(first.start)}</strong>
-            <span>{first.name}</span>
-            <small><MapPin size={12} aria-hidden="true" /> {first.room || "Room to be announced"}</small>
-          </div>
-          <dl className="tmrw-brief-facts">
-            <div><dt>Finish</dt><dd>{fmtTime12(lastEnd)}</dd></div>
-            <div><dt>Classes</dt><dd>{classes.length}</dd></div>
-            <div><dt>In class</dt><dd>{fmtDuration(classMinutes)}</dd></div>
-          </dl>
-        </> : <div className="tmrw-summary-grid">
+        <div className="tmrw-summary-grid">
           <Stat icon={GraduationCap} tone="violet" label={classes.length === 1 ? "class" : "classes"} value={classes.length} />
           {breaks > 0 && <Stat icon={Coffee} tone="amber" label={breaks === 1 ? "break" : "breaks"} value={breaks} />}
           <Stat icon={MapPin} tone="teal" label={`first · ${first.room || "TBA"}`} value={fmtTime12(first.start)} />
           <Stat icon={Sunset} tone="blue" label="free after" value={fmtTime12(lastEnd)} />
-        </div>}
-        {railItems.length > (brief ? 1 : 0) && (
+        </div>
+        {railItems.length > 0 && (
           <>
             <div className="tmrw-rail" ref={railRef}>
               {railItems.map((c, i) => {
@@ -349,7 +333,6 @@ export default function TomorrowSummary({
             {openSeg !== null && railItems[openSeg] && <RailDetailStrip c={railItems[openSeg]} />}
           </>
         )}
-        {todayNote && <div className="tmrw-brief-today"><small>Today</small>{todayNote}</div>}
       </div>
       {changeCount > 0 && (
         <button type="button" className="tmrw-summary-changes" onClick={onViewChanges}>

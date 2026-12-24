@@ -13,23 +13,23 @@ export function resolveAlertThresholds(flags) {
   };
 }
 
-export function evaluateSwStaleness(swLogs, staleSwPct = DEFAULT_ALERT_THRESHOLDS.staleSwPct) {
-  const rows = Array.isArray(swLogs) ? swLogs : [];
-  if (rows.length === 0) {
-    return { total: 0, latestVersion: null, stalePct: 0, exceeded: false };
-  }
+// The app lets students postpone an update for up to 3 days (swSeenRecord in
+// appStorage.js), so only students who opened the app
+// this long after the latest version appeared can count as stuck on an old one.
+export const SW_STALE_GRACE_MS = 4 * 24 * 60 * 60 * 1000;
 
-  const counts = {};
-  for (const row of rows) {
-    const v = row?.metadata?.sw_version || row?.sw_version || "unknown";
-    counts[v] = (counts[v] || 0) + 1;
-  }
+// checkins: [{ version, seen_at }], one row per student.
+// latest: { version, first_seen_at } — the most recently first-seen version.
+export function evaluateSwStaleness(checkins, latest, staleSwPct = DEFAULT_ALERT_THRESHOLDS.staleSwPct) {
+  const latestVersion = latest?.version ?? null;
+  const cutoff = Date.parse(latest?.first_seen_at) + SW_STALE_GRACE_MS;
+  const rows = latestVersion && Array.isArray(checkins)
+    ? checkins.filter((row) => Date.parse(row?.seen_at) > cutoff)
+    : [];
 
-  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  const [latestVersion, latestCount] = sorted[0];
   const total = rows.length;
-  const staleCount = total - latestCount;
-  const stalePct = Math.round((staleCount / total) * 100);
+  const staleCount = rows.filter((row) => row.version !== latestVersion).length;
+  const stalePct = total ? Math.round((staleCount / total) * 100) : 0;
 
   return {
     total,

@@ -3334,27 +3334,6 @@
   .mobile-ui-v2 .mobile-v2-notices-more svg { transition: transform 180ms ease; }
   .mobile-ui-v2 .mobile-v2-notices.is-open .mobile-v2-notices-more svg { transform: rotate(180deg); }
 
-  /* Tomorrow: one card that answers when, where and until when. */
-  .mobile-ui-v2 .tmrw-brief-first { display: grid; gap: 3px; min-width: 0; }
-  .mobile-ui-v2 .tmrw-brief-first strong { color: var(--text); font: 780 30px/1.1 var(--display); letter-spacing: -.03em; }
-  .mobile-ui-v2 .tmrw-brief-first span { color: var(--text); font-size: 15px; font-weight: 650; line-height: 1.35; }
-  .mobile-ui-v2 .tmrw-brief-first small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; }
-  .mobile-ui-v2 .tmrw-brief-facts {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    justify-content: space-between;
-    gap: 12px;
-    margin: 14px 0;
-    padding-top: 12px;
-    border-top: 1px solid var(--v2-border-soft);
-  }
-  .mobile-ui-v2 .tmrw-brief-facts dt { color: var(--muted); font-size: 11.5px; }
-  .mobile-ui-v2 .tmrw-brief-facts dd { margin: 2px 0 0; color: var(--text); font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; }
-  .mobile-ui-v2 .tmrw-brief-today { margin-top: 14px; }
-  .mobile-ui-v2 .tmrw-brief-today > small { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11.5px; font-weight: 650; }
-  .mobile-ui-v2 .tmrw-brief-today > .now-banner { margin: 0; }
-  .mobile-ui-v2 .tmrw-brief-today .now-banner-name .ses { display: none; }
-
   /* Loading placeholder. */
   .mobile-ui-v2 .mobile-v2-skeleton { display: grid; gap: 10px; min-height: 60vh; align-content: start; }
   .mobile-ui-v2 .mobile-v2-skeleton > div {

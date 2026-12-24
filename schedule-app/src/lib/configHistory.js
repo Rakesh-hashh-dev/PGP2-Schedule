@@ -1,6 +1,6 @@
 import { stripPrivateAdminConfig } from './privateAdminConfig.js';
 
-// Snapshots live inside public system_config.flags. Keep bookkeeping and the
+// Old snapshots are kept in admin_config_history. Keep bookkeeping and the
 // retired admin-role roster out of both comparisons and restored payloads.
 export const CONFIG_HISTORY_EXCLUDED_KEYS = new Set([
   "configHistory", "scheduledConfigDeploys", "adminRoles", "adminNotes",
@@ -66,7 +66,6 @@ export function stageConfigSnapshot(snapshotFlags, currentFlags) {
   const current = currentFlags || {};
   return {
     ...configForHistory(snapshotFlags),
-    configHistory: Array.isArray(current.configHistory) ? current.configHistory : [],
     scheduledConfigDeploys: Array.isArray(current.scheduledConfigDeploys) ? current.scheduledConfigDeploys : [],
   };
 }

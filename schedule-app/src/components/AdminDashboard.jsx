@@ -81,8 +81,7 @@ import { SERVER_LEVEL_CAP } from "../lib/pet.js";
 import { buildBroadcastAudience, feedbackState, previewScheduleChange, previewStagedScheduleChanges } from "../lib/adminWorkflow.js";
 import * as WorkflowPanels from "./AdminWorkflowPanels.jsx";
 import guardCard from "./AdminCardBoundary.jsx";
-import { moveToSection } from "../lib/sections.js";
-import { updateStudentCourses, withoutCourseKey } from "../lib/adminProfiles.js";
+import { moveStudentSection, resetSetup, updateStudentCourses, withoutCourseKey } from "../lib/adminProfiles.js";
 import "../styles/admin-responsive.css";
 
 // Render-stable "now" captured at module load — used for relative-time math in
@@ -332,6 +331,13 @@ function _stripHistoryKeys(flags) {
   if (!flags) return flags;
   const { configHistory: _h, scheduledConfigDeploys: _q, adminRoles: _r, ...rest } = flags;
   return stripPrivateAdminConfig(rest);
+}
+
+// History lives in admin_config_history; it is never a setting to publish.
+function _withoutHistory(flags) {
+  if (!flags) return flags;
+  const { configHistory: _h, ...rest } = flags;
+  return rest;
 }
 
 // ── Pre-deploy config review ─────────────────────────────────────────────────
@@ -839,6 +845,20 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   // Keep original fetched config for diffing
   const [originalFlags, setOriginalFlags] = useState(null);
+  // Saved versions from the admin-only table. null = not loaded (table missing,
+  // error or empty), so the copy still inside flags is used.
+  const [privateHistory, setPrivateHistory] = useState(null);
+  const configHistory = privateHistory || originalFlags?.configHistory || [];
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase.from("admin_config_history").select("saved_at, author, flags").order("saved_at", { ascending: false, nullsFirst: false });
+        if (alive && !error && data?.length) setPrivateHistory(data.map(({ saved_at, author, flags }) => ({ author, flags, timestamp: saved_at })));
+      } catch { /* keep the fallback */ }
+    })();
+    return () => { alive = false; };
+  }, []);
   // `updated_at` of the config row as we last loaded/saved it. Used as an
   // optimistic-concurrency token so a second admin's Deploy can't silently
   // clobber a first admin's just-saved changes (last-write-wins guard).
@@ -986,18 +1006,6 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
         userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
         time: new Date().toISOString(),
       });
-    }
-    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistration().then(reg => {
-        if (reg?.active) {
-          const ver = reg.active.scriptURL.split("?v=")[1] || "v1.3.0";
-          const lastLogged = sessionStorage.getItem("pgp2.sw-version-logged");
-          if (lastLogged !== ver) {
-            sessionStorage.setItem("pgp2.sw-version-logged", ver);
-            logAdminAction(admin_id, "sw_activated", { sw_version: ver });
-          }
-        }
-      }).catch(() => {});
     }
   }, [admin_id]);
 
@@ -1212,43 +1220,12 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       } catch { }
 
       try {
-        const { data: swData } = await supabase
-          .from("sw_checkins")
-          .select("sw_version, count")
-          .order("count", { ascending: false })
-          .limit(10);
-        if (Array.isArray(swData) && swData.length > 0) {
-          setSwVersions(swData);
-        } else {
-          const { data: swLogs } = await supabase
-            .from("admin_audit_logs")
-            .select("action, details")
-            .ilike("action", "%sw_%")
-            .limit(100);
-          if (Array.isArray(swLogs) && swLogs.length > 0) {
-            const counts = {};
-            for (const row of swLogs) {
-              const v = row.details?.sw_version || row.details?.version || "v1.3.0";
-              counts[v] = (counts[v] || 0) + 1;
-            }
-            setSwVersions(Object.entries(counts).map(([sw_version, count]) => ({ sw_version, count })).sort((a, b) => b.count - a.count));
-          } else {
-            if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-              navigator.serviceWorker.getRegistration().then(reg => {
-                if (reg?.active) {
-                  const ver = reg.active.scriptURL.split("?v=")[1] || "v1.3.0";
-                  setSwVersions([{ sw_version: ver, count: 1 }]);
-                } else {
-                  setSwVersions([]);
-                }
-              }).catch(() => setSwVersions([]));
-            } else {
-              setSwVersions([]);
-            }
-          }
-        }
+        const { data: versions, error: versionError } = await supabase.rpc("get_app_versions");
+        setSwVersions(!versionError && Array.isArray(versions)
+          ? versions.map(row => ({ sw_version: row.version, count: Number(row.students) || 0, is_latest: Boolean(row.is_latest) }))
+          : false);
       } catch {
-        setSwVersions([]);
+        setSwVersions(false);
       }
     }
 
@@ -1265,20 +1242,10 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
       try {
         const { data: hourlyRpc, error: rpcErr } = await supabase.rpc("get_hourly_activity_heatmap");
-        if (!rpcErr && hourlyRpc) {
-          setPeakHeatmapData(hourlyRpc);
-        } else {
-          const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-          const { data: logDates, error: logErr } = await supabase
-            .from("admin_audit_logs")
-            .select("created_at")
-            .gte("created_at", thirtyDaysAgo)
-            .limit(1000);
-          if (!logErr && Array.isArray(logDates)) {
-            setPeakHeatmapData(logDates);
-          }
-        }
-      } catch { }
+        setPeakHeatmapData(!rpcErr && Array.isArray(hourlyRpc) ? hourlyRpc : false);
+      } catch {
+        setPeakHeatmapData(false);
+      }
     }
 
     async function fetchExtraAdminStats() {
@@ -1477,7 +1444,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   async function openReviewChanges() {
     setReviewDrift(null);
-    const diff = diffFlags(originalFlags, preparedFlags || flags);
+    const diff = diffFlags(_withoutHistory(originalFlags), _withoutHistory(preparedFlags || flags));
     setStagedDiff(diff);
     setReviewOpen(true);
     if (!loadedUpdatedAt) return;
@@ -2126,7 +2093,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   // ── Config import (JSON restore) ──
   // Note: rollback to a previous deploy already exists as the "Restore Past
-  // Version" dropdown in the save footer (reads flags.configHistory).
+  // Version" dropdown in the save footer (reads admin_config_history).
   function handleImportConfig(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -2137,7 +2104,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
         const nextFlags = parsed.flags || parsed;
         if (!nextFlags || typeof nextFlags !== "object") throw new Error("No flags object found.");
         if (!confirm("Import this config? It replaces the current unsaved flags — review & Deploy to apply.")) return;
-        setFlags(nextFlags);
+        setFlags(_withoutHistory(nextFlags));
         if (parsed.announcement !== undefined) setActiveAnnouncement(parsed.announcement);
         if (nextFlags.updatePrompt) {
           setUpdatePromptTitle(nextFlags.updatePrompt.title || "");
@@ -2224,12 +2191,12 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
   // Runs one profile edit per student and keeps going past failures, so the
   // result can say exactly who was and wasn't saved.
-  async function editStudentProfiles(ids, edit, extra) {
+  async function editStudentProfiles(ids, edit) {
     const saved = new Map(), unchanged = [], failed = [];
     let firstError = "";
     for (const uid of ids) {
       try {
-        const result = await updateStudentCourses(supabase, uid, edit, extra);
+        const result = await updateStudentCourses(supabase, uid, edit);
         if (result.changed) saved.set(uid, result.courses);
         else unchanged.push(uid);
       } catch (err) {
@@ -2238,7 +2205,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
       }
     }
     if (saved.size) {
-      const apply = u => saved.has(u.user_id) ? { ...u, ...extra, courses: saved.get(u.user_id) } : u;
+      const apply = u => saved.has(u.user_id) ? { ...u, courses: saved.get(u.user_id) } : u;
       setAllUsers(users => users.map(apply));
       setSelectedUser(current => current && apply(current));
     }
@@ -2252,7 +2219,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     setBulkAssigning(true);
     try {
       const taught = taughtSectionsByCode(getSnapshot().CLASSES);
-      const { saved, unchanged, failed, firstError } = await editStudentProfiles([...selectedUserIds], courses => moveToSection(courses, bulkSectionTarget, taught));
+      const { saved, unchanged, failed, firstError } = await editStudentProfiles([...selectedUserIds], moveStudentSection(bulkSectionTarget, taught));
       if (saved.size) await logAdminAction(admin_id, "bulk_section_assign", { target: bulkSectionTarget, count: saved.size, failed: failed.length });
       const summary = `Moved ${saved.size} student${saved.size === 1 ? "" : "s"} to Section ${bulkSectionTarget}.${unchanged.length ? ` ${unchanged.length} had nothing to move.` : ""}`;
       setSelectedUserIds(new Set(failed));
@@ -2270,7 +2237,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     if (!confirm(`Clear Registro sync & cached elective metadata for ${ids.length} student${ids.length > 1 ? "s" : ""}? They will re-sync cleanly on next open.`)) return;
     setBulkAssigning(true);
     try {
-      const { saved, failed, firstError } = await editStudentProfiles(ids, withoutCourseKey("_registro"), { registro_sync: null });
+      const { saved, failed, firstError } = await editStudentProfiles(ids, withoutCourseKey("_registro"));
       if (saved.size) await logAdminAction(admin_id, "reset_user_registro", { count: saved.size, target_users: [...saved.keys()].slice(0, 10) });
       const summary = `Cleared Registro sync for ${saved.size} student${saved.size === 1 ? "" : "s"}.`;
       if (ids.length > 1) setSelectedUserIds(new Set(failed));
@@ -2350,35 +2317,17 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
     if (Array.isArray(peakHeatmapData) && peakHeatmapData.length === 7 && Array.isArray(peakHeatmapData[0])) {
       return peakHeatmapData;
     }
-    const source = Array.isArray(peakHeatmapData) && peakHeatmapData.length > 0
-      ? peakHeatmapData
-      : (Array.isArray(auditLogs) && auditLogs.length > 0 ? auditLogs : null);
-
-    if (!source) return null;
+    if (!Array.isArray(peakHeatmapData) || peakHeatmapData.length === 0) return null;
 
     const matrix = Array.from({ length: 7 }, () => Array(24).fill(0));
 
-    for (const item of source) {
-      if (item && typeof item.day_of_week === "number" && typeof item.hour === "number") {
-        const d = item.day_of_week;
-        const h = item.hour;
-        if (d >= 0 && d < 7 && h >= 0 && h < 24) {
-          matrix[d][h] += Number(item.count || 1);
-        }
-      } else {
-        const dateStr = item?.created_at || (typeof item === "string" ? item : null);
-        if (!dateStr) continue;
-        const t = new Date(dateStr).getTime();
-        if (Number.isNaN(t)) continue;
-        // Convert to IST (UTC + 5:30)
-        const istDate = new Date(t + 5.5 * 60 * 60 * 1000);
-        const dayIndex = (istDate.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
-        const hour = istDate.getUTCHours(); // 0 .. 23
-        matrix[dayIndex][hour]++;
-      }
+    for (const item of peakHeatmapData) {
+      const d = Number(item?.day_of_week);
+      const h = Number(item?.hour);
+      if (d >= 0 && d < 7 && h >= 0 && h < 24) matrix[d][h] += Number(item.count) || 0;
     }
     return matrix;
-  }, [peakHeatmapData, auditLogs]);
+  }, [peakHeatmapData]);
 
   const flagAdoptionRows = useMemo(() => {
     const allFlagsList = [
@@ -2573,7 +2522,9 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
     try {
       const updatedFlags = {
-        ...flags,
+        // Until the private copy is confirmed, keep the row's own history
+        // rather than delete the only copy.
+        ...(privateHistory ? _withoutHistory(flags) : flags),
         cacheBustEpoch: now,
         cacheBustAt: nowIso,
         ...(trimmedReason ? { cacheBustReason: trimmedReason } : {}),
@@ -2889,7 +2840,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
   };
 
   const _exportConfigJSON = () => {
-    const json = JSON.stringify({ announcement: activeAnnouncement, flags: stripPrivateAdminConfig(flags) }, null, 2);
+    const json = JSON.stringify({ announcement: activeAnnouncement, flags: stripPrivateAdminConfig(configHistory.length ? { ...flags, configHistory } : flags) }, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -5985,7 +5936,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                         <div
                           key={hi}
                           className={`heatmap-cell intensity-${intensity}`}
-                          title={`${day} ${hi}:00 — ${val} actions`}
+                          title={`${day} ${hi}:00 — ${val} check-ins`}
                         />
                       );
                     })}
@@ -5993,7 +5944,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 ))}
               </div>
             ) : (
-              <p className="admin-subtext admin-empty-hint">Collecting data…</p>
+              <p className="admin-subtext admin-empty-hint">{peakHeatmapData === null ? "Loading…" : peakHeatmapData === false ? "Usage hours are unavailable." : "No activity recorded in the last 30 days."}</p>
             )}
           </section>
 
@@ -6179,7 +6130,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
 
 
 
-          <ConfigHistoryPanel history={originalFlags?.configHistory || []} liveFlags={originalFlags} hasStagedChanges={changesCount > 0} isReadOnly={isReadOnlyAdmin} onStage={entry => {
+          <ConfigHistoryPanel history={configHistory} liveFlags={originalFlags} hasStagedChanges={changesCount > 0} isReadOnly={isReadOnlyAdmin} onStage={entry => {
             const next = stageConfigSnapshot(entry.flags, originalFlags || flags);
             setFlags(next);
             setFeedbackFlashes(next.feedbackFlashes || []);
@@ -6208,7 +6159,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <button type="button" className="admin-btn outline" onClick={() => exportCsv("audit_logs.csv", ["created_at", "action", "admin_id", "details"], auditLogs.map(l => [l.created_at, l.action, l.admin_id, JSON.stringify(l.details || {})]))} disabled={auditLogs.length === 0}>Audit logs <span className="system-count">{auditLogs.length}</span></button>
               </div>
             </div>
-            {originalFlags?.configHistory?.length > 0 && (
+            {configHistory.length > 0 && (
               <button type="button" className="system-link-btn" onClick={() => document.querySelector(".config-history-card")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                 Need to roll back? Open config history <ChevronRight size={14} />
               </button>
@@ -6859,21 +6810,25 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <div className="admin-danger-row">
               <div>
                 <strong className="system-row-title">Client SW versions</strong>
-                <span className="admin-subtext">Distribution of active Service Worker versions across the cohort (last 7 days).</span>
+                <span className="admin-subtext">Distribution of app versions across the cohort.</span>
                 <div style={{ marginTop: 8 }}>
                   {swVersions === null
                     ? <small className="admin-subtext">Loading…</small>
+                    : swVersions === false
+                      ? <small className="admin-subtext">Version data is unavailable.</small>
                     : swVersions.length === 0
                       ? <small className="admin-subtext">No version data yet — clients will check in after next reload.</small>
                       : (() => {
                           const total = swVersions.reduce((s, r) => s + (r.count || 0), 0);
-                          const latestPct = total > 0 ? Math.round(((swVersions[0]?.count || 0) / total) * 100) : 0;
+                          const latest = swVersions.filter(r => r.is_latest);
+                          const latestCount = latest.reduce((s, r) => s + r.count, 0);
+                          const latestPct = total > 0 ? Math.round((latestCount / total) * 100) : 0;
                           return (
                             <>
                               <div className="sw-rollout-wrap">
                                 <div className="sw-rollout-head">
-                                  <span>Latest adoption (<code>{swVersions[0]?.sw_version || "unknown"}</code>)</span>
-                                  <strong>{latestPct}% ({swVersions[0]?.count || 0}/{total})</strong>
+                                  <span>Latest adoption (<code>{latest[0]?.sw_version || "unknown"}</code>)</span>
+                                  <strong>{latestPct}% ({latestCount}/{total})</strong>
                                 </div>
                                 <div className="sw-rollout-bar" role="progressbar" aria-valuenow={latestPct} aria-valuemin={0} aria-valuemax={100}>
                                   <div className="sw-rollout-fill" style={{ width: `${latestPct}%` }} />
@@ -6882,9 +6837,10 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                               {swVersions.map((row, i) => (
                                 <div key={i} className="sw-version-row">
                                   <code>{row.sw_version || "unknown"}</code>
-                                  <span>{row.count} client{row.count !== 1 ? "s" : ""}</span>
-                                  {i === 0 && <span className="system-role-pill is-superadmin">latest</span>}
-                                  {i > 0 && <span className="system-role-pill is-monitor">stale</span>}
+                                  <span>{row.count} student{row.count !== 1 ? "s" : ""}</span>
+                                  {row.is_latest
+                                    ? <span className="system-role-pill is-superadmin">latest</span>
+                                    : <span className="system-role-pill is-monitor">stale</span>}
                                 </div>
                               ))}
                             </>
@@ -7279,7 +7235,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
             <RefreshCw size={15} /> Revert Changes
           </button>
         )}
-        {originalFlags?.configHistory?.length > 0 && <button type="button" className="admin-btn outline" onClick={() => { setActiveTab("system"); requestAnimationFrame(() => document.querySelector(".config-history-card")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} style={{ padding: "9px 16px" }}><Clock3 size={15} /> Review history</button>}
+        {configHistory.length > 0 && <button type="button" className="admin-btn outline" onClick={() => { setActiveTab("system"); requestAnimationFrame(() => document.querySelector(".config-history-card")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} style={{ padding: "9px 16px" }}><Clock3 size={15} /> Review history</button>}
       </div>
 
       {adminConfirm && (
@@ -7784,7 +7740,7 @@ export default function AdminDashboard({ user, initialRole, startImpersonation, 
                 <button onClick={async () => {
                   if (isReadOnlyAdmin) return alert(READ_ONLY_MESSAGE);
                   if (typedConfirm("RESET", `Reset ${selectedUser.name || "this user"}'s setup? They will have to onboard again.`)) {
-                    const { failed, firstError } = await editStudentProfiles([selectedUser.user_id], () => null);
+                    const { failed, firstError } = await editStudentProfiles([selectedUser.user_id], resetSetup);
                     if (failed.length) return alert(`Could not reset setup: ${firstError}`);
                     await logAdminAction(admin_id, "reset_user_setup", { target_user: selectedUser.user_id });
                     setSelectedUser(null);

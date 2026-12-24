@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
   }
 
   // 3. Fan out each due push / broadcast to matching users as notification rows.
-  const { data: users, error: usersErr } = await supabase.from("profiles").select("user_id, section, courses");
+  const { data: users, error: usersErr } = await supabase.from("profiles").select("user_id, courses");
   if (usersErr) return json(500, { error: usersErr.message });
 
   let queued = 0;

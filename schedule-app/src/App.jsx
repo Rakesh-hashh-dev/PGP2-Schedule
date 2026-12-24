@@ -161,6 +161,7 @@ import MigrationBanner from "./components/MigrationBanner.jsx";
 import { CalendarEventBadgeSVG } from "./components/CalendarSVGs.jsx";
 import { decodeSchedule, saveFriend, loadFriends, loadGroups, syncFriendsAndGroupsFromCloud, pushFriendsToCloud, deleteFriendPing, removeFriendByCloudId, sendFriendPing, hasPendingFriendRequest, getOrCreateShareCode } from "./lib/friends.js";
 import { supabase } from "./lib/supabase.js";
+import { reportAppVersion } from "./lib/appVersion.js";
 import { fetchNotifications, subscribeToNotifications, markNotificationRead } from "./lib/notifications.js";
 import { assignSubjectColors, subjectClass } from "./lib/subjectColors.js";
 import { haptic } from "./lib/haptics.js";
@@ -1203,7 +1204,15 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
           }
         }
         if (p?.archivedCourses) setArchivedCourses(p.archivedCourses);
-        if (p?.registroSync) setRegistroSync(p.registroSync);
+        if (p?.registroReset) setRegistroSync(null);
+        else if (p?.registroSync) setRegistroSync(p.registroSync);
+        // An admin reset this setup: clear it here too, or it would be uploaded again.
+        if (p?.setupReset) {
+          setSetup(null);
+          setEnrolled({});
+          setMine(new Set());
+          setSessionMovesStored(null);
+        }
         {
           let local = null;
           try { local = JSON.parse(localStorage.getItem(SESSION_MOVES_CACHE) || "null"); } catch { }
@@ -2285,7 +2294,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
       try { await user.update({ firstName: trimmed }); } catch { /* non-blocking */ }
     }
     const name = trimmed || user?.firstName || user?.username || "Student";
-    pushProfile(userId, courses, name, undefined, user?.imageUrl, droppedCodes, manualSections);
+    pushProfile(userId, courses, name, undefined, user?.imageUrl, droppedCodes, manualSections).then(saved => {
+      if (!saved?.outdated) return;
+      // An admin changed this profile while the app was open, so nothing was saved.
+      try { sessionStorage.setItem("pgp2.cache-bust-reason", "An admin updated your courses, so your change wasn't saved. Please check them and try again."); } catch { }
+      window.location.reload();
+    });
     setEnrolled(courses);
     setMine(new Set(Object.keys(courses)));
     setSetup(s);
@@ -2444,6 +2458,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     let beatInFlight = false;
     const beat = async () => {
       if (beatInFlight || document.visibilityState === "hidden") return;
+      if (!exploringPgp1) reportAppVersion(userId); // self-limits to once a day
       try {
         const now = Date.now();
         const last = Number(localStorage.getItem(storageKey) || 0);
@@ -2472,7 +2487,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [userId]);
+  }, [userId, exploringPgp1]);
 
   // Replay attendance marks queued offline: on start and whenever we come back online.
   const notesSync = useCourseHubSync(userId);
@@ -4079,8 +4094,6 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
             {!v2Notices && changesNotice}
             {view === "tomorrow" && (
               <TomorrowSummary
-                brief={v2Active}
-                todayNote={v2Active ? todayBanner : null}
                 list={tomorrowList}
                 weather={weather}
                 changeCount={tomorrowChangeCount}
@@ -4100,7 +4113,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 `next` is the next class on ANY future date, so once today's classes are
                 done it can point at tomorrow's (or a later day's) class — only show it
                 here when it's actually still today's. */}
-            {!v2Active && todayBanner}
+            {todayBanner}
             <div
               key={`${view}:${compareTarget ? "compare" : "primary"}`}
               className={`${view === "week" ? "pane-today hide-mobile" : "pane-today"} tf-page-stage`}

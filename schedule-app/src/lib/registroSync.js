@@ -32,7 +32,8 @@ export async function pushRegistroSync(userId, data) {
   saveRegistroSync(data);
   if (!userId) return;
   try {
-    const { data: row } = await supabase.from("profiles").select("courses").eq("user_id", userId).maybeSingle();
+    const { data: row, error } = await supabase.from("profiles").select("courses").eq("user_id", userId).maybeSingle();
+    if (error) return; // never write back without the cloud copy
     const current = row?.courses || {};
     await supabase.from("profiles").upsert(
       {

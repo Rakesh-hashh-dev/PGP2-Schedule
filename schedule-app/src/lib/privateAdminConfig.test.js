@@ -13,5 +13,5 @@ it('removes private fields at every depth without changing settings or its input
 });
 it('excludes notes from restore and history comparisons', () => {
   expect(configForHistory({ adminNotes: { s: 'private' }, enabled: true })).toEqual({ enabled: true });
-  expect(stageConfigSnapshot({ adminNotes: { s: 'old' }, enabled: false }, {})).toEqual({ enabled: false, configHistory: [], scheduledConfigDeploys: [] });
+  expect(stageConfigSnapshot({ adminNotes: { s: 'old' }, enabled: false }, {})).toEqual({ enabled: false, scheduledConfigDeploys: [] });
 });
