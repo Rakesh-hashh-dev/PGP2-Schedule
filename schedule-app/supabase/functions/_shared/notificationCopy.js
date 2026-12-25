@@ -56,6 +56,23 @@ export function clashReminderCopy(clashes, today) {
   };
 }
 
+/** For sessions the sheet stopped listing after the student moved them. */
+export function clashRemovedCopy(moves, today) {
+  const at = c => `${notificationDay(c.date, today).replace(/^To/, 'to')}, ${notificationTime(c.start)}`;
+  const label = m => `${m.code}-${m.session}`;
+  if (moves.length === 1) {
+    const [m] = moves;
+    return {
+      title: `${label(m)} no longer clashes`,
+      body: lines([`You're still set for Section ${m.to}, ${at(m.target)}. Your Section ${m.from} has it ${at(m.own)}.`, 'Open TermFlow to go back or stay.']),
+    };
+  }
+  return {
+    title: `${moves.length} sessions you moved no longer clash`,
+    body: lines([...moves.slice(0, 4).map(m => `${label(m)}: Section ${m.to} ${at(m.target)}, your Section ${m.from} ${at(m.own)}`), moves.length > 4 ? `and ${moves.length - 4} more` : '', 'Open TermFlow to go back or stay.']),
+  };
+}
+
 export function dailySummaryCopy({ classes = [], exams = [], assignments = [], specialDay = null }) {
   const count = classes.length;
   const commitments = exams.length || assignments.length;

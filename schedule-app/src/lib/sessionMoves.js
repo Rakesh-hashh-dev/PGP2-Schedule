@@ -8,7 +8,8 @@
 //   { date, code, session, section } — `section` is the student's own section
 //   whose copy of the session clashes.
 // - moves: what the student accepted, saved in their profile as
-//   courses._sessionMoves = { term, moves: [{ code, session, from, to }], dismissed: [key] }.
+//   courses._sessionMoves = { term, moves: [{ code, session, from, to, kept? }], dismissed: [key] }.
+//   `kept` means the sheet stopped listing the clash and they chose to stay moved.
 //   Shared by the app and the class-reminders edge function, so push
 //   reminders follow a moved session.
 //
@@ -154,13 +155,37 @@ export function clashSuggestions(classes, enrolled, flags, { moves = [], dismiss
   return out.sort((a, b) => (a.flagged.date + a.flagged.start).localeCompare(b.flagged.date + b.flagged.start));
 }
 
-/** Stored value after accepting / undoing / dismissing. Pure. */
+/**
+ * Accepted moves the sheet no longer lists this student for: the clash was fixed
+ * after they moved, so they may want their own section back. Every move starts from
+ * a listing, so a missing one was removed. `flags` must be the current, confirmed
+ * list, never an empty stand-in for one that failed to load.
+ */
+export function unlistedMoves(classes, enrolled, flags, { moves = [], todayISO = "" } = {}) {
+  if (!moves.length || !classes?.length || !enrolled || !Array.isArray(flags)) return [];
+  const listed = new Set(flags.filter((f) => f?.code && f.section === enrolled[f.code]).map((f) => moveKey(f.code, f.session)));
+  const out = [];
+  for (const m of moves) {
+    const key = moveKey(m.code, m.session);
+    if (m.kept || listed.has(key) || enrolled[m.code] !== m.from) continue;
+    const find = (section) => classes.find((c) => c.code === m.code && c.section === section
+      && sessionNumber(c.session) === sessionNumber(m.session) && (!c.type || c.type === "class"));
+    const own = find(m.from), target = find(m.to);
+    // Without both there is nothing to choose between.
+    if (!own || !target || (todayISO && [own.date, target.date].sort()[0] < todayISO)) continue;
+    out.push({ key, code: m.code, session: sessionNumber(m.session), from: m.from, to: m.to, own, target });
+  }
+  return out.sort((a, b) => (a.own.date + a.own.start).localeCompare(b.own.date + b.own.start));
+}
+
+/** Stored value after accepting / undoing / keeping / dismissing. Pure. */
 export function nextSessionMoves(stored, term, action) {
   const { moves, dismissed } = readSessionMoves(stored, term);
   const key = moveKey(action.code, action.session);
   let nextMoves = moves.filter((m) => moveKey(m.code, m.session) !== key);
   let nextDismissed = dismissed.filter((k) => k !== key);
   if (action.type === "move") nextMoves = [...nextMoves, { code: action.code, session: sessionNumber(action.session), from: action.from, to: action.to }];
+  if (action.type === "keep") nextMoves = moves.map((m) => moveKey(m.code, m.session) === key ? { ...m, kept: true } : m);
   if (action.type === "dismiss") nextDismissed = [...nextDismissed, key];
   return { term, moves: nextMoves, dismissed: nextDismissed, at: Date.now() };
 }

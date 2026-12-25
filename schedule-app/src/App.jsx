@@ -140,7 +140,7 @@ import FeedbackAlert from "./components/FeedbackAlert.jsx";
 import ProvisionalSectionNotice from "./components/ProvisionalSectionNotice.jsx";
 import { attendKeyFromParams, classForAttendKey } from "./lib/attendanceLink.js";
 import ClashMoveNotice from "./components/ClashMoveNotice.jsx";
-import { applySessionMoves, clashSuggestions, moveKey, newerSessionMoves, nextSessionMoves, readSessionMoves } from "./lib/sessionMoves.js";
+import { applySessionMoves, clashSuggestions, moveKey, newerSessionMoves, nextSessionMoves, readSessionMoves, unlistedMoves } from "./lib/sessionMoves.js";
 import { loadMyAway, isAwayNow, fmtAwayEnd } from "./lib/status.js";
 import { loadAttendance, saveAttendance, sessionKey, syncAttendanceFromCloud, pushMark, pushMarksBatch, courseSkipStats } from "./lib/attendance.js";
 import { useCourseHubSync } from "./hooks/useCourseHubSync.js";
@@ -2042,6 +2042,11 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     if (isArchivedView || !clashFlags?.length || !enrolled) return [];
     return clashSuggestions(SHARED_CLASSES, enrolled, clashFlags, { ...sessionMoves, todayISO });
   }, [isArchivedView, clashFlags, enrolled, SHARED_CLASSES, sessionMoves, todayISO]);
+  // The clash was taken off the sheet after they moved. Only a confirmed list can say that.
+  const unlistedCards = useMemo(() => {
+    if (isArchivedView || allocationStatus !== "verified") return [];
+    return unlistedMoves(SHARED_CLASSES, enrolled, clashFlags, { moves: sessionMoves.moves, todayISO });
+  }, [isArchivedView, allocationStatus, clashFlags, enrolled, SHARED_CLASSES, sessionMoves, todayISO]);
   // Accepted moves stay listed (with undo) while the session is in the next fortnight.
   const movedCards = useMemo(() => {
     if (isArchivedView || !sessionMoves.moves.length) return [];
@@ -2050,8 +2055,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
       const key = moveKey(m.code, m.session);
       const cls = CLASSES.find((c) => c.movedFrom && moveKey(c.code, c.session) === key);
       return { ...m, key, cls };
-    }).filter((m) => m.cls && m.cls.date >= todayISO && m.cls.date <= until);
-  }, [isArchivedView, sessionMoves, CLASSES, todayISO, now]);
+    }).filter((m) => m.cls && m.cls.date >= todayISO && m.cls.date <= until && !unlistedCards.some((u) => u.key === m.key));
+  }, [isArchivedView, sessionMoves, CLASSES, todayISO, now, unlistedCards]);
 
   const saveSessionMoves = async (actions, toast) => {
     const term = scheduleData?.TERM?.number;
@@ -2069,6 +2074,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   const dismissClashSession = (card) => saveSessionMoves(
     [{ type: "dismiss", code: card.code, session: card.session }],
     `${card.code}-${card.session} left in Section ${card.from}`,
+  );
+  const keepSessionMove = (m) => saveSessionMoves(
+    [{ type: "keep", code: m.code, session: m.session }],
+    `${m.code}-${m.session} stays in Section ${m.to}`,
   );
   const undoSessionMove = (m) => saveSessionMoves(
     [{ type: "undo", code: m.code, session: m.session }],
@@ -4040,13 +4049,15 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 sectionsByCode={sectionsByCode}
               />
             )}
-            {(view === "today" || view === "tomorrow") && !compareTarget && (clashCards.length > 0 || movedCards.length > 0) && (
+            {(view === "today" || view === "tomorrow") && !compareTarget && (clashCards.length > 0 || movedCards.length > 0 || unlistedCards.length > 0) && (
               <ClashMoveNotice
                 suggestions={clashCards}
                 moved={movedCards}
+                unlisted={unlistedCards}
                 onMove={moveClashSessions}
                 onDismiss={dismissClashSession}
                 onUndo={undoSessionMove}
+                onKeep={keepSessionMove}
                 onOpenCalendar={openCalendarExport}
               />
             )}

@@ -17,12 +17,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isServiceRole, hasLegacySecret } from '../_shared/auth.ts';
 import { scheduleNoticeCovered } from '../_shared/scheduleNoticeCoverage.js';
-import { classReminderCopy, clashReminderCopy, dailySummaryCopy, scheduleNoticeCopy, meetupReminderCopy, freeNudgeCopy } from '../_shared/notificationCopy.js';
+import { classReminderCopy, clashReminderCopy, clashRemovedCopy, dailySummaryCopy, scheduleNoticeCopy, meetupReminderCopy, freeNudgeCopy } from '../_shared/notificationCopy.js';
 import { diwaliGreetingRows } from '../_shared/diwali.js';
 import { combinedSectionCodes, normalizeClasses } from '../_shared/scheduleNormalize.js';
 import { applyClassOverrides, parseOverrideKey } from '../_shared/overrides.js';
 import { backfillBundledScheduleRooms } from '../../../src/lib/scheduleSnapshotRooms.js';
-import { attendsSession, clashSuggestions, readSessionMoves } from '../../../src/lib/sessionMoves.js';
+import { attendsSession, clashSuggestions, readSessionMoves, unlistedMoves } from '../../../src/lib/sessionMoves.js';
 
 const LEADS = [15, 30, 60];
 // How far back a trigger moment may be and still fire. Wider than the 5-min cron
@@ -220,10 +220,13 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
     }
   }
 
-  if (!subs || subs.length === 0) return { created: 0, note: "no push subscribers" };
+  // The evening clash note is kept in the inbox, so it goes out even with no devices.
+  const CLASH_AT = 20 * 60;
+  const clashEvening = CLASH_AT <= nowMin && nowMin < CLASH_AT + LOOKBACK_MIN;
+  if (!subs?.length && !clashEvening) return { created: 0, note: "no push subscribers" };
 
   const prefByUser = new Map((prefs || []).map((p) => [p.user_id, p]));
-  const subscribed = new Set((subs as { user_id: string }[]).map((s) => s.user_id));
+  const subscribed = new Set(((subs || []) as { user_id: string }[]).map((s) => s.user_id));
 
   // ── 5. Match enrolled students to due classes ─────────────────────────────
   type Job = { userId: string; cls: Cls };
@@ -363,11 +366,11 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
   // ── 5b'''. Evening-before clash reminder (20:00 IST) ──────────────────────
   // For students listed against a clashing session who have neither moved nor
   // ignored it. Fires the evening before the earlier of the two sections'
-  // sessions, so there is still time to attend either. One push per evening.
+  // sessions, so there is still time to attend either. One note per evening.
+  // Students who moved a session the sheet has since stopped listing are told too.
   const clashRows: Record<string, unknown>[] = [];
-  const CLASH_AT = 20 * 60;
   const clerkKey = Deno.env.get("CLERK_SECRET_KEY");
-  if (configAvailable && clerkKey && feed.TERM?.start && CLASH_AT <= nowMin && nowMin < CLASH_AT + LOOKBACK_MIN) {
+  if (configAvailable && clerkKey && feed.TERM?.start && clashEvening) {
     try {
       const { data: roster, error } = await supabase.from("student_allocation_rosters")
         .select("clash_flags").eq("term_start", feed.TERM.start).maybeSingle();
@@ -375,29 +378,51 @@ async function runReminders(supabase: ReturnType<typeof createClient>) {
       type Flag = { date: string; code: string; session: string; section: string };
       const flagsByHash = (roster?.clash_flags || {}) as Record<string, Flag[]>;
       const effective = applyClassOverrides(classes, allOverrides) as Cls[];
+      const isTomorrow = (a?: { date: string } | null, b?: { date: string } | null) =>
+        [a?.date, b?.date].filter(Boolean).sort()[0] === tomorrowISO;
       const dueFor = (courses: Record<string, unknown>, own: Flag[], saved: { moves?: unknown[]; dismissed?: string[] }) =>
-        clashSuggestions(effective, courses, own, { ...saved, todayISO: dateISO })
-          .filter((c) => [c.flagged.date, c.target?.date || c.flagged.date].sort()[0] === tomorrowISO);
+        clashSuggestions(effective, courses, own, { ...saved, todayISO: dateISO }).filter((c) => isTomorrow(c.flagged, c.target));
+      const removedFor = (courses: Record<string, unknown>, own: Flag[], moves: unknown[]) =>
+        unlistedMoves(effective, courses, own, { moves, todayISO: dateISO }).filter((m) => isTomorrow(m.own, m.target));
       const unique = new Map(Object.values(flagsByHash).flat().map((f) => [JSON.stringify([f.code, f.session, f.section, f.date]), f]));
       const dueFlags = [...unique.values()].filter((f) => dueFor({ [f.code]: f.section }, [f], {}).length);
-      // Look up accounts only for students who could be affected.
-      const candidates = dueFlags.length ? (profiles || []).filter((p) => subscribed.has(p.user_id)
-        && (prefByUser.get(p.user_id)?.class_reminders ?? true)
-        && dueFor(p.courses, dueFlags, movesFor(p)).length) : [];
+      // Someone who has not set up this term yet still has last term's courses, so
+      // the listing itself says which section they are in.
+      const enrolledFor = (p: { courses?: Record<string, unknown> | null }, own: Flag[]) => {
+        const courses = p.courses || {};
+        return courses._enrolledTerm === termNumber ? courses
+          : { ...Object.fromEntries(own.map((f) => [f.code, f.section])), ...courses };
+      };
+      // Look up accounts only for students who could be affected. No device needed:
+      // the note waits in their inbox, and dispatch pushes it to those who have one.
+      const listing = unique.size > 0; // an empty roster means a failed import, not that every clash was fixed
+      const candidates = listing ? (profiles || []).filter((p) =>
+        (dueFlags.length > 0 && dueFor(enrolledFor(p, dueFlags), dueFlags, movesFor(p)).length > 0)
+        || removedFor(p.courses || {}, [], movesFor(p).moves).length > 0) : [];
       const hashes = candidates.length ? await emailHashes(candidates.map((p) => p.user_id), clerkKey) : new Map<string, string>();
+      const firstTomorrow = (sessions: ({ date: string; start: string } | null)[]) =>
+        sessions.flatMap((c) => c?.date === tomorrowISO ? [c.start] : []).sort()[0];
       for (const p of candidates) {
-        const due = dueFor(p.courses, flagsByHash[hashes.get(p.user_id) || ""] || [], movesFor(p));
-        if (!due.length) continue;
-        const firstStart = due.flatMap((c) => [c.flagged, c.target]).filter((c) => c?.date === tomorrowISO).map((c) => c.start).sort()[0];
-        clashRows.push({
+        const hash = hashes.get(p.user_id);
+        if (!hash) continue;
+        const own = flagsByHash[hash] || [];
+        const row = (copy: { title: string; body: string }, key: string, sessions: string[], firstStart: string) => ({
           user_id: p.user_id,
           type: "clash_reminder",
-          ...clashReminderCopy(due, dateISO),
+          ...copy,
           url: "/?view=today",
           icon: "/icon-192.png",
-          data: { date: tomorrowISO, sessions: due.map((c) => c.key), ttl: 43200, expires_at: istToUTCISO(tomorrowISO, firstStart) },
-          dedup_key: `clash:${tomorrowISO}`,
+          data: {
+            date: tomorrowISO, sessions, ttl: 43200, expires_at: istToUTCISO(tomorrowISO, firstStart),
+            // Reminders switched off: keep it in the inbox, without a push.
+            ...(prefByUser.get(p.user_id)?.class_reminders === false && { silent: true }),
+          },
+          dedup_key: `${key}:${tomorrowISO}`,
         });
+        const due = dueFor(enrolledFor(p, own), own, movesFor(p));
+        if (due.length) clashRows.push(row(clashReminderCopy(due, dateISO), "clash", due.map((c) => c.key), firstTomorrow(due.flatMap((c) => [c.flagged, c.target]))));
+        const removed = removedFor(p.courses || {}, own, movesFor(p).moves);
+        if (removed.length) clashRows.push(row(clashRemovedCopy(removed, dateISO), "clash-removed", removed.map((m) => m.key), firstTomorrow(removed.flatMap((m) => [m.own, m.target]))));
       }
     } catch (e) {
       // Retries on the next runs inside the window; everything else still goes out.

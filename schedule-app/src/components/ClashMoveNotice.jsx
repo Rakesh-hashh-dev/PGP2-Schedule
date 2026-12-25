@@ -15,10 +15,11 @@ const label = (code, session) => `${code}-${session}`;
 // session ("CLASHING (3,57,…)" in the sheet): they attend the clashing course
 // as scheduled and take this session with the other section. Each suggestion
 // moves one session in the student's own timetable (lib/sessionMoves.js);
-// "Ignore" hides it. Moved sessions stay listed with an undo while upcoming.
-export default function ClashMoveNotice({ suggestions, moved = [], onMove, onDismiss, onUndo, onOpenCalendar }) {
+// "Ignore" hides it. When the sheet drops a clash they already moved for, they
+// choose between going back and staying. Moved sessions stay listed with an undo while upcoming.
+export default function ClashMoveNotice({ suggestions, moved = [], unlisted = [], onMove, onDismiss, onUndo, onKeep, onOpenCalendar }) {
   const [busy, setBusy] = useState(false);
-  if (!suggestions.length && !moved.length) return null;
+  if (!suggestions.length && !moved.length && !unlisted.length) return null;
 
   const run = async (fn) => {
     if (busy) return;
@@ -33,9 +34,39 @@ export default function ClashMoveNotice({ suggestions, moved = [], onMove, onDis
     <section className="ps-note cm-note" role="status" aria-busy={busy || undefined}>
       <div className="ps-note-ico"><ArrowRightLeft size={18} /></div>
       <div className="ps-note-body">
-        {suggestions.length > 0 && (
+        {unlisted.length > 0 && (
           <>
             <div className="ps-note-title">
+              {unlisted.length === 1 ? "A class you moved no longer clashes" : `${unlisted.length} classes you moved no longer clash`}
+            </div>
+            <p className="ps-note-sub">
+              The timetable sheet has stopped listing your roll number for {unlisted.length === 1 ? "this session" : "these sessions"}.
+              Go back to your own section unless you were told otherwise.
+            </p>
+            <ul className="cm-list">
+              {unlisted.map((m) => (
+                <li key={m.key} className="cm-item">
+                  <div className="cm-item-text">
+                    <strong>{label(m.code, m.session)}</strong>
+                    <span> now with Sec {m.to} · {when(m.target)}</span>
+                    <span className="cm-item-to">Your Sec {m.from}: {when(m.own)}{m.own.room ? ` · ${m.own.room}` : ""}</span>
+                  </div>
+                  <div className="cm-item-actions">
+                    <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => run(() => onUndo(m))}>
+                      Back to Sec {m.from}
+                    </button>
+                    <button type="button" className="cm-btn" disabled={busy} onClick={() => run(() => onKeep(m))}>
+                      Stay in Sec {m.to}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {suggestions.length > 0 && (
+          <>
+            <div className="ps-note-title" style={unlisted.length ? { marginTop: 8 } : undefined}>
               {suggestions.length === 1
                 ? "A class of yours clashes. Attend it with the other section"
                 : `${suggestions.length} of your sessions clash. Attend them with the other section`}
@@ -85,7 +116,7 @@ export default function ClashMoveNotice({ suggestions, moved = [], onMove, onDis
         )}
         {moved.length > 0 && (
           <>
-            <div className="ps-note-title" style={suggestions.length ? { marginTop: 8 } : undefined}>
+            <div className="ps-note-title" style={suggestions.length || unlisted.length ? { marginTop: 8 } : undefined}>
               {moved.length === 1 ? "Moved to the other section" : `${moved.length} sessions moved to the other section`}
             </div>
             <ul className="cm-list">

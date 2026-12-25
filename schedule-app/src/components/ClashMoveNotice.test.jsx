@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import ClashMoveNotice from "./ClashMoveNotice.jsx";
-import { clashSuggestions } from "../lib/sessionMoves.js";
+import { clashSuggestions, unlistedMoves } from "../lib/sessionMoves.js";
 
 const classes = [
   { date: "2026-12-23", section: "A", start: "10:00", end: "11:30", type: "class", code: "SA", session: "1 (Prof. R. Vivekanand)" },
@@ -25,6 +25,16 @@ describe("ClashMoveNotice", () => {
 
   it("renders nothing with no suggestions or moves", () => {
     expect(renderToStaticMarkup(<ClashMoveNotice suggestions={[]} moved={[]} onMove={noop} onDismiss={noop} onUndo={noop} />)).toBe("");
+  });
+
+  it("offers the way back when the sheet stops listing a moved session", () => {
+    const moves = [{ code: "SA", session: "1", from: "A", to: "B" }];
+    const unlisted = unlistedMoves(classes, { SA: "A" }, [], { moves, todayISO: "2026-12-23" });
+    const html = renderToStaticMarkup(<ClashMoveNotice suggestions={[]} unlisted={unlisted} onMove={noop} onDismiss={noop} onUndo={noop} onKeep={noop} />);
+    expect(html).toContain("A class you moved no longer clashes");
+    expect(html).toContain("Back to Sec A");
+    expect(html).toContain("Stay in Sec B");
+    expect(html).toContain("10:00AM");
   });
 
   it("lists a moved session with undo", () => {

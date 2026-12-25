@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applySessionMoves, attendsSession, clashSuggestions, moveKey, newerSessionMoves, nextSessionMoves, readSessionMoves,
+  applySessionMoves, attendsSession, clashSuggestions, moveKey, newerSessionMoves, nextSessionMoves, readSessionMoves, unlistedMoves,
 } from "./sessionMoves.js";
 
 // Term VI, 23 Dec: SA-1 Sec A clashes with CSRM-2 at 10:00; Sec B takes SA-1 at 12:00.
@@ -85,5 +85,38 @@ describe("stored value", () => {
     expect(newerSessionMoves(cloud, local)).toBe(local);
     expect(newerSessionMoves(cloud, { ...local, at: 1 })).toBe(cloud);
     expect(newerSessionMoves(null, local)).toBe(local);
+  });
+});
+
+describe("unlistedMoves", () => {
+  const rows = [
+    { date: "2027-01-08", section: "A", start: "16:30", end: "18:00", type: "class", code: "SA", session: "10 (Prof. X)" },
+    { date: "2027-01-08", section: "B", start: "20:30", end: "22:00", type: "class", code: "SA", session: "10 (Prof. X)" },
+  ];
+  const move = { code: "SA", session: "10", from: "A", to: "B" };
+  const flag = { date: "2027-01-08", code: "SA", session: "10 (Prof. Y)", section: "A" };
+  const find = (flags, over = {}, enrolled = { SA: "A" }, classes = rows) => unlistedMoves(classes, enrolled, flags, { moves: [move], todayISO: "2027-01-02", ...over }).map((m) => m.key);
+
+  it("finds a move whose listing is gone, and only that", () => {
+    expect(find([])).toEqual(["SA|10"]);
+    expect(find([flag])).toEqual([]);
+    expect(find([{ ...flag, section: "B" }])).toEqual(["SA|10"]);
+  });
+
+  it("stays quiet with no confirmed list, after the class, after choosing, or with one section left", () => {
+    expect(find(null)).toEqual([]);
+    expect(find([], { todayISO: "2027-01-09" })).toEqual([]);
+    expect(find([], { moves: [{ ...move, kept: true }] })).toEqual([]);
+    expect(find([], {}, { SA: "B" })).toEqual([]);
+    expect(find([], {}, { SA: "A" }, rows.slice(1))).toEqual([]);
+  });
+
+  it("remembers staying, and forgets it when moved again", () => {
+    const kept = nextSessionMoves({ term: "VI", moves: [move], dismissed: ["FRM|6"] }, "VI", { type: "keep", code: "SA", session: "10" });
+    expect(kept.moves).toEqual([{ ...move, kept: true }]);
+    expect(kept.dismissed).toEqual(["FRM|6"]);
+    expect(readSessionMoves(kept, "VI").moves[0].kept).toBe(true);
+    expect(nextSessionMoves(kept, "VI", { type: "move", ...move }).moves).toEqual([move]);
+    expect(nextSessionMoves(kept, "VI", { type: "undo", ...move }).moves).toEqual([]);
   });
 });

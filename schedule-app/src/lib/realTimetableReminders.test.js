@@ -433,7 +433,7 @@ describe('class-reminders for clashing sessions', () => {
     expect(db.tables.notifications.filter(n => n.data.code === 'SA')).toHaveLength(1);
   });
 
-  it('pushes once the evening before, only to flagged students who have not decided', async () => {
+  it('tells every listed student who has not decided, once, the evening before', async () => {
     const db = await clashWorld([
       { user_id: 'undecided', courses: courses(), flags: BOTH },
       { user_id: 'moved', courses: courses(saved({ moves: [move5] })), flags: BOTH },
@@ -443,24 +443,28 @@ describe('class-reminders for clashing sessions', () => {
       { user_id: 'unverified', courses: courses(), flags: BOTH, unverified: true },
       { user_id: 'sectionb', courses: { SA: 'B' }, flags: BOTH },
       { user_id: 'nodevice', courses: courses(), flags: BOTH },
+      { user_id: 'lastterm', courses: { OLD: 'A', _enrolledTerm: 'V' }, flags: BOTH },
+      { user_id: 'dropped', courses: { FRM: 'Single', _enrolledTerm: 'VI' }, flags: BOTH },
     ], { prefs: [{ user_id: 'optedout', class_reminders: false }] });
     db.tables.push_subscriptions = db.tables.push_subscriptions.filter(s => s.user_id !== 'nodevice');
     await go(db, '2027-01-05', '19:55');
     expect(clashes(db)).toHaveLength(0);
     expect(db.clerk).not.toHaveBeenCalled();
     await go(db, '2027-01-05', '20:00');
-    expect(clashes(db).map(n => n.user_id)).toEqual(['undecided']);
+    expect(clashes(db).map(n => n.user_id)).toEqual(['undecided', 'optedout', 'nodevice', 'lastterm']);
+    // Reminders switched off: in the inbox, never pushed.
+    expect(clashes(db).filter(n => n.data.silent).map(n => n.user_id)).toEqual(['optedout']);
     expect(clashes(db)[0]).toMatchObject({
       title: 'SA-5 clashes tomorrow',
       body: 'Attend with Section B · tomorrow, 2:30 PM · Room R-B.\nOpen TermFlow to move it.',
       dedup_key: 'clash:2027-01-06',
     });
     expect(clashes(db)[0].data.expires_at).toBe('2027-01-06T04:30:00.000Z');
-    expect(db.clerk.mock.calls[0][0].searchParams.getAll('user_id')).toEqual(['undecided', 'notlisted', 'unverified']);
+    expect(db.clerk.mock.calls[0][0].searchParams.getAll('user_id')).toEqual(['undecided', 'moved', 'notlisted', 'optedout', 'unverified', 'nodevice', 'lastterm']);
     await go(db, '2027-01-05', '20:05');
-    expect(clashes(db)).toHaveLength(1);
+    expect(clashes(db)).toHaveLength(4);
     await go(db, '2027-01-05', '20:20');
-    expect(clashes(db)).toHaveLength(1);
+    expect(clashes(db)).toHaveLength(4);
   });
 
   it('goes out before the other section when that comes first, and not again after', async () => {
@@ -470,6 +474,37 @@ describe('class-reminders for clashing sessions', () => {
     expect(clashes(db)[0].title).toBe('SA-6 clashes on Fri, 8 Jan');
     await go(db, '2027-01-07', '20:00');
     expect(clashes(db)).toHaveLength(1);
+  });
+
+  it('still leaves the note when nobody has a device', async () => {
+    const db = await clashWorld([{ user_id: 'nodevice', courses: courses(), flags: BOTH }]);
+    db.tables.push_subscriptions = [];
+    await go(db, '2027-01-05', '20:00');
+    expect(clashes(db)).toHaveLength(1);
+  });
+
+  it('tells a moved student when the sheet stops listing the clash', async () => {
+    const moved = extra => courses(saved({ moves: [{ ...move5, ...extra }] }));
+    const users = [
+      { user_id: 'removed', courses: moved(), flags: [BOTH[1]] },
+      { user_id: 'nolongerlisted', courses: moved() },
+      { user_id: 'kept', courses: moved({ kept: true }) },
+      { user_id: 'stilllisted', courses: moved(), flags: BOTH },
+      { user_id: 'unverified', courses: moved(), unverified: true },
+    ];
+    const db = await clashWorld(users);
+    await go(db, '2027-01-05', '20:00');
+    await go(db, '2027-01-05', '20:05');
+    expect(clashes(db).map(n => n.user_id)).toEqual(['removed', 'nolongerlisted']);
+    expect(clashes(db)[0]).toMatchObject({
+      title: 'SA-5 no longer clashes',
+      body: "You're still set for Section B, tomorrow, 2:30 PM. Your Section A has it tomorrow, 10:00 AM.\nOpen TermFlow to go back or stay.",
+      dedup_key: 'clash-removed:2027-01-06',
+    });
+    // An empty list is a failed import, not every clash being fixed at once.
+    const empty = await clashWorld([{ user_id: 'moved', courses: moved() }]);
+    await go(empty, '2027-01-05', '20:00');
+    expect(clashes(empty)).toHaveLength(0);
   });
 
   it('says nothing when the clashing session is cancelled', async () => {
