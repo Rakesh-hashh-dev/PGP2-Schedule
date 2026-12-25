@@ -2,6 +2,7 @@
  * Schedule Conflict Detector
  * Detects time/room overlap between proposed overrides and existing timetable classes.
  */
+import { lookupOverride } from './overrides.js';
 
 function toMinutes(t) {
   if (!t) return 0;
@@ -36,8 +37,8 @@ export function detectCrossScheduleClashes(classes = [], classOverrides = {}) {
     if (!c || !c.date || c.type === "break") continue;
     const dayOvr = classOverrides?.[c.date] || {};
     const exactKey = `${c.code || ""}|${c.startTime || ""}|${c.section || ""}`;
-    const ovr = dayOvr[exactKey] || dayOvr[c.code] || null;
-    if (ovr?.cancelled) continue;
+    const ovr = lookupOverride(dayOvr, c) || dayOvr[exactKey] || null;
+    if (ovr?.cancelled || ovr?.type === "cancelled") continue;
     effective.push({
       ...c,
       startTime: ovr?.start || c.startTime || c.start || "",

@@ -62,6 +62,7 @@ import { useStudentAllocation } from "./hooks/useStudentAllocation.js";
 import { taughtSectionsByCode, provisionalSectionCodes, applyRosterAllocation, manualSectionCodes, unscheduledCodes } from "./lib/sections.js";
 import { feedbackFlashAudience } from "./lib/feedbackFlash.js";
 import { applyClassOverrides } from "./lib/overrides.js";
+import { visibleClasses } from "./lib/visibleClasses.js";
 import { safeUrl } from "./lib/safeUrl.js";
 import { toMin, fmtTime12, ymd, clsDate, prettyDate, timeAgo, getSpecialDay } from "./lib/datetime.js";
 import { fetchConsensusWeather } from "./lib/weather.js";
@@ -162,6 +163,8 @@ import { CalendarEventBadgeSVG } from "./components/CalendarSVGs.jsx";
 import { decodeSchedule, saveFriend, loadFriends, loadGroups, syncFriendsAndGroupsFromCloud, pushFriendsToCloud, deleteFriendPing, removeFriendByCloudId, sendFriendPing, hasPendingFriendRequest, getOrCreateShareCode } from "./lib/friends.js";
 import { supabase } from "./lib/supabase.js";
 import { reportAppVersion } from "./lib/appVersion.js";
+import { viewAsId } from "./lib/viewAs.js";
+import { forgetAsOf, startAsOf } from "./lib/timeMachine.js";
 import { fetchNotifications, subscribeToNotifications, markNotificationRead } from "./lib/notifications.js";
 import { assignSubjectColors, subjectClass } from "./lib/subjectColors.js";
 import { haptic } from "./lib/haptics.js";
@@ -260,8 +263,11 @@ function getLegacyToolItems(config, companion, wrapped) {
     .map(i => ({ id: i.id, label: i.label, Icon: i.icon, item: i }));
 }
 
-function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspace, exploration }) {
+function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspace, exploration, viewAs }) {
   const exploringPgp1 = Boolean(exploration);
+  // Whose profile fills the app: yours, or the student an admin is viewing as. Then
+  // `userId` is null, so nothing of the admin's own (alerts, friends, pet) loads.
+  const profileId = viewAs?.user_id || userId;
   const appControls = useAppControls();
   const [, setMessMenuRev] = useState(0);
   useEffect(() => {
@@ -277,8 +283,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   // for open sessions; the database still enforces what each role may write.
   const [adminRoleState, setAdminRoleState] = useState({ userId: null, role: null });
   const adminRoleRefresh = useRef(null);
-  const adminRoleResolved = exploringPgp1 || !isSignedIn || (!!userId && adminRoleState.userId === userId);
-  const isAdmin = !exploringPgp1 && !!(isSignedIn && ((userEmail && ADMIN_EMAILS.includes(userEmail)) || (userId && adminRoleState.userId === userId && adminRoleState.role)));
+  const adminRoleResolved = exploringPgp1 || !!viewAs || !isSignedIn || (!!userId && adminRoleState.userId === userId);
+  const isAdmin = !exploringPgp1 && !viewAs && !!(isSignedIn && ((userEmail && ADMIN_EMAILS.includes(userEmail)) || (userId && adminRoleState.userId === userId && adminRoleState.role)));
   useEffect(() => {
     if (!isSignedIn || !userId) return;
     const watcher = watchAdminRole({
@@ -453,7 +459,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     return request;
   }, [exploringPgp1]);
   const [realNow, setRealNow] = useState(new Date());
-  const [timeOverride, setTimeOverride] = useState(null);
+  // The admin Time Machine. Only an admin's app follows it.
+  const [chosenTime, setTimeOverride] = useState(startAsOf);
+  const timeOverride = isAdmin ? chosenTime : null;
   // Memoized so `now` keeps a stable identity between renders when neither the
   // override nor the ticking clock changed — otherwise every render produced a
   // fresh Date and churned all the useMemo/useEffect hooks that depend on it.
@@ -1165,13 +1173,13 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   }, [userId, pendingInvite]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!profileId) return;
     let alive = true;
     (async () => {
       const [p, a, fg, sysConfigRes] = await Promise.all([
-        syncProfileFromCloud(userId),
-        syncAttendanceFromCloud(userId),
-        syncFriendsAndGroupsFromCloud(userId),
+        syncProfileFromCloud(profileId),
+        syncAttendanceFromCloud(profileId),
+        syncFriendsAndGroupsFromCloud(profileId),
         supabase.from("system_config").select("*").eq("id", "global").maybeSingle()
       ]);
       if (alive) {
@@ -1765,7 +1773,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   }, [specialDay]);
 
   const { allocation, clashFlags, status: allocationStatus, retry: retryAllocation } = useStudentAllocation(
-    isSignedIn && !impersonatedUser ? userId : null,
+    isSignedIn && !impersonatedUser && !viewAs ? userId : null,
     scheduleData?.TERM?.start,
     scheduleData?.buildTs,
     isOffline,
@@ -1824,8 +1832,8 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   );
   const sd = useMemo(() => {
     if (!sharedSd || !sessionMoves.moves.length) return sharedSd;
-    return { ...sharedSd, CLASSES: applySessionMoves(sharedSd.CLASSES, sessionMoves.moves) };
-  }, [sharedSd, sessionMoves]);
+    return { ...sharedSd, CLASSES: applySessionMoves(sharedSd.CLASSES, sessionMoves.moves, enrolled) };
+  }, [sharedSd, sessionMoves, enrolled]);
   const SHARED_CLASSES = sharedSd?.CLASSES || NO_CLASSES;
 
   const { TERM, LEGEND, CLASSES, CHANGES } = sd || { TERM: null, LEGEND: {}, CLASSES: [], CHANGES: [] };
@@ -1921,38 +1929,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     [sd?._source, enrolled, sectionsByCode]
   );
 
-  const visible = useMemo(() => {
-    if (!enrolled || !mine) return [];
-    const seen = new Set();
-    return CLASSES.filter((c) => {
-      if (c.type === "class") {
-        const sec = enrolled[c.code];
-        // Provisional courses fall through to every section: showing both A and
-        // B is noisy, but it is the only honest option while the real section is
-        // unknown, and far better than the course vanishing.
-        return sec !== undefined && (c.section === sec || c.section === "Single" || c.section === "All" || provisionalSections.has(c.code)) && mine.has(c.code);
-      }
-      if (c.type === "cancelled" && c.code) {
-        const sec = enrolled[c.code];
-        return sec !== undefined && mine.has(c.code) && (c.section === sec || c.section === "Single" || c.section === "All" || provisionalSections.has(c.code));
-      }
-      // Exams: the feed leaves `code` blank; try to infer the course code from
-      // the entry name (e.g. "SAPM MID Term Exam" → "SAPM") and gate on enrollment.
-      // If the name doesn't start with a recognisable enrolled code, show the
-      // event to everyone (Term Registration, holidays, breaks, etc.).
-      if (c.type === "exam" || (c.type === "cancelled" && !c.code)) {
-        const key = c.date + c.slot + c.name;
-        if (seen.has(key)) return false;
-        const code = c.code || (c.name || "").match(/^([A-Za-z]{2,8})\b/)?.[1]?.toUpperCase();
-        if (code && Object.keys(LEGEND || {}).includes(code)) {
-          if (!mine.has(code)) return false;
-        }
-        seen.add(key); return true;
-      }
-      const key = c.date + (c.slot || c.start || "") + (c.code || "") + c.name;
-      if (seen.has(key)) return false; seen.add(key); return true;
-    });
-  }, [CLASSES, enrolled, mine, LEGEND, provisionalSections]);
+  const visible = useMemo(
+    () => visibleClasses(CLASSES, { enrolled, mine, legend: LEGEND, provisional: provisionalSections }),
+    [CLASSES, enrolled, mine, LEGEND, provisionalSections]
+  );
 
   const enrolledLegend = useMemo(() => {
     const out = {};
@@ -2099,9 +2079,10 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   // so this stays idempotent across reloads, tabs and a midnight rollover
   // without tracking any streak state of its own.
   useEffect(() => {
-    if (!userId) return;
+    // Not in the Time Machine: that day isn't today.
+    if (!userId || timeOverride) return;
     petActions.awardXp(petKeyFor.streak(todayISO), petXP.streak);
-  }, [userId, todayISO, petActions, petKeyFor, petXP]);
+  }, [userId, todayISO, timeOverride, petActions, petKeyFor, petXP]);
   const tomorrowISO = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 
   // Term handover: the previous term's remaining exams (e.g. Term V end-terms on
@@ -2512,12 +2493,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     // replaying the same rows) can never pay out twice.
     if (status !== null) {
       const attKey = petKeyFor.attendance(key);
-      const isNew = petActions.awardXp(attKey, petXP.attendance, now);
+      const isNew = petActions.awardXp(attKey, petXP.attendance, realNow);
       if (isNew && enableCompanion && isAdopted(myPet)) {
         // Detect first earn of the day by checking if there are any attendance
         // entries for today already in the ledger (excluding the one we just added).
         const todayPfx = `att:`;
-        const todayStr = ymd(now);
+        const todayStr = ymd(realNow);
         const todayCount = Object.entries(myPet?.awarded ?? {}).filter(
           ([k, v]) => k.startsWith(todayPfx) && v[0] === todayStr
         ).length;
@@ -2542,9 +2523,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
     if (status === null) { keys.forEach(key => pushMark(userId, key, null)); return; }
     pushMarksBatch(userId, Object.fromEntries(keys.map(key => [key, status])));
     recordFeatureUse(userId, "attendance_mark");
-    const todayStr = ymd(now);
+    const todayStr = ymd(realNow);
     const firstOfDay = !Object.entries(myPet?.awarded ?? {}).some(([k, v]) => k.startsWith("att:") && v[0] === todayStr);
-    const paid = keys.map(petKeyFor.attendance).filter(key => petActions.awardXp(key, petXP.attendance, now));
+    const paid = keys.map(petKeyFor.attendance).filter(key => petActions.awardXp(key, petXP.attendance, realNow));
     if (paid.length && enableCompanion && isAdopted(myPet)) {
       setXpToastQueue(q => [...q, { id: `bulk:${paid[0]}`, xp: petXP.attendance * paid.length, label: "attendance", firstOfDay }]);
     }
@@ -2756,6 +2737,12 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
       </p>
     </main>
   );
+  if (viewAs && !cloudChecked) return (
+    <main className="loading-screen">
+      <TermFlowLoader size={72} />
+      <p className="loading-label">Loading their courses…</p>
+    </main>
+  );
   const needsName = !(user?.firstName || user?.username);
   const openBidFlow = (fromSetup = false) => {
     if (exploringPgp1) { exploration.onOpenBidFlow(); return; }
@@ -2778,7 +2765,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   if (showSetupEdit) return <Suspense fallback={<main className="loading-screen"><TermFlowLoader size={72} /></main>}><Onboarding {...setupBidFlow} userId={userId} studentName={user?.fullName || user?.firstName} legend={LEGEND} sectionsByCode={sectionsByCode} onDone={handleOnboardingDone} initialPicked={bidflowStaged ?? enrolled} onCancel={() => { setBidflowSetupDraft(null); setShowSetupEdit(false); }} termLabel={termLabel} onPullFromSheet={buildAllocationFromSheet} needsName={needsName} liveTerm={TERM?.number} priorTerm={mostRecentArchivedTerm?.number} priorLegend={mostRecentArchivedTerm?.LEGEND} priorPicked={mostRecentArchivedTerm ? archivedCourses[mostRecentArchivedTerm.number] : null} /></Suspense>;
 
   // Banned User Lockout
-  if (sysConfig?.flags?.bannedUsers?.includes(userId) && !isAdmin) {
+  if (sysConfig?.flags?.bannedUsers?.includes(profileId) && !isAdmin) {
     return (
       <main className="login-screen" style={{ flexDirection: "column", gap: 20 }}>
         <ShieldAlert size={64} color="var(--danger, #e74c3c)" style={{ filter: "drop-shadow(0 4px 12px rgba(231,76,60,0.3))" }} />
@@ -4338,7 +4325,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                               onOpenCalendarExport={isArchivedView ? undefined : openCalendarExport}
                             />
                           : view === "admin" && isAdmin
-                            ? <AdminDashboard user={user} initialRole={adminRoleState.userId === userId ? adminRoleState.role : undefined} startImpersonation={startImpersonation} syncLogs={syncLogs} timeOverride={timeOverride} setTimeOverride={setTimeOverride} allChanges={CHANGES} onConfigSaved={flags => setSysConfig(current => ({ ...(current || {}), flags }))} />
+                            ? <AdminDashboard user={user} initialRole={adminRoleState.userId === userId ? adminRoleState.role : undefined} startImpersonation={startImpersonation} syncLogs={syncLogs} timeOverride={timeOverride} setTimeOverride={at => { if (!at) forgetAsOf(); setTimeOverride(at); }} allChanges={CHANGES} onConfigSaved={flags => setSysConfig(current => ({ ...(current || {}), flags }))} />
                             : view === "fullSchedule"
                               ? <FullSchedulePage allClasses={activeClasses} enrolled={activeEnrolled} legend={activeEnrolledLegend} termLabel={termLabel} onBack={() => setView("today")} jumpToDate={jumpToDate} setJumpToDate={setJumpToDate} jumpToSession={jumpToSession} setJumpToSession={setJumpToSession} onSessionUnavailable={session => { setNotificationFocus({ noticeId: session.noticeId, changeId: session.changeId, sessionUnavailable: true }); setView("notifications"); }} onOpenCalendarExport={isArchivedView ? undefined : openCalendarExport} onOpenCourse={(code) => { setCourseHubCode(code); setView("courseHub"); }} onOpenSession={setClassPrepSession} provisionalSections={isArchivedView ? undefined : provisionalSections} todayISO={todayISO} />
                               : view === "assignments"
@@ -4638,9 +4625,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
           </div>
         )}
 
-        <FeedbackLauncher key={userId} userId={userId} open={feedbackOpen} onOpen={() => setFeedbackOpen(true)} />
+        {!viewAs && <FeedbackLauncher key={userId} userId={userId} open={feedbackOpen} onOpen={() => setFeedbackOpen(true)} />}
 
-        {feedbackOpen && (
+        {feedbackOpen && !viewAs && (
           <Suspense fallback={null}>
             <FeedbackWidget key={userId} userId={userId}
               context={[viewTitle(view).replace(/ · TermFlow$/, ""), view === "fullSchedule" && document.querySelector(".fs-page .cal-toggle-active")?.textContent.trim(), "v" + __APP_VERSION__].filter(Boolean).join(" · ")}
@@ -4723,11 +4710,14 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
             onOpenMore={openMobileV2More}
           />
         )}
+        {timeOverride && <Suspense fallback={null}><TimeMachineBar at={timeOverride} onLeave={() => { forgetAsOf(); setTimeOverride(null); }} /></Suspense>}
       </div>
     </div>
   );
 }
 
+const TimeMachineBar = lazy(() => import("./components/TimeMachineBar.jsx"));
+const ViewAsGate = lazy(() => import("./components/ViewAsGate.jsx"));
 const DOMAIN_BLOCKED_KEY = "pgp2.domain-blocked";
 const SESSION_MOVES_CACHE = "pgp2.session-moves";
 const ATTEND_LINK_KEY = "pgp2.attend-link";
@@ -4811,6 +4801,13 @@ export default function App() {
   );
 
   if ((!isLoaded && !optimisticSignIn) || (userId && owner !== userId)) return <main className="loading-screen" role="status"><TermFlowLoader variant="splash" size={72} /><p className="loading-label">Opening your workspace…</p></main>;
+  if (viewAsId && isSignedIn) return (
+    <Suspense fallback={<main className="loading-screen"><TermFlowLoader variant="splash" size={72} /></main>}>
+      <ViewAsGate id={viewAsId} ownerEmail={ADMIN_EMAILS.includes(user?.primaryEmailAddress?.emailAddress?.toLowerCase())}>
+        {({ student, user: shown, signOut: leave }) => <AppCore key={student.user_id} isSignedIn={true} isLoaded={true} signOut={leave} userId={null} user={shown} viewAs={student} />}
+      </ViewAsGate>
+    </Suspense>
+  );
   const core = <AppCore key={userId || "guest"} isSignedIn={effectiveIsSignedIn} isLoaded={isLoaded} signOut={signOut} userId={userId} user={user} />;
   const renderExplore = options => <AppCore key={`pgp1-explore:${userId}`} isSignedIn={effectiveIsSignedIn} isLoaded={isLoaded} signOut={signOut} userId={null} user={user} exploration={options} onChooseWorkspace={options.onSwitchWorkspace} />;
   const cohort = studentCohort(user?.primaryEmailAddress?.emailAddress);

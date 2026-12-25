@@ -46,6 +46,11 @@ describe("applySessionMoves", () => {
     expect(out.filter(c => moveKey(c.code, c.session) === "SA|3")).toHaveLength(2);
   });
 
+  it("ignores a move made from a section the student has since left", () => {
+    expect(applySessionMoves(classes, [move], { [move.code]: move.to })).toBe(classes);
+    expect(applySessionMoves(classes, [move], { [move.code]: move.from })).toEqual(applySessionMoves(classes, [move]));
+  });
+
   it("changes nothing when the target session is missing", () => {
     const noB = classes.filter(c => !(c.code === "SA" && c.section === "B" && c.session.startsWith("1")));
     expect(applySessionMoves(noB, [move])).toBe(noB);

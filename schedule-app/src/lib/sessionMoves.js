@@ -50,11 +50,12 @@ function indexMoves(moves) {
  * their section (`movedFrom` keeps the real one for display). Every existing
  * "is this my section" filter then works unchanged. A move whose target is
  * missing (session renumbered, deleted) changes nothing, so the student never
- * loses the session entirely.
+ * loses the session entirely. So does a move made from a section the student has
+ * since left (`enrolled` is their courses), or it would hide the class they now attend.
  */
-export function applySessionMoves(classes, moves) {
+export function applySessionMoves(classes, moves, enrolled) {
   if (!moves?.length || !classes?.length) return classes;
-  const byKey = indexMoves(moves);
+  const byKey = indexMoves(enrolled ? moves.filter((m) => !enrolled[m.code] || enrolled[m.code] === m.from) : moves);
   const hasTarget = new Set();
   for (const c of classes) {
     if (!c.code || (c.type && c.type !== "class" && c.type !== "cancelled")) continue;

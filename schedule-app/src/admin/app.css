@@ -1,0 +1,89 @@
+/* App: features, content, and the panels shared with the current admin. */
+.ap-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.ap-two > * { min-width: 0; }
+.ap-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0 28px; min-width: 0; margin: 0; padding: 16px; border: 0; }
+.ap-groups:disabled { opacity: .65; }
+.ap-groups h3 { margin: 0; color: var(--text); font: 700 14px/1.4 var(--body); }
+.ap-groups section { padding-bottom: 14px; }
+.ap-groups section > p { margin: 2px 0 8px; color: var(--muted); font-size: 13px; }
+.ap-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 0; box-sizing: border-box; border-top: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+.ap-switch > span:first-child { min-width: 0; }
+.ap-switch strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.ap-switch small { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.ap-switch code { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.ap-switch .as-tag { margin-top: 4px; }
+.ap-toggle { position: relative; flex: none; width: 40px; height: 24px; }
+.as-page .ap-toggle input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ap-toggle i { position: absolute; inset: 0; border-radius: 99px; background: color-mix(in srgb, var(--muted) 60%, var(--card)); transition: background .15s; }
+.ap-toggle i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.ap-toggle input:checked + i { background: #5F4DC4; }
+.ap-toggle input:checked + i::after { transform: translateX(16px); }
+.ap-toggle input:focus-visible + i { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ap-toggle input:disabled { cursor: default; }
+.ap-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; font-size: 14px; }
+.ap-row strong { font-weight: 600; }
+.ap-line { padding-top: 14px; border-top: 1px solid var(--border); }
+.ap-plain { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ap-plain:disabled { opacity: .65; }
+.ap-pad { padding: 0 16px 14px; }
+.ms-inline .ap-number, .ap-number { flex: 0 0 96px; }
+.ap-test input[type="range"] { flex: 1 1 100px; min-width: 80px; accent-color: var(--violet); }
+.ap-test .ap-number { flex-basis: 70px; }
+.ap-emoji { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; }
+.ap-glyph { flex: none; width: 24px; font-size: 18px; text-align: center; }
+.ap-preview { display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: var(--surface); }
+.ap-preview > span { color: var(--muted); font-size: 13px; }
+.ap-preview .wn-pill { justify-self: start; max-width: 100%; margin: 0; }
+.as-lines > .ap-on { background: color-mix(in srgb, var(--violet) 8%, var(--card)); }
+.ap-tools { display: inline-flex; flex: none; }
+.ap-tools .as-icon:disabled { opacity: .35; cursor: default; }
+.as-grow .ap-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Shared panels: plain header, one accent colour and readable text. */
+.ap-shared[hidden] { display: none; }
+.as-page .ap-shared > :is(.admin-card, .admin-controls-panel) { margin: 0 0 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: none; }
+.as-page .ap-shared .admin-card::before { display: none; }
+.as-page .ap-shared .admin-controls-panel { --ac-accent: var(--violet); }
+.as-page .ap-shared .ac-hero { min-height: 0; padding: 16px; border-bottom: 1px solid var(--border); background: none; color: var(--text); }
+.as-page .ap-shared :is(.ac-hero::after, .ac-hero-art, .ac-kicker, .ac-hero-icon) { display: none; }
+.as-page .ap-shared .ac-hero::after { content: none; }
+.as-page .ap-shared .ac-hero-title { margin: 0 0 2px; }
+.as-page .ap-shared .ac-hero h2 { color: var(--text); font: 700 18px/1.3 var(--display); letter-spacing: normal; }
+.as-page .ap-shared .ac-hero p { max-width: none; margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.as-page .ap-shared .ac-publish-badge { padding: 2px 9px; border: 0; background: var(--surface); color: var(--muted); font-size: 12.5px; }
+.as-page .ap-shared .admin-controls-panel :is(p, small, label, .ac-section-tag, .ac-meal-badge, .ac-stat small, .ac-stat > div > span, .ac-row-copy small, .ac-setting-row small, .ac-density-card small, .ac-density-card strong, .ac-setting-row strong) { font-size: 13px; }
+.as-page .ap-shared .admin-controls-panel :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { border-color: var(--border-input, var(--muted)); background: var(--card); font-size: 14px; }
+.as-page .ap-shared .admin-controls-panel .ac-row-copy input { font-size: 14px; }
+.as-page .ap-shared .ac-section-heading h3 { font: 700 15px/1.35 var(--display); letter-spacing: normal; }
+.as-page .ap-shared .ac-section-icon { display: none; }
+.as-page .ap-shared :is(.admin-controls-box, .ac-preview-sticky) { border-radius: 12px; }
+.as-page .ap-shared :is(.admin-btn, .admin-controls-panel .admin-btn) { min-height: 36px; border-radius: 9px; box-shadow: none; font: 600 13.5px var(--body); }
+.as-page .ap-shared .admin-btn.primary, .as-page .ap-shared .admin-controls-panel .admin-btn:not(.outline):not(.danger) { border: 1px solid #5F4DC4; background: #5F4DC4; color: #fff; }
+.as-page .ap-shared .ac-publish-toolbar { bottom: 14px; }
+.as-page .ap-shared .ac-toolbar-caption { font-size: 13px; }
+.as-page .ap-shared .admin-card > h2 { font: 700 18px/1.3 var(--display); }
+.as-page .ap-shared .admin-card > h2 svg { display: none; }
+.as-page .ap-shared .system-control-card { max-width: 640px; padding: 16px; }
+.as-page .ap-shared .admin-field > span { color: var(--text); font: 600 13px/1.5 var(--body); letter-spacing: normal; text-transform: none; }
+/* The private draft note: a plain line, so it doesn't sit on the figures below it. */
+.as-page .ap-shared .admin-control-draft { display: flex; align-items: center; flex-wrap: wrap; min-height: 0; margin: 0 0 14px; padding: 0; border: 0; background: none; gap: 6px 14px; }
+.as-page .ap-shared .bf-admin-head { grid-template-columns: minmax(0, 1fr) auto; margin: 16px 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.as-page .ap-shared .bf-brand { display: none; }
+.as-page .ap-shared .companion-eyebrow { display: none; }
+.as-page .ap-shared .companion-admin { background: var(--card); }
+.as-page .ap-shared .system-kicker { font: 600 13px/1.5 var(--body); letter-spacing: normal; text-transform: none; }
+.as-page .ap-shared .ac-nav-editor { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 1040px) { .ap-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .ap-groups { padding: 14px; }
+  .ap-switch { min-height: 52px; }
+  .ap-test, .as-page .ap-two .as-lines > li:has(.ap-tools) { flex-wrap: wrap; }
+  .ap-test .as-grow { flex-basis: 100%; }
+  .as-page .ap-two .as-lines > li:has(.ap-tools) > .as-grow { flex-basis: calc(100% - 90px); }
+  .ap-tools { margin-left: auto; }
+  .as-page .ap-shared .admin-controls-panel :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px; }
+  .as-page .ap-shared .admin-btn { min-height: 42px; }
+  .as-page .ap-shared .bf-admin-head { grid-template-columns: minmax(0, 1fr); }
+  .as-page .ap-shared .ac-publish-toolbar { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+}

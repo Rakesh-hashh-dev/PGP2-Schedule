@@ -59,13 +59,22 @@ export function getConfigHistoryDiff(currentFlags, snapshotFlags) {
     });
 }
 
-export function stageConfigSnapshot(snapshotFlags, currentFlags) {
+// A push whose time has passed goes out the moment it is published, so an old copy of the
+// settings must not bring back one that was cancelled or already sent.
+export function withoutPastPushes(flags, now = Date.now()) {
+  const next = { ...flags };
+  const coming = { scheduledPushes: item => Date.parse(`${item?.date}T${item?.time}:00+05:30`) > now, scheduledBroadcasts: item => Date.parse(item?.sendAt) > now };
+  for (const [key, keep] of Object.entries(coming)) if (Array.isArray(next[key])) next[key] = next[key].filter(keep);
+  return next;
+}
+
+export function stageConfigSnapshot(snapshotFlags, currentFlags, now) {
   if (!snapshotFlags || typeof snapshotFlags !== "object" || Array.isArray(snapshotFlags)) {
     throw new Error("This history entry has no usable configuration.");
   }
   const current = currentFlags || {};
   return {
-    ...configForHistory(snapshotFlags),
+    ...withoutPastPushes(configForHistory(snapshotFlags), now),
     scheduledConfigDeploys: Array.isArray(current.scheduledConfigDeploys) ? current.scheduledConfigDeploys : [],
   };
 }

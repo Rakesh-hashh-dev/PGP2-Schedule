@@ -91,5 +91,10 @@ describe("detectCrossScheduleClashes", () => {
       },
     };
     expect(detectCrossScheduleClashes(classes, cancelled)).toHaveLength(0);
+    // The way the admin tools save it today.
+    expect(detectCrossScheduleClashes(classes, { "2026-12-05": { FIN_A: { type: "cancelled" } } })).toHaveLength(0);
+    const real = classes.map(({ startTime, endTime, ...c }) => ({ ...c, start: startTime, end: endTime }));
+    expect(detectCrossScheduleClashes(real, {})).toHaveLength(1);
+    expect(detectCrossScheduleClashes(real, { "2026-12-05": { "FIN_A@09:00": { start: "07:00", end: "08:30" } } })).toHaveLength(0);
   });
 });

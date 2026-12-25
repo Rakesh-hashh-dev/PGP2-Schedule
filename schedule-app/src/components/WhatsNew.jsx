@@ -53,7 +53,7 @@ export function WhatsNewPill({ item, count, onOpen }) {
   if (!item) return null;
   const { Icon, solid } = iconFor(item.emoji);
   return (
-    <button className="wn-pill" onClick={onOpen}>
+    <button type="button" className="wn-pill" onClick={onOpen}>
       <span className="wn-pill-tag">NEW</span>
       <Icon size={14} strokeWidth={2.2} style={{ color: solid, flexShrink: 0 }} />
       <span className="wn-pill-title">

@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import { viewAsId } from "./viewAs.js";
 import { buildPushPayload } from "../../supabase/functions/_shared/pushPresentation.ts";
 
 // Web Push subscription management. Subscriptions are stored in the
@@ -88,6 +89,8 @@ export async function syncPushSubscription(userId) {
 }
 
 export async function subscribeToPush(userId) {
+  // It would subscribe the admin's own browser.
+  if (viewAsId) throw new Error("Notifications can't be turned on while you're viewing as a student.");
   if (!pushSupported()) throw new Error("Push is not supported on this device/browser.");
   if (!VAPID_PUBLIC_KEY) throw new Error("Push is not configured (VITE_VAPID_PUBLIC_KEY missing).");
   const permission = await Notification.requestPermission();

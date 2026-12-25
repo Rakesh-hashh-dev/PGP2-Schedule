@@ -8,6 +8,8 @@
     "snapshot": "node scripts/generate-snapshot.mjs",
     "prebuild": "node scripts/generate-snapshot.mjs && node scripts/generate-public-sitemap.mjs",
     "build": "vite build",
+    "dev:admin": "vite --config vite.admin.config.js",
+    "build:admin": "npm run prebuild && vite build --config vite.admin.config.js",
     "lint": "eslint .",
     "test": "vitest run",
     "test:browser": "node scripts/browser-smoke.mjs",

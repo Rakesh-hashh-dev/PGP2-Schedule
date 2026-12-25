@@ -1,0 +1,82 @@
+/* Settings: maintenance, backups and history, new term */
+.st-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.st-two > * { min-width: 0; }
+.st-tools { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.st-pad { margin: 0; padding: 0 16px 12px; }
+.as-grow .st-bad { color: var(--danger); }
+
+.st-status { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; }
+.st-status i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--live); }
+.st-status.is-warn i { background: var(--amber); }
+.st-status.is-bad i { background: var(--danger); }
+.st-plan { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.st-plan h3 { margin: 0; font: 600 14px/1.4 var(--body); }
+.st-plan > .as-btn { justify-self: start; }
+.ap-row .as-grow { font-size: 14px; }
+.ms-form > .st-first { padding-top: 0; border-top: 0; }
+.st-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; }
+.st-row.is-stack { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+.st-share { padding: 0 16px 14px; font-size: 14px; }
+.st-share p { margin: 0 0 8px; }
+.st-share i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(var(--violet), var(--violet)) 0 / var(--share) 100% no-repeat, color-mix(in srgb, var(--violet) 18%, var(--card)); }
+.st-two code { font-size: 13px; overflow-wrap: anywhere; }
+
+.st-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px; margin: 0; padding: 4px 16px 16px; }
+.st-now dt { margin-bottom: 3px; color: var(--muted); font-size: 13px; }
+.st-now dd { margin: 0; }
+.st-now dd strong { font: 700 20px/1.2 var(--display); }
+.st-now small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.as-shell .st-now .as-link { min-height: 0; font-size: 13px; }
+
+.st-filter { padding: 0 16px 12px; overflow-x: auto; scrollbar-width: none; }
+.st-read { margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+.st-warn { margin: 0 16px 12px; }
+
+.ms-form .as-quiet-line > .as-link { min-height: 0; font-size: inherit; }
+.st-changes { display: grid; max-height: 460px; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; list-style: none; font-size: 14px; }
+.st-changes li { padding: 10px 12px; }
+.st-changes li + li { border-top: 1px solid var(--border); }
+.st-changes strong { font-weight: 600; }
+.st-changes dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 0; }
+.st-changes dt { color: var(--muted); font-size: 12.5px; }
+.st-changes dd { margin: 0; overflow-wrap: anywhere; }
+.st-changes small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.st-changes summary { width: max-content; margin-top: 6px; color: var(--violet); font-size: 13px; font-weight: 600; cursor: pointer; }
+.st-changes details > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.st-changes pre { max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--surface); color: var(--text); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The new-term checklist is shared with the old admin: same tool, plain look */
+.as-page .st-shared .trw { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: none; overflow: hidden; }
+.as-page .st-shared .trw::before { display: none; }
+.as-page .st-shared .trw > h2 { margin: 0; padding: 14px 16px 4px; font: 700 16px/1.35 var(--display); letter-spacing: normal; }
+.as-page .st-shared .trw > h2 svg { display: none; }
+.as-page .st-shared .trw > p { margin: 0; padding: 0 16px 12px; }
+.as-page .st-shared .trw .admin-subtext { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.as-page .st-shared .trw-steps { gap: 0; margin: 0; border-bottom: 1px solid var(--border); }
+.as-page .st-shared .trw-step { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+.as-page .st-shared .trw-step-head { padding: 11px 16px; }
+.as-page .st-shared .trw-title { font: 600 14px/1.45 var(--body); }
+.as-page .st-shared :is(.trw-num, .trw-count) { font-size: 13px; }
+.as-page .st-shared .trw-body { justify-items: start; padding: 2px 16px 16px 50px; }
+.as-page .st-shared .trw-body > * { max-width: 100%; box-sizing: border-box; }
+.as-page .st-shared .trw-body > :is(.trw-code, .trw-findings, p) { width: 100%; }
+.as-page .st-shared :is(.trw-checks, .trw-finding) { font-size: 14px; }
+.as-page .st-shared .trw-code pre { font-size: 12.5px; line-height: 1.5; }
+.as-page .st-shared .trw-code-head { background: var(--surface); font-size: 13px; }
+.as-page .st-shared .trw .admin-btn { width: auto; min-height: 36px; padding: 0 13px; border: 1px solid var(--border-hi); border-radius: 9px; background: var(--card); color: var(--text); box-shadow: none; font: 600 13.5px var(--body); }
+.as-page .st-shared .trw .admin-btn:hover:not(:disabled) { background: var(--card-hi); }
+.as-page .st-shared .trw > .admin-btn { margin: 12px 16px; }
+
+@media (max-width: 1040px) { .st-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .st-two .as-lines > li { flex-wrap: wrap; }
+  .st-two .as-lines > li > .as-grow { flex-basis: 60%; }
+  .st-now { grid-template-columns: 1fr 1fr; padding: 4px 14px 16px; }
+  .st-two .as-two { grid-template-columns: minmax(0, 1fr); }
+  .st-tools { width: 100%; padding-bottom: 8px; }
+  .as-page .st-changes details > summary { min-height: 40px; margin-top: 0; line-height: 40px; }
+  .as-page .st-shared .trw-body { padding-left: 16px; }
+  .as-page .st-shared .trw-checks label { min-height: 40px; align-items: center; }
+  .as-page .st-shared .trw .admin-btn { min-height: 42px; }
+}

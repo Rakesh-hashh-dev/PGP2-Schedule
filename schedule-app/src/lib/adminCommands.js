@@ -7,7 +7,7 @@ export const ADMIN_COMMANDS = [
   { id:'reports', label:'Review reported content', aliases:'moderation reports board poll message', capability:'moderation.write', tab:'moderation' },
   { id:'student-support', label:'Open student support', aliases:'users directory student support feedback', capability:'support.read', tab:'users' },
   { id:'publication-history', label:'Search publication history', aliases:'history changes revisions records', capability:'admin.read', tab:'database' },
-  { id:'system-controls', label:'Open system controls', aliases:'settings flags dashboard navigation', capability:'system.publish', tab:'system' },
+  { id:'system-controls', label:'Open system controls', aliases:'settings flags dashboard navigation', capability:'system.publish', tab:'system', focus:'features' },
 ];
 export function availableAdminCommands(role, query = '') {
   const q = query.toLowerCase().trim();

@@ -216,8 +216,10 @@ export default function AdminPublishWorkspace({
   announcement,
   originalAnnouncement,
   onPublished,
+  onScheduled,
   scheduleAt = '',
   baseOverrides,
+  scheduleWarning,
   onClose,
 }) {
   const [domain, setDomain] = useState('schedule');
@@ -236,6 +238,8 @@ export default function AdminPublishWorkspace({
   const [noticeMessage, setNoticeMessage] = useState('');
   const [audience, setAudience] = useState(null);
   const [copiedJson, setCopiedJson] = useState(false);
+  const [acceptedWarning, setAcceptedWarning] = useState('');
+  const [queued, setQueued] = useState(false);
 
   const local = useMemo(() => domainPayload(domain, flags, announcement), [domain, flags, announcement]);
   const base = useMemo(() => baseOverrides?.[domain] || domainPayload(domain, originalFlags, originalAnnouncement), [baseOverrides, domain, originalFlags, originalAnnouncement]);
@@ -253,7 +257,7 @@ export default function AdminPublishWorkspace({
     setReview(null);
     setRestore(null);
     setError('');
-    setMessage('');
+    // The result of the last publish stays: publishing itself changes `base` and `local`.
     setAudience(null);
 
     loadPublication(domain)
@@ -310,9 +314,11 @@ export default function AdminPublishWorkspace({
     if (notify && domain === 'schedule' && !audience) throw new Error('Preview the affected audience before confirming.');
 
     const targetTime = releaseMode === 'schedule' && at ? at : '';
+    setQueued(!!targetTime);
 
     if (targetTime) {
       await scheduleDomain(domain, review.value, review.revision, targetTime, domain === 'schedule' && notify ? audience.id : null);
+      if (!restore) onScheduled?.(domain, review.before);
       setMessage(`Publication scheduled for ${formatIST(targetTime)} IST. Revisions and admin permissions will be re-validated automatically at execution.`);
     } else {
       const result = domain === 'schedule' && notify
@@ -328,6 +334,11 @@ export default function AdminPublishWorkspace({
   });
 
   const allowed = hasAdminCapability(role, `${domain}.publish`);
+  // A warning about the edits being published, not about restoring an older version.
+  // It reads the merged result, so it also covers what another admin just published.
+  const warning = useMemo(() => (domain === 'schedule' && !restore && review && scheduleWarning?.(review.before.flags?.classOverrides, review.value.flags?.classOverrides)) || '',
+    [domain, restore, review, scheduleWarning]);
+  const held = !!warning && acceptedWarning !== warning;
   const domainInfo = DOMAIN_INFO[domain] || DOMAIN_INFO.schedule;
   const quickPresets = useMemo(() => getQuickPresets(), []);
 
@@ -444,8 +455,8 @@ export default function AdminPublishWorkspace({
           </div>
           <div className="apw-success-body">
             <div className="apw-success-title-row">
-              <strong>Deployed Successfully</strong>
-              <span className="apw-live-badge"><i /> Live in production</span>
+              <strong>{queued ? 'Scheduled' : 'Deployed Successfully'}</strong>
+              {!queued && <span className="apw-live-badge"><i /> Live in production</span>}
             </div>
             <p>{message}</p>
           </div>
@@ -932,6 +943,16 @@ export default function AdminPublishWorkspace({
             </div>
           )}
 
+          {warning && (
+            <div className="apw-hold" role="alert">
+              <AlertTriangle size={16} />
+              <div>
+                <strong>{warning}</strong>
+                <label><input type="checkbox" checked={!held} onChange={e => setAcceptedWarning(e.target.checked ? warning : '')} /> These classes really share the room. Publish anyway.</label>
+              </div>
+            </div>
+          )}
+
           {/* Action Footer Bar */}
           <div className="apw-actions-bar">
             <div className="apw-act-summary">
@@ -952,7 +973,7 @@ export default function AdminPublishWorkspace({
               <button
                 type="button"
                 className="admin-btn primary apw-publish-cta-btn"
-                disabled={busy || review.conflicts.length > 0 || !allowed}
+                disabled={busy || review.conflicts.length > 0 || !allowed || held}
                 onClick={publish}
               >
                 {busy ? (

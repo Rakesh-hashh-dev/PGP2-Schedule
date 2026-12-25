@@ -1,10 +1,12 @@
+import { classEnd, classStart } from './bulkChanges.js';
+
 /**
  * Computes a dry-run diff between the currently loaded `CLASSES` snapshot and an
  * incoming feed array before triggering a global refresh.
  */
 
 function sessionKey(c) {
-  return `${c.date || ""}|${c.code || ""}|${c.startTime || ""}|${c.section || ""}`;
+  return `${c.date || ""}|${c.code || ""}|${classStart(c)}|${c.section || ""}`;
 }
 
 export function diffScheduleFeeds(currentClasses = [], incomingClasses = []) {
@@ -32,7 +34,7 @@ export function diffScheduleFeeds(currentClasses = [], incomingClasses = []) {
     }
     const changes = [];
     if ((cur.room || "") !== (inc.room || "")) changes.push(`Room ${cur.room || "—"} → ${inc.room || "—"}`);
-    if ((cur.endTime || "") !== (inc.endTime || "")) changes.push(`End ${cur.endTime || "—"} → ${inc.endTime || "—"}`);
+    if (classEnd(cur) !== classEnd(inc)) changes.push(`End ${classEnd(cur) || "—"} → ${classEnd(inc) || "—"}`);
     if ((cur.faculty || "") !== (inc.faculty || "")) changes.push(`Faculty ${cur.faculty || "—"} → ${inc.faculty || "—"}`);
     if (changes.length > 0) {
       modified.push({ current: cur, incoming: inc, changes });

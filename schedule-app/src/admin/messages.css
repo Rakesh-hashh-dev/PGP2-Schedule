@@ -1,0 +1,113 @@
+/* Messages: writing, planned and sent, feedback reminders, delivery. */
+.ms-kinds { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; }
+.ms-kinds p { flex: 1 1 260px; margin: 0; color: var(--muted); font-size: 14px; }
+.ms-kinds .as-seg button { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; }
+.ms-write { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+.ms-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
+.ms-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.ms-stack > * { min-width: 0; }
+.ms-live { max-width: 640px; }
+.ms-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; margin: 0; padding: 16px; border: 0; }
+.as-panel > header + .ms-form, .as-panel > header + form > .ms-form { padding-top: 4px; }
+.ms-form:disabled, .ms-fields:disabled { opacity: .65; }
+.ms-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ms-form > .as-link, .ms-start { justify-self: start; }
+.ms-form .as-link:disabled { opacity: .5; cursor: default; text-decoration: none; }
+.ms-short { max-width: 240px; }
+.ms-icons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-chips button { min-height: 32px; padding: 0 12px; border: 1px solid var(--border-hi); border-radius: 99px; background: var(--card); color: var(--text); font: 600 13px var(--body); cursor: pointer; }
+.ms-chips button:hover { background: var(--card-hi); }
+.ms-chips button[aria-pressed="true"] { border-color: var(--violet); background: color-mix(in srgb, var(--violet) 14%, var(--card)); color: var(--violet); }
+.ms-inline { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+.ms-inline .as-field { flex: 1 1 180px; min-width: 0; }
+.ms-inline .as-btn { min-height: 38px; }
+.ms-more > summary { color: var(--violet); font-size: 13.5px; font-weight: 600; line-height: 28px; cursor: pointer; }
+.ms-more[open] > summary { margin-bottom: 8px; }
+.ms-more .as-quiet-line { margin-top: 8px; }
+.ms-saved { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ms-saved > span:first-child { margin-right: 4px; color: var(--muted); font-size: 13px; }
+.ms-pill { display: inline-flex; align-items: center; max-width: 100%; border: 1px solid var(--border-hi); border-radius: 99px; background: var(--card); }
+.ms-pill > * { min-height: 30px; padding: 0 12px; border: 0; background: none; color: var(--text); font: 600 13px/30px var(--body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-pill button { border-radius: 99px; cursor: pointer; }
+.ms-pill button:hover { background: var(--card-hi); }
+.ms-pill > * + button { display: grid; place-items: center; flex: none; width: 32px; margin-left: -8px; padding: 0; color: var(--muted); }
+.as-page :is(.ms-chips button, .ms-pill button, .ms-stages, .as-field textarea):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ms-stage { margin: 0 16px 12px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.ms-stage .announcement-banner { margin: 0; }
+.ms-stage span { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.ms-stage svg { flex: none; }
+.as-dialog .ms-stage { margin: 0; }
+/* The same colours as the student app, whichever theme the admin uses. */
+.ms-stage.is-light { --text: #1A1C2A; --amber-dim: rgba(201, 136, 43, .13); --violet-dim: rgba(95, 77, 196, .08); --danger: #C0392B; background: #F3F1EA; }
+.ms-stage.is-dark { --text: #E8E6DF; --amber-dim: rgba(224, 160, 68, .16); --violet-dim: rgba(139, 122, 232, .14); --danger: #F87171; background: #101216; }
+.ms-list { margin-top: 18px; }
+.ms-warn { margin: 0 16px 12px; }
+.ms-warn > div { min-width: 0; overflow-wrap: anywhere; }
+.ms-builder { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 12px; border-radius: 10px; background: var(--surface); }
+.ms-builder .as-tick { grid-column: 1 / -1; }
+.ms-when { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; }
+.ms-done { margin: 0; color: var(--live-text); font-size: 13.5px; }
+.ms-quiet { padding-bottom: 16px; }
+.ms-next { margin: 14px 0 0; }
+.ms-phone { padding: 0 16px 16px; }
+.ms-phone .android-push-preview { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* Planned and sent */
+.as-lines > .ms-day { padding: 12px 16px 6px; background: var(--card-hi); }
+.ms-day h3 { margin: 0; color: var(--text); font: 700 13px/1.4 var(--body); }
+.as-lines > .ms-sent { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 6px 20px; }
+.ms-result { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 13px; }
+.ms-result b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.ms-result i { grid-column: 1 / -1; height: 6px; border-radius: 6px; background: linear-gradient(var(--violet), var(--violet)) 0 / var(--opened) 100% no-repeat, linear-gradient(color-mix(in srgb, var(--violet) 40%, var(--card)), color-mix(in srgb, var(--violet) 40%, var(--card))) 0 / var(--got) 100% no-repeat, var(--surface); }
+.ms-result small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+.ms-sent details { grid-column: 1 / -1; }
+.ms-sent summary { display: inline-flex; align-items: center; gap: 4px; color: var(--violet); font-size: 13px; font-weight: 600; list-style: none; cursor: pointer; }
+.ms-sent summary::-webkit-details-marker { display: none; }
+.ms-sent [open] summary svg { transform: rotate(180deg); }
+.ms-sent dl { max-width: 420px; margin: 6px 0 0; }
+.ms-sent dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--border); }
+.ms-sent dt { color: var(--muted); }
+.ms-sent dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.as-quiet-line.pad.ms-foot { padding-top: 10px; border-top: 1px solid var(--border); }
+
+/* Feedback reminders */
+.as-lines > .ms-flash { align-items: flex-start; }
+.ms-flash > .as-lead { margin-top: 3px; }
+.ms-flash small.as-error { color: var(--danger); }
+.ms-stages { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 10px 0 4px; padding: 0; list-style: none; }
+.ms-stages li { position: relative; padding-left: 16px; font-size: 13px; }
+.ms-stages li::before { content: ''; position: absolute; top: 6px; left: 0; width: 8px; height: 8px; box-sizing: border-box; border: 2px solid var(--muted); border-radius: 50%; }
+.ms-stages .is-showing::before { border-color: var(--live); background: var(--live); }
+.ms-stages .is-over { opacity: .7; }
+.ms-stages .is-over::before { background: var(--muted); }
+
+/* Delivery */
+.ms-big { color: var(--text); font: 700 20px/1.3 var(--display); }
+.as-page .ms-diagnostics .admin-card { margin: 0; border-radius: 12px; box-shadow: none; }
+.as-page .ms-diagnostics .admin-card::before { display: none; }
+
+@media (max-width: 1040px) { .ms-write { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .ms-kinds .as-seg { flex: 1 0 100%; }
+  .ms-kinds .as-seg button { flex: 1; justify-content: center; min-height: 40px; }
+  .ms-form { padding: 14px; }
+  .ms-chips button, .ms-pill > * { min-height: 40px; }
+  .ms-pill > * { line-height: 40px; }
+  .ms-pill > * + button { width: 40px; }
+  .ms-inline .as-btn { min-height: 44px; }
+  .ms-more > summary, .ms-sent summary { min-height: 40px; line-height: 40px; }
+  .ms-when .as-seg { flex: 1; }
+  .ms-when .as-seg button { flex: 1; min-height: 40px; }
+  .ms-list .as-toolbar .as-seg { overflow-x: auto; scrollbar-width: none; }
+  .as-page :is(.ms-list, .ms-stack) .as-lines > li { flex-wrap: wrap; }
+  .as-page .ms-list .as-lines > li > .as-grow { flex-basis: calc(100% - 60px); }
+  .as-page .ms-list .as-lines > li > .as-menu { order: -1; margin-left: auto; }
+  .as-page .ms-list .as-lines > li > .as-grow { order: -2; }
+  .ms-stack .as-lines > li > .as-lead + .as-grow { flex-basis: calc(100% - 40px); }
+  .as-lines > .ms-sent { grid-template-columns: minmax(0, 1fr); }
+  .as-lines > .ms-flash { flex-wrap: wrap; }
+  .ms-flash > .as-grow { flex-basis: calc(100% - 40px); }
+  .ms-flash > .as-actions { margin-left: auto; }
+  .ms-stages { display: grid; }
+}

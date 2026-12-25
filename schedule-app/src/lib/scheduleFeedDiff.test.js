@@ -21,4 +21,14 @@ describe("diffScheduleFeeds", () => {
     expect(diff.modified).toHaveLength(1);
     expect(diff.modified[0].changes).toEqual(["Room A01 → B04"]);
   });
+
+  it("reads the start and end fields the real timetable uses", () => {
+    const morning = { date: "2027-01-04", code: "SA", start: "10:00", end: "11:30", room: "A01", section: "A" };
+    const evening = { ...morning, start: "16:30", end: "18:00" };
+    expect(diffScheduleFeeds([morning, evening], [morning, evening])).toMatchObject({ added: [], removed: [], modified: [] });
+    expect(diffScheduleFeeds([morning, evening], [morning])).toMatchObject({ removed: [{ start: "16:30" }], modified: [] });
+    expect(diffScheduleFeeds([morning], [{ ...morning, end: "11:45" }]).modified[0].changes).toEqual(["End 11:30 → 11:45"]);
+    const moved = diffScheduleFeeds([morning], [{ ...morning, start: "12:00", end: "13:30" }]);
+    expect([moved.added.length, moved.removed.length]).toEqual([1, 1]);
+  });
 });

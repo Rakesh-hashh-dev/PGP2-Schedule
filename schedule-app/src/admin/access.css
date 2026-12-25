@@ -1,0 +1,65 @@
+/* Settings, Access: admin roles, what they allow, alerts and sign-ins. */
+.rl-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.rl-page > *, .rl-lower > * { min-width: 0; }
+.rl-lower { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr); gap: 18px; align-items: start; }
+.rl-admins .as-tag { vertical-align: 1px; }
+.rl-admins .as-grow strong + .as-tag { margin-left: 7px; }
+.rl-admins .is-ended .as-grow { opacity: .65; }
+.rl-role { flex: 0 0 180px; }
+.rl-until { flex: 0 0 190px; font-size: 14px; }
+.rl-until small { display: block; color: var(--muted); font-size: 13px; }
+.rl-until .is-ended { color: var(--danger); }
+.rl-until .is-soon { color: var(--amber-text); font-weight: 600; }
+.rl-done { display: flex; align-items: center; gap: 7px; margin: 0; padding: 9px 16px; border-top: 1px solid var(--border); background: color-mix(in srgb, var(--live) 9%, var(--card)); color: var(--live-text); font-size: 14px; }
+
+/* Role table */
+.rl-scroll { position: relative; overflow-x: auto; }
+.rl-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.as-page .rl-scroll table { display: table; width: 100%; min-width: 600px; margin: 0; border: 0; border-collapse: collapse; background: none; font-size: 14px; }
+.as-page .rl-scroll :is(th, td) { padding: 10px 8px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: 400 14px/1.4 var(--body); letter-spacing: normal; text-align: center; text-transform: none; }
+.as-page .rl-scroll thead th { vertical-align: bottom; font-size: 13px; font-weight: 600; }
+.as-page .rl-scroll thead small { display: block; color: var(--violet); font-size: 12px; }
+.as-page .rl-scroll tr > th:first-child { position: sticky; left: 0; z-index: 1; padding-left: 16px; background: var(--card); text-align: left; white-space: nowrap; }
+.as-page .rl-scroll .is-mine { background: color-mix(in srgb, var(--violet) 7%, var(--card)); }
+.rl-scroll svg { vertical-align: middle; }
+.rl-scroll .is-change svg { color: var(--live-text); }
+.rl-scroll .is-view svg { color: var(--muted); }
+.rl-scroll td i { display: inline-block; width: 10px; height: 2px; border-radius: 2px; background: var(--border-hi); vertical-align: middle; }
+.rl-key { display: flex; gap: 18px; margin: 0; padding: 12px 16px 6px; border-top: 1px solid var(--border); font-size: 13px; }
+.rl-key span { display: inline-flex; align-items: center; gap: 6px; }
+.rl-key svg { color: var(--muted); }
+
+/* Role window */
+.rl-person { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.rl-person small, .rl-find small { display: block; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.rl-find { display: grid; gap: 8px; }
+.rl-find ul { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; list-style: none; }
+.rl-find li + li { border-top: 1px solid var(--border); }
+.rl-find li button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 12px; border: 0; background: none; color: var(--text); font: 400 14px/1.4 var(--body); text-align: left; cursor: pointer; }
+.rl-find li button:hover, .rl-find li button:focus-visible { outline: none; background: var(--card-hi); box-shadow: inset 3px 0 0 var(--violet); }
+.rl-find li strong { font-weight: 600; }
+.rl-roles, .rl-end { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rl-roles legend, .rl-end legend { margin-bottom: 6px; padding: 0; color: var(--text); font-size: 13px; font-weight: 600; }
+.rl-roles label { display: flex; align-items: flex-start; gap: 11px; padding: 9px 12px; border: 1px solid var(--border); cursor: pointer; }
+.rl-roles label + label { margin-top: -1px; }
+.rl-roles label:first-of-type { border-radius: 10px 10px 0 0; }
+.rl-roles label:last-of-type { border-radius: 0 0 10px 10px; }
+.rl-roles label:hover { background: var(--card-hi); }
+.rl-roles label:has(:checked) { position: relative; border-color: var(--violet); background: color-mix(in srgb, var(--violet) 8%, var(--card)); }
+.rl-roles label:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.rl-roles input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--violet); outline: none; }
+.rl-roles strong { display: block; font-weight: 600; }
+.rl-roles small { display: block; color: var(--muted); font-size: 13px; }
+.rl-end { display: grid; gap: 10px; justify-items: start; }
+.rl-end .as-field { width: 100%; }
+
+@media (max-width: 1100px) { .rl-lower { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .as-page .rl-admins .as-lines > li { display: grid; grid-template-columns: 36px minmax(0, 1fr) 42px; gap: 4px 12px; }
+  .rl-admins .as-lines > li > :is(.rl-role, .rl-until) { grid-column: 2 / -1; }
+  .rl-admins .as-menu { grid-column: 3; grid-row: 1; }
+  .rl-until small { display: inline; margin-left: 8px; }
+  .rl-roles label { padding: 11px 12px; }
+  .rl-end .as-seg { width: 100%; }
+  .rl-end .as-seg button { flex: 1; min-height: 40px; }
+}

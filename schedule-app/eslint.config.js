@@ -7,6 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 export default defineConfig([
   globalIgnores([
     'dist',
+    'dist-admin',
     'dev-dist',
     '**/dev-dist',
     'backups',
@@ -49,12 +50,12 @@ export default defineConfig([
   },
   {
     // Entry point — has no exports by design; fast refresh never applies here
-    files: ['src/main.jsx'],
+    files: ['src/main.jsx', 'src/admin/main.jsx', 'admin-site/main.jsx'],
     rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
     // Build config runs under Node, not the browser
-    files: ['vite.config.js'],
+    files: ['vite.config.js', 'vite.admin.config.js'],
     languageOptions: { globals: { ...globals.node } },
   },
 ])

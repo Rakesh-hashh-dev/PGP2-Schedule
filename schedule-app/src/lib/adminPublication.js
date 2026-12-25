@@ -37,6 +37,12 @@ export async function scheduleDomain(domain, payload, revision, at, previewId = 
 export const previewScheduleNotices = (payload, revision, message) => request('admin_preview_schedule_notices', { p_payload: payload, p_revision: revision, p_message: message || null });
 export const publishScheduleWithNotice = (payload, revision, preview) => request('admin_publish_schedule_with_notice', { p_payload: payload, p_revision: revision, p_preview: preview });
 export const cancelPublication = id => request('admin_cancel_publication', { p_id: id });
+export async function loadScheduledPayload(id) {
+  const { data, error } = await supabase.from('admin_scheduled_publications').select('payload').eq('id', id).single();
+  if (error) throw new Error(error.message);
+  if (!data?.payload?.flags || typeof data.payload.flags !== 'object') throw new Error('This entry has no saved change to load.');
+  return data.payload;
+}
 export async function listScheduledPublications() {
   const { data, error } = await supabase.from('admin_scheduled_publications').select('id,domain,scheduled_at,status,error,created_by,notify_students,estimated_recipients,actual_recipients,published_at').order('scheduled_at', { ascending: false }).limit(50);
   if (error) throw new Error(error.message);

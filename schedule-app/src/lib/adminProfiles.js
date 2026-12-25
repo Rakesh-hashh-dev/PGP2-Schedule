@@ -92,3 +92,19 @@ export function moveStudentSection(target, taught) {
     return markReset({ ...moved, _manualSections: [...new Set([...(courses._manualSections || []), ...codes])] }, ["sections"]);
   };
 }
+
+// Sets single course sections for one student: { SA: "B" }. Like the bulk move, the
+// picks are recorded as deliberate so the roster doesn't put them straight back.
+// Only courses they already have, and only sections that course teaches. A pick that
+// matches the `roster` isn't an exception, so that course follows the roster again.
+export function setStudentSections(picks, taught, roster = null) {
+  return courses => {
+    const next = { ...(courses || {}) };
+    const codes = Object.keys(picks).filter(code => !code.startsWith("_") && next[code] !== undefined && next[code] !== picks[code] && taught[code]?.includes(picks[code]));
+    if (!codes.length) return courses;
+    for (const code of codes) next[code] = picks[code];
+    const manual = new Set((next._manualSections || []).filter(code => !codes.includes(code)));
+    for (const code of codes) if (!roster?.[code] || roster[code] !== picks[code]) manual.add(code);
+    return markReset({ ...next, _manualSections: [...manual] }, ["sections"]);
+  };
+}

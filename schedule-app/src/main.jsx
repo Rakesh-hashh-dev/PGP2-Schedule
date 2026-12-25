@@ -1,3 +1,4 @@
+import "./lib/viewAs.js"; // first: keeps a "view as student" tab apart before anything reads storage
 import { watchSeasonalIcons } from "./lib/seasonalIcons.js";
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";

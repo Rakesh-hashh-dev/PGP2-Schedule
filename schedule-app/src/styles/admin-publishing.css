@@ -1543,4 +1543,6 @@
 .admin-page .cmd-header .cmd-icon {
   flex: none;
   color: var(--violet)
-}
+}.apw-hold { display: flex; gap: 10px; margin-top: 14px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border)); border-radius: 12px; background: color-mix(in srgb, var(--danger) 8%, var(--card)); color: var(--text); font-size: 14px; line-height: 1.5; }
+.apw-hold svg { flex: none; margin-top: 2px; color: var(--danger); }
+.apw-hold label { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
