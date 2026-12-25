@@ -48,7 +48,8 @@ export function rosterRows(user, roster, taught = {}, legend = {}) {
     const row = { code, name: legend[code]?.name || code, section: has, roster: listed, taught: taught[code] || [] };
     if (!roster) return { ...row, state: 'unknown' };
     if (has === undefined) return { ...row, state: dropped.includes(code) ? 'dropped' : 'pending' };
-    if (listed === undefined) return { ...row, state: 'extra' };
+    // A course with no classes this term is left over from an earlier one.
+    if (listed === undefined) return { ...row, state: row.taught.length ? 'extra' : 'old' };
     if (section(has) === listed) return { ...row, state: 'same' };
     if (chosen.includes(code)) return { ...row, state: 'chosen' };
     // The app corrects this by itself, but only to a section the course teaches.
@@ -61,6 +62,7 @@ export const ROSTER_NOTES = {
   dropped: 'On the roster, but they removed it',
   chosen: 'They or an admin chose this section',
   extra: 'Not on the roster',
+  old: 'No classes this term',
   differs: 'The roster names a section with no classes',
 };
 export function rosterSummary(rows) {

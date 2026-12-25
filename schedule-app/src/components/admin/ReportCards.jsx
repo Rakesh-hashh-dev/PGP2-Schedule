@@ -10,6 +10,7 @@ import { isPushCronStale, pushCronIssues } from '../../lib/pushCronHealth.js';
 import { LEGEND } from '../../data/schedule.js';
 import ActiveUsersTodayPanel from '../ActiveUsersTodayPanel.jsx';
 import { DATABASE_TABLES, FEATURE_FLAGS, LEGACY_DATABASE_EXPLORER, LOAD_NOW } from './adminShared.js';
+import adminStatsSql from '../../../supabase/migrations/20261225090000_relock_admin_stats.sql?raw';
 import { AdminModal, AdminNotificationDiagnostics, AdoptionTrends, AttendanceRisk, ChangeTimeline } from './adminParts.jsx';
 
 export function WeeklyPresence({ admin }) {
@@ -790,8 +791,7 @@ export function PushSubscribersWindow({ admin }) {
               className="admin-btn outline"
               style={{ marginTop: 14, fontSize: 12, display: "inline-flex", alignItems: "center", gap: 6 }}
               onClick={() => {
-                const sql = `-- Update get_admin_stats to return push_user_ids\ncreate or replace function public.get_admin_stats()\nreturns jsonb language sql stable security definer set search_path = public as $$\n  with dev_ids as (select dev_user_id as id from _migration_map where dev_user_id is not null)\n  select jsonb_build_object(\n    'push_subscriptions', (select count(*) from push_subscriptions ps where ps.user_id not in (select id from dev_ids)),\n    'push_users', (select count(distinct ps.user_id) from push_subscriptions ps where ps.user_id not in (select id from dev_ids)),\n    'push_user_ids', (select coalesce(jsonb_agg(distinct ps.user_id), '[]'::jsonb) from push_subscriptions ps where ps.user_id not in (select id from dev_ids)),\n    'friend_pings', (select count(*) from friend_pings),\n    'skips_by_course', (select coalesce(jsonb_agg(jsonb_build_array(s.code, s.cnt) order by s.cnt desc), '[]'::jsonb) from (select split_part(a.session_key, '_', 3) as code, count(*) as cnt from attendance a where a.status = 'absent' and a.user_id not in (select id from dev_ids) and split_part(a.session_key, '_', 3) <> '' group by 1 order by cnt desc limit 5) s)\n  );\n$$;\ngrant execute on function public.get_admin_stats() to authenticated;`;
-                navigator.clipboard?.writeText(sql);
+                navigator.clipboard?.writeText(adminStatsSql);
                 alert("SQL migration copied to clipboard! Paste and run it in the Supabase SQL Editor.");
               }}
             >

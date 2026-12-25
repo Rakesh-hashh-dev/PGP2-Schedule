@@ -46,6 +46,11 @@ describe('compared with the roster', () => {
     expect(state({ SM: 'A' }, { SM: 'Single' })).toEqual({ SM: 'differs' });
     expect(state({ DM: 'Single' }, { DM: 'All' })).toEqual({ DM: 'same' });
   });
+  it('leaves out courses from an earlier term', () => {
+    expect(state({ SM: 'A', OLD: 'B' }, { SM: 'A' })).toEqual({ OLD: 'old', SM: 'same' });
+    expect(rosterSummary(rosterRows(user({ SM: 'A', OLD: 'B' }), { SM: 'A' }, taught, legend)).text).toBe('Matches the roster');
+    expect(rosterSummary(rosterRows(user({ OLD: 'B' }), { SM: 'A' }, taught, legend)).text).toBe('1 waiting for them to open the app');
+  });
   it('sums it up', () => {
     const text = (courses, roster) => rosterSummary(rosterRows(user(courses), roster, taught, legend)).text;
     expect(text({ SM: 'A' }, { SM: 'A' })).toBe('Matches the roster');
@@ -62,6 +67,7 @@ describe('the directory', () => {
     expect(ids({ ...user(null), last_seen_at: null }, { feedback: 2, clash: 1 })).toEqual(['clash', 'inbox', 'setup', 'never']);
     expect(ids({ ...user({ SM: 'A' }), last_seen_at: new Date(NOW - 20 * DAY).toISOString() }, { roster: { SM: 'A', SA: 'B' } })).toEqual(['inactive']);
     expect(ids(user({ SM: 'A' }), { roster: { SA: 'A' } })).toEqual(['roster']);
+    expect(ids(user({ OLD: 'B' }), { roster: { SA: 'A' } })).toEqual([]);
   });
   it('counts open messages', () => {
     const open = openFeedbackByUser([{ id: 1, user_id: 'u1', status: 'pending' }, { id: 2, user_id: 'u1', status: 'pending' }, { id: 3, user_id: 'u1', status: 'resolved' }], { 2: { status: 'duplicate' } });
