@@ -13,15 +13,20 @@ html[data-theme="dark"] .winter-flake{background-image:url("data:image/svg+xml,%
 .winter-kite-0{right:5%;top:12%}
 .winter-kite-1{left:3%;top:34%;width:30px;height:72px;animation-duration:18s;animation-delay:-7s}
 .winter-kite-2{right:11%;top:58%;width:25px;height:60px;animation-duration:21s;animation-delay:-12s}
-@keyframes winter-kite{from{transform:translate(-10px,12px) rotate(-9deg)}to{transform:translate(16px,-22px) rotate(11deg)}}
+@keyframes winter-kite {
+  from { transform: translate(-8px,10px) rotate(-8deg); }
+  35% { transform: translate(12px,-5px) rotate(12deg); }
+  65% { transform: translate(5px,-17px) rotate(-3deg); }
+  to { transform: translate(16px,-22px) rotate(9deg); }
+}
 @keyframes winter-fog{from{transform:translateX(-9%)}to{transform:translateX(9%)}}
-@keyframes winter-fall{0%{transform:translate(0,0);opacity:0}8%{opacity:.75}50%{transform:translate(var(--wind),54vh) rotate(110deg)}88%{opacity:.55}100%{transform:translate(-8px,108vh) rotate(220deg);opacity:0}}
+@keyframes winter-fall{0%{transform:translate(0,0);opacity:0}8%{opacity:var(--flake-opacity,.7)}30%{transform:translate(calc(var(--wind) * -.4),32cqh) rotate(55deg)}58%{transform:translate(var(--wind),64cqh) rotate(125deg)}88%{opacity:.45}100%{transform:translate(-8px,calc(100cqh + 48px)) rotate(220deg);opacity:0}}
 .winter-ambience[data-winter-paused=true] i { animation-play-state: paused; }
 .winter-ambience[data-motion=off] i { animation: none; }
 .winter-ambience[data-motion=off] .winter-flake { opacity: .45; }
-.winter-ambience[data-sky=sunrise] { background: radial-gradient(ellipse at 85% 10%, #ffb74b50, transparent 55%); }
-.winter-ambience[data-sky=sunset] { background: linear-gradient(155deg, #ffa78250, #b384ea30 45%, transparent 77%); }
-.winter-ambience[data-sky=frost] { background: radial-gradient(ellipse at top, #87b9ff22, transparent 75%); }
+.winter-ambience[data-sky=sunrise] .winter-horizon { background: radial-gradient(ellipse at 85% 10%, #ffb74b50, transparent 55%); }
+.winter-ambience[data-sky=sunset] .winter-horizon { background: linear-gradient(155deg, #ffa78250, #b384ea30 45%, transparent 77%); }
+.winter-ambience[data-sky=frost] .winter-horizon { background: radial-gradient(ellipse at top, #87b9ff22, transparent 75%); }
 .winter-ribbon {
   inset: -10% -12% 40%;
   background: radial-gradient(ellipse at 35% 10%, #25dbc533, transparent 58%), radial-gradient(ellipse at 76% 30%, #9265ed42, transparent 56%);
@@ -35,3 +40,23 @@ html[data-theme="dark"] .winter-flake{background-image:url("data:image/svg+xml,%
 .winter-ambience[data-saver=true] :is(.winter-ribbon,.winter-fog) { animation: none; }
 @keyframes winter-sky-drift { to { transform: translateX(8%) skewX(-9deg); opacity: .7; } }
 @media(prefers-reduced-motion:reduce){.winter-ambience i{animation:none}}
+
+.winter-ambience { container-type: size; }
+.winter-ambience[data-mist=light] .winter-fog { opacity: .22; }
+.winter-ambience[data-mist=normal] .winter-fog { opacity: .52; }
+.winter-ambience[data-sky=aurora] .winter-stars { opacity: .52; }
+.winter-ambience[data-sky=midnight] .winter-horizon { background: linear-gradient(165deg,#34498435,transparent 70%); }
+html[data-theme=dark] .winter-ambience[data-sky=midnight] .winter-horizon { background: linear-gradient(165deg,#070e2fbb,transparent); }
+.winter-flake[data-depth="0"] { --flake-opacity: .4; }
+.winter-flake[data-depth="2"] { --flake-opacity: .85; }
+.winter-ambience[data-saver=false][data-motion=on] { transition: opacity 1s ease; }
+@media (prefers-reduced-motion:no-preference) {
+  .winter-ambience[data-motion=on][data-saver=false] {
+    & :is(.winter-horizon,.winter-ribbon,.winter-stars,.winter-fog) {
+      transition: opacity 1.4s ease;
+      @starting-style { opacity: 0; }
+    }
+  }
+}
+
+.winter-horizon { inset: 0; }

@@ -177,7 +177,7 @@ export default function DayGreeting({
     setChai(true);
     window.clearTimeout(chaiTimer.current);
     chaiTimer.current = window.setTimeout(() => setChai(false), 4500);
-    if (!petsEnabled || !displayPet) return;
+    if (!petsEnabled || !displayPet || !winterMotion) return;
     setReactionId(id => id + 1);
     setPetReaction("pet");
     window.clearTimeout(reactionTimer.current);
@@ -189,7 +189,9 @@ export default function DayGreeting({
   return (
     <div className="day-greeting" ref={winterRef}>
       {petsEnabled && displayPet && (
-        <span className="dg-pet-shell" data-chai={winter && chai || undefined} ref={shellRef}>
+        <span className="dg-pet-shell" data-chai={winter && chai || undefined}
+          data-chilly={winter?.phase === "fog" && !chai && !isPetTrayOpen && mood !== "sleepy" || undefined}
+          data-adjust={winter && (autoHat || neck === "winter") && !isPetTrayOpen && !chai || undefined} ref={shellRef}>
           <button
             type="button"
             ref={petRef}
@@ -221,6 +223,9 @@ export default function DayGreeting({
             <PetNeckwear neck={neck} />
             <PetSleepCue />
           </button>
+          {winter && winterOutfits && wardrobeOn && pet?.cosmetics?.accessory !== false && mood === "sleepy" && !isPetTrayOpen &&
+            <span className="winter-quilt" aria-hidden="true" />}
+          {winter && chai && !isPetTrayOpen && <span className="winter-friend" aria-hidden="true">⛄</span>}
           {winter?.phase === "fog" && motionEnabled && winterMotion && <span className="winter-breath" aria-hidden="true" />}
 
           {winter?.phase === "flakes" && winterMotion && !chai && !isPetTrayOpen && (

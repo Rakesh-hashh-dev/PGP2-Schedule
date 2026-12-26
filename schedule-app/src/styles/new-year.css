@@ -58,3 +58,26 @@
   .ny-panel .ny-share { margin-inline: 0; }
   .ny-panel .ny-actions { display: flex; gap: 0 6px; flex-wrap: wrap; }
 }
+
+.ny-panel:has(.ny-summary) { margin: 6px 0 10px; border-radius: 15px; }
+.ny-panel .ny-summary { padding: 14px 116px 14px 18px; overflow-wrap: anywhere; font-size: 14px; }
+.ny-panel .ny-summary .ny-countdown { font-size: 12px; margin: 3px 0 0; }
+.ny-panel .ny-toggle {
+  position: absolute; top: 8px; right: 10px; z-index: 3; display: flex; gap: 4px; align-items: center;
+  min-height: 44px; padding: 0 8px; border: none; border-radius: 12px; background: #102348;
+  color: #ffdfa1; font: 600 12px var(--body); cursor: pointer;
+}
+.ny-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.ny-panel .ny-toggle:focus-visible { outline: 2px solid white; }
+.ny-panel:has(.ny-summary) .ny-toggle { top: 50%; transform: translateY(-50%); }
+.ny-panel:has(.ny-summary) { min-height: 60px; display: grid; align-items: center; }
+.ny-panel:has(.ny-toggle) h2 { overflow-wrap: anywhere; }
+@container (max-width: 620px) {
+  .ny-panel .ny-eyebrow { padding-right: 96px; }
+  .ny-panel .ny-copy h2 { margin-top: 18px; }
+}
+
+@container (min-width: 621px) {
+  .ny-panel:has(.ny-toggle) .ny-year { top: 48px; font-size: 46px; }
+  .ny-panel:has(.ny-toggle) .ny-art { min-height: 230px; }
+}

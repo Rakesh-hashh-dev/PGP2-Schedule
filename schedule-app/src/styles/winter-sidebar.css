@@ -43,3 +43,12 @@
     radial-gradient(circle, #ec655b 2px, transparent 3px) 11px 0 / 22px 9px;
   border-top: 2px solid #448575; border-radius: 50%;
 }
+
+.sidebar.collapsed .wsb-perch {
+  background: radial-gradient(ellipse at 50% 100%, #b0ccff55, transparent 65%);
+  height: 30px;
+}
+.sidebar.collapsed .wsb-perch::before {
+  content: ""; position: absolute; inset: auto 18% 0; height: 3px;
+  background: linear-gradient(90deg,transparent,#daebff,transparent); border-radius: 50%;
+}

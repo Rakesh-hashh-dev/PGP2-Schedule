@@ -60,3 +60,20 @@ body:has(.winter-settings[open]) { overflow: hidden; }
   mask: radial-gradient(circle, transparent 24%, black 26% 56%, transparent 60%);
 }
 .winter-sample-bursts i + i { right: 5%; top: 12px; width: 23px; height: 23px; }
+
+.winter-settings { width: min(480px, calc(100vw - 20px)); }
+.winter-settings :is(header,footer) { flex-shrink: 0; }
+.winter-settings-body { min-height: 0; }
+.winter-settings .winter-sample { padding: 45px 14px 14px; margin: 6px 0; }
+.winter-settings .winter-sample-card { min-height: 90px; }
+.winter-settings .winter-sample[data-level=off] { background: #f3f0ea; }
+html[data-theme=dark] .winter-settings .winter-sample[data-level=off] { background: #16161e; }
+html[data-theme=dark] .winter-sample[data-level=colours] { background: #121a27; }
+.winter-settings-body select { max-width: 55%; min-height: 40px; }
+.winter-settings .winter-help { font-size: 12px; line-height: 1.5; color: var(--muted); margin: 2px 0 10px; }
+.winter-density { display: flex; justify-content: end; gap: 4px; color: var(--blue-text); }
+.winter-density i { font-style: normal; opacity: .15; }
+.winter-density i[data-active=true] { opacity: 1; }
+.winter-settings :is(button,input,select):focus-visible { outline: 2px solid var(--blue-text); outline-offset: 2px; }
+
+.winter-settings .winter-density { justify-content: start; font-size: 11px; }

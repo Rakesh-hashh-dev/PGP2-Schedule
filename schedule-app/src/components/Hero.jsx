@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { MapPin, CheckCircle2, Timer, ThumbsUp, ThumbsDown, PartyPopper } from "lucide-react";
-import { sessionKey } from "../lib/attendance.js";
+import { sessionKey, isAttendanceClass } from "../lib/attendanceSession.js";
 import { subjectClass } from "../lib/subjectColors.js";
 import { fmtTime12, getSpecialDay } from "../lib/datetime.js";
 import IndiaFlagIcon from "./IndiaFlagIcon.jsx";
@@ -169,7 +169,7 @@ export default function Hero({ current, next, now, todayISO, tomorrowISO, onMark
   useEffect(() => {
     const prev = prevRef.current;
     prevRef.current = current;
-    if (prev && !current) setJustDone(prev);
+    if (isAttendanceClass(prev) && !current) setJustDone(prev);
     else if (current) setJustDone(null); // a new class is live — drop the wrapped card
   }, [current]);
 
@@ -308,13 +308,13 @@ export default function Hero({ current, next, now, todayISO, tomorrowISO, onMark
 
       const lastToday = todayList?.length > 0 ? todayList[todayList.length - 1] : null;
       let markRow = null;
-      if (lastToday && onMarkAttendance) {
+      if (isAttendanceClass(lastToday) && onMarkAttendance) {
         const key = sessionKey(lastToday);
         const marked = attendance?.[key];
-        if (!marked && lastToday.type !== "break") {
+        if (!marked) {
           markRow = (
             <div className="hero-next-hint" style={{ marginTop: "16px", padding: "12px", background: "rgba(255,255,255,0.05)", borderRadius: "12px" }}>
-              <div style={{ fontSize: "12px", color: "var(--muted)", marginBottom: "8px" }}>Did you attend {lastToday.name}?</div>
+              <div style={{ fontSize: "12px", color: "#dce7fa", marginBottom: "8px" }}>Did you attend {lastToday.name}?</div>
               <div className="done-mark-row" style={{ marginTop: 0 }}>
                 <button className="done-mark-btn present" onClick={(e) => { e.stopPropagation(); onMarkAttendance(lastToday, "present"); }}>
                   <ThumbsUp size={13} /> Present

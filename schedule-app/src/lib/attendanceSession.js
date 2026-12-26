@@ -28,3 +28,7 @@ export function isExamSession(c) {
   }
   return false;
 }
+
+export function isAttendanceClass(row) {
+  return row?.type === "class" && !!row.code && !isExamSession(row);
+}

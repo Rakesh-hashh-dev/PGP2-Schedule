@@ -10,10 +10,11 @@ function WinterAmbience({ phase, occasion, effects }) {
   const ref = useWinterVisibility();
   const kites = occasion === 'sankranti' && phase !== 'flakes';
   const { snow, layers, sky, motion, saver } = effects;
-  const fog = sky === 'mist' || sky === 'sunrise';
-  return <div ref={ref} className="winter-ambience" data-sky={sky} data-saver={saver} data-motion={motion ? 'on' : 'off'} aria-hidden="true">
-    {sky === 'aurora' && <i className="winter-ribbon" />}
-    {sky === 'midnight' && <i className="winter-stars" />}
+  const { fog, mist, aurora, stars, strength } = effects;
+  return <div ref={ref} className="winter-ambience" data-sky={sky} data-mist={mist} style={{ opacity: strength }} data-saver={saver} data-motion={motion ? 'on' : 'off'} aria-hidden="true">
+    {['sunrise', 'sunset', 'frost', 'midnight'].includes(sky) && <i key={sky} className="winter-horizon" />}
+    {aurora && <i className="winter-ribbon" />}
+    {stars && <i className="winter-stars" />}
     {fog && <><i className="winter-fog" /><i className="winter-fog winter-fog-low" /></>}
     {kites && KITES.map((color, index) => <i key={color} className={`winter-kite winter-kite-${index}`}><Kite color={color} /></i>)}
     {Array.from({ length: snow }, (_, index) => (

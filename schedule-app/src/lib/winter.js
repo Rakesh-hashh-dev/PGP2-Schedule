@@ -36,6 +36,8 @@ export function winterCampaign(now = new Date(), flags = {}, specialDay = null) 
     fireworks: occasion === 'newyear' && (today.endsWith('12-31') ? hour >= 20 : hour < 2),
     phase: winterPhase(now),
     sky: winterSky(hour),
+    // Fade over the final five IST calendar days of the configured season.
+    strength: Math.min(1, (Date.parse(dates.end) - Date.parse(today)) / 432000000 + .2),
   };
 }
 
@@ -46,12 +48,15 @@ const istHour = now => new Date(now.getTime() + 330 * 60000).getUTCHours();
 
 /** Fog in the morning, a few flakes after dusk, a clear sky while people work. */
 export function winterPhase(now) {
-  const hour = istHour(now);
+  return winterPhaseAt(istHour(now));
+}
+
+export function winterPhaseAt(hour) {
   if (hour >= 5 && hour < 11) return 'fog';
   return hour >= 17 || hour < 5 ? 'flakes' : 'clear';
 }
 
-function winterSky(hour) {
+export function winterSky(hour) {
   if (hour < 5 || hour >= 22) return 'midnight';
   if (hour < 8) return 'sunrise';
   if (hour < 11) return 'mist';
@@ -62,7 +67,15 @@ function winterSky(hour) {
 
 export const winterDefaults = {
   snowfall: 'auto', background: 'auto', performance: 'auto',
-  cards: true, sidebar: true, outfits: true, motion: true,
+  fog: true, stars: true, aurora: true, cards: true, sidebar: true, outfits: true, motion: true,
+};
+
+export const winterPresets = {
+  minimal: { ...winterDefaults, level: 'full', snowfall: 'none', cards: false, sidebar: false, outfits: false, motion: false, fog: false, stars: false, aurora: false },
+  balanced: { ...winterDefaults, level: 'full' },
+  immersive: { ...winterDefaults, level: 'full', snowfall: 'heavy', performance: 'full' },
+  saver: { ...winterDefaults, level: 'full', performance: 'saver', motion: false },
+  off: { ...winterDefaults, level: 'off' },
 };
 
 export const winterChoices = {
@@ -74,13 +87,21 @@ export const winterChoices = {
 export function winterEffects(campaign, prefs, device) {
   const saver = prefs.performance === 'saver' || (prefs.performance === 'auto' && device.limited);
   const motion = prefs.motion && !device.reduced && device.allowed;
+  const sky = prefs.background === 'auto' ? campaign.sky : prefs.background;
+  const fogReported = [45, 48].includes(device.weatherCode);
+  const morning = sky === 'mist' || sky === 'sunrise';
+  const strength = campaign.strength ?? 1;
   const automatic = campaign.phase === 'flakes' || campaign.occasion === 'christmas';
   const density = prefs.snowfall === 'auto' ? (automatic ? 'moderate' : 'none') : prefs.snowfall;
   const limits = saver ? 8 : device.small ? 16 : 28;
   const counts = { none: 0, light: 6, moderate: device.small ? 12 : 20, heavy: 28 };
   return {
-    sky: prefs.background === 'auto' ? campaign.sky : prefs.background,
-    snow: Math.min(counts[density], limits),
+    sky, strength,
+    fog: prefs.fog !== false && (morning || (prefs.background === 'auto' && fogReported)),
+    mist: fogReported ? 'dense' : device.weatherCode == null ? 'normal' : 'light',
+    aurora: prefs.aurora !== false && sky === 'aurora',
+    stars: prefs.stars !== false && (sky === 'midnight' || sky === 'aurora'),
+    snow: Math.round(Math.min(counts[density], limits) * strength),
     motion, saver, layers: saver ? 1 : device.small ? 2 : 3,
   };
 }
@@ -88,6 +109,8 @@ export function winterEffects(campaign, prefs, device) {
 export function winterAttributes(winter) {
   if (!winter?.effects) return {};
   return {
+    'data-winter-stars': winter.effects.stars,
+    'data-winter-aurora': winter.effects.aurora,
     'data-winter-sky': winter.effects.sky,
     'data-winter-event': winter.campaign.occasion || 'ordinary',
     'data-winter-motion': winter.effects.motion ? 'on' : 'off',
@@ -117,7 +140,7 @@ export function saveWinterPrefs(key, prefs) {
 
 const FLAGS_KEY = 'pgp2.winter.flags';
 export function saveWinterFlags(flags) {
-  try { localStorage.setItem(FLAGS_KEY, JSON.stringify({ winter: flags?.winter, features: { winterDecor: flags?.features?.winterDecor } })); } catch { /* Only avoids a flash. */ }
+  try { localStorage.setItem(FLAGS_KEY, JSON.stringify({ winter: flags?.winter, greetingPets: { motion: flags?.greetingPets?.motion }, features: { winterDecor: flags?.features?.winterDecor } })); } catch { /* Only avoids a flash. */ }
 }
 export function readWinterFlags() {
   try { return JSON.parse(localStorage.getItem(FLAGS_KEY) || 'null'); } catch { return null; }

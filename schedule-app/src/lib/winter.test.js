@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { firstClassStart, readWinterFlags, readWinterPrefs, winterDefaults, winterEffects, saveWinterFlags, saveWinterPrefs, winterCampaign, winterGreeting, winterPhase, winterStorageKey } from './winter.js';
+import { firstClassStart, readWinterFlags, readWinterPrefs, winterDefaults, winterEffects, winterPresets, saveWinterFlags, saveWinterPrefs, winterCampaign, winterGreeting, winterPhase, winterStorageKey } from './winter.js';
 import { adopt, emptyPet, seasonalNeck } from './pet.js';
 afterEach(() => vi.unstubAllGlobals());
 const ist = value => new Date(`${value}+05:30`);
@@ -135,5 +135,23 @@ describe('winter contrast (WCAG AA)', () => {
     }
     for (const fg of ['--text', '--muted']) expect(ratio(t[fg], t['--bg-end']), `${fg} on --bg-end`).toBeGreaterThanOrEqual(4.5);
     expect(ratio(t['--border-input'], t['--card'])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('winter scene controls', () => {
+  const device = { allowed: true };
+  const evening = winterCampaign(new Date('2026-12-26T19:00:00+05:30'));
+  it('respects individual switches under reported fog', () => {
+    const foggy = { ...device, weatherCode: 45 };
+    expect(winterEffects(evening, winterPresets.balanced, foggy)).toMatchObject({ fog: true, stars: true, aurora: true });
+    expect(winterEffects(evening, winterPresets.minimal, foggy)).toMatchObject({ fog: false, stars: false, aurora: false, motion: false, snow: 0 });
+  });
+  it('keeps saver static and device limits in force', () => {
+    expect(winterEffects(evening, winterPresets.saver, device)).toMatchObject({ motion: false, saver: true, snow: 8 });
+    expect(winterEffects(evening, winterPresets.immersive, { ...device, small: true, reduced: true })).toMatchObject({ motion: false, snow: 16 });
+  });
+  it('thins snowfall toward the configured end', () => {
+    const last = winterCampaign(new Date('2027-01-31T20:00:00+05:30'));
+    expect(winterEffects(last, winterPresets.balanced, device).snow).toBe(4);
   });
 });

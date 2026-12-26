@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { useWinterVisibility } from '../hooks/useWinter.js';
-import { Snowflake } from 'lucide-react';
+import { Check, Snowflake } from 'lucide-react';
 
 const WinterHeroSnow = lazy(() => import('./WinterHeroSnow.jsx').catch(() => ({ default: () => null })));
 
@@ -46,9 +46,9 @@ export function WinterIntro({ winter }) {
   // screen-reader users aren't dropped back at the top.
   const answer = act => () => { act(); document.getElementById('main-content')?.focus({ preventScroll: true }); };
   return <section className="winter-intro" aria-label="Winter theme">
-    <span><Snowflake size={15} aria-hidden="true" /> Winter theme is on</span>
+    <span><Snowflake size={15} aria-hidden="true" /> Winter<span>theme is on</span></span>
     <span className="winter-intro-actions">
-      <button type="button" onClick={answer(winter.dismissIntro)}>Keep it</button>
+      <button type="button" aria-label="Keep it" onClick={answer(winter.dismissIntro)}><Check size={16} aria-hidden="true" /><span>Keep it</span></button>
       <button type="button" onClick={winter.openSettings}>Customise</button>
       <button type="button" onClick={answer(() => winter.setLevel('off'))}>Turn off</button>
     </span>

@@ -50,7 +50,7 @@ export function useWinterDevice() {
   return profile;
 }
 
-export function useWinter(userId, realNow, liveFlags, specialDay) {
+export function useWinter(userId, realNow, liveFlags, specialDay, weatherCode) {
   const now = Number.isFinite(previewDate?.getTime()) ? previewDate : realNow;
   // Admin flags arrive after first paint, and not at all offline. Until then use
   // the last ones seen, so a switched-off season never flashes up.
@@ -64,7 +64,7 @@ export function useWinter(userId, realNow, liveFlags, specialDay) {
   if (snapshot.key !== key) setSnapshot({ key, value: readWinterPrefs(key) });
   const prefs = { ...winterDefaults, ...snapshot.value };
   const profile = useWinterDevice();
-  const device = { ...profile, allowed: (liveFlags ?? cachedFlags)?.greetingPets?.motion !== false };
+  const device = { ...profile, weatherCode, allowed: (liveFlags ?? cachedFlags)?.greetingPets?.motion !== false };
   const [editing, setEditing] = useState(null);
   useEffect(() => {
     const sync = event => { if (event.key === key) setSnapshot({ key, value: readWinterPrefs(key) }); };
@@ -80,7 +80,7 @@ export function useWinter(userId, realNow, liveFlags, specialDay) {
   const full = enabled && prefs.level === 'full';
   const effects = full ? winterEffects(campaign, prefs, device) : null;
   return {
-    campaign, prefs, enabled, full, effects, device, now,
+    campaign, prefs, enabled, full, effects, device, now, key,
     editing: !!campaign && editing === key,
     openSettings: () => setEditing(key), closeSettings: () => setEditing(null),
     saveSettings: values => { update({ ...values, seen: true }); setEditing(null); },

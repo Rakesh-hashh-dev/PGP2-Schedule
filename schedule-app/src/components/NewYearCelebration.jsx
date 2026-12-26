@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Share2 } from 'lucide-react';
+import { ChevronDown, Download, Share2 } from 'lucide-react';
 import PetCameo from './PetCameo.jsx';
 import { istDate } from '../../supabase/functions/_shared/diwali.js';
 import { downloadNewYearCard, newYearFor } from '../lib/newYearCard.js';
@@ -67,12 +67,23 @@ function MidnightCountdown({ now, year }) {
   return <p className="ny-countdown" role="timer">{left ? clock + ' to midnight IST' : 'Welcome, ' + year + '!'}</p>;
 }
 
-export default function NewYearCelebration({ name, pet, petSettings, petContext, petsEnabled, now = new Date() }) {
+export default function NewYearCelebration({ storageKey, name, pet, petSettings, petContext, petsEnabled, now = new Date() }) {
   const [downloading, setDownloading] = useState(false);
   const [feedback, setFeedback] = useState('');
   const artRef = useRef(null), busy = useRef(false);
   const year = newYearFor(now);
   const eve = istDate(now).slice(5, 7) === '12';
+  const visitKey = storageKey + '.newyear.' + istDate(now);
+  const [expanded, setExpanded] = useState(() => {
+    if (!storageKey) return true;
+    try { return !window.matchMedia('(max-width: 767px)').matches && !localStorage.getItem(visitKey); }
+    catch { return true; }
+  });
+  useEffect(() => {
+    if (storageKey) {
+      try { localStorage.setItem(visitKey, 'seen'); } catch { /* Private browsing */ }
+    }
+  }, [storageKey, visitKey]);
   const companionVisible = !!(petsEnabled && pet?.petKey && pet?.companionEnabled !== false && petSettings?.enabled !== false);
   const download = async (share = false) => {
     if (busy.current) return;
@@ -88,11 +99,19 @@ export default function NewYearCelebration({ name, pet, petSettings, petContext,
   };
 
   return <section className="ny-panel" aria-labelledby="ny-title">
+    {storageKey && <button type="button" className="ny-toggle" aria-expanded={expanded}
+      onClick={() => setExpanded(value => !value)}>
+      <span>{expanded ? 'Collapse' : 'Open card'}</span><ChevronDown size={16} aria-hidden="true" />
+    </button>}
+    {!expanded ? <div className="ny-summary">
+      <strong id="ny-title">{eve ? 'New Year’s Eve' : 'Happy New Year' + (name ? ', ' + name : '')}</strong>
+      {eve && <MidnightCountdown now={now} year={year} />}
+    </div> : <>
     <Ground />
     <div className="ny-inner">
       <div className="ny-copy">
         <p className="ny-eyebrow">{eve ? 'New Year’s Eve' : 'A fresh page'}</p>
-        <h2 id="ny-title">{eve ? `One more night of ${year - 1}` : 'Happy New Year'}</h2>
+        <h2 id="ny-title">{eve ? `One more night of ${year - 1}` : 'Happy New Year' + (name ? ', ' + name : '')}</h2>
         {eve && <MidnightCountdown now={now} year={year} />}
         <p className="ny-line">{eve ? `Thank you for showing up this year. Here’s to a kind ${year}.` : `May ${year} bring you good work, good company and time to rest.`}</p>
       </div>
@@ -109,5 +128,6 @@ export default function NewYearCelebration({ name, pet, petSettings, petContext,
         <p className="ny-feedback" role="status">{feedback}</p>
       </div>
     </div>
+    </>}
   </section>;
 }

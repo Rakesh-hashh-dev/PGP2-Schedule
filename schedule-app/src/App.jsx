@@ -142,6 +142,7 @@ import { attendKeyFromParams, classForAttendKey } from "./lib/attendanceLink.js"
 import ClashMoveNotice from "./components/ClashMoveNotice.jsx";
 import { applySessionMoves, clashSuggestions, moveKey, newerSessionMoves, nextSessionMoves, readSessionMoves, unlistedMoves } from "./lib/sessionMoves.js";
 import { loadMyAway, isAwayNow, fmtAwayEnd } from "./lib/status.js";
+import { isAttendanceClass } from "./lib/attendanceSession.js";
 import { loadAttendance, saveAttendance, sessionKey, syncAttendanceFromCloud, pushMark, pushMarksBatch, courseSkipStats } from "./lib/attendance.js";
 import { useCourseHubSync } from "./hooks/useCourseHubSync.js";
 import { useAttendanceWriteSync, useSplitWriteSync } from "./hooks/useStudentWriteSync.js";
@@ -1758,7 +1759,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   const specialDay = enableSpecialDayTheme ? getSpecialDay(now) : null;
   const diwali = useDiwali(userId, now, sysConfig?.flags);
   // Winter is the backdrop season: any single-day event takes the screen over.
-  const winter = useWinter(userId || user?.id || storageOwner(), now, sysConfig?.flags ?? exploration?.flags, specialDay || diwali.campaign);
+  const winter = useWinter(userId || user?.id || storageOwner(), now, sysConfig?.flags ?? exploration?.flags, specialDay || diwali.campaign, weather?.code);
   useEffect(() => {
     document.body.classList.toggle('theme-winter', isSignedIn && winter.enabled);
     return () => document.body.classList.remove('theme-winter');
@@ -2484,7 +2485,9 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
   const attendanceSync = useAttendanceWriteSync(userId);
   const splitSync = useSplitWriteSync(userId);
 
-  const markAttendance = (c, status) => markAttendanceByKey(sessionKey(c), status);
+  const markAttendance = (c, status) => {
+    if (isAttendanceClass(c)) markAttendanceByKey(sessionKey(c), status);
+  };
   // Key-based so a push action (?mark=<sessionKey>&status=…) shares this path.
   const markAttendanceByKey = async (key, status) => {
     haptic([10]);
@@ -3988,7 +3991,7 @@ function AppCore({ isSignedIn, isLoaded, signOut, userId, user, onChooseWorkspac
                 {!v2Notices && winterNotice}
                 {exploringPgp1 && view === "today" && <BidFlowEntry awaitingAllocation onOpen={exploration.onOpenBidFlow} />}
                 {view === "today" && diwali.campaign && <Suspense fallback={null}><DiwaliCelebration festival={diwali} name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={now} onOpenBoard={navVisible("board", appControls.payload.navigation) ? () => { setBoardInitialKind("celebrate"); setView("board"); } : undefined} /></Suspense>}
-                {view === "today" && winter.full && winter.campaign.occasion === "newyear" && <Suspense fallback={null}><NewYearCelebration name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={winter.now} /></Suspense>}
+                {view === "today" && winter.full && winter.campaign.occasion === "newyear" && <Suspense fallback={null}><NewYearCelebration storageKey={winter.key} name={user?.firstName || user?.username} pet={myPet} petSettings={sysConfig?.flags?.greetingPets} petContext={petContext} petsEnabled={enableCompanion} now={winter.now} /></Suspense>}
                 <div className="view-date-header">
                   <span className="vdh-label">
                     {view === "notifications" ? `${filteredChanges.length} update${filteredChanges.length !== 1 ? "s" : ""}`

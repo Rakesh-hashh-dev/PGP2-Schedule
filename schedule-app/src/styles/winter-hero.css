@@ -49,3 +49,13 @@ html:not([data-theme="dark"]) :is(.whs-social,.whs-pgp1) .whs-drift .whs-front{s
   0%,76%,100% { opacity: 0; transform: scale(.35); }
   84% { opacity: 1; transform: scale(1.3); }
 }
+
+.whs-cap .whs-ice { opacity: .82; }
+.whs-hero .whs-ice path:first-child { stroke: #d7ebff77; stroke-width: .45; }
+[data-winter-sky=midnight] .whs-cap { --whs-height: 1.08; }
+[data-winter-sky=sunset] .whs-mid { stop-color: #f9edf2; }
+[data-winter-sky=sunrise] .whs-mid { stop-color: #fff3dc; }
+.whs-cap { transform: scaleY(var(--whs-height,1)); transform-origin: top; }
+.whs-social .whs-cap { --whs-height: .78; }
+[data-winter-event] .whs-hero .whs-cap { transition: transform 1.2s ease; }
+[data-winter-motion=off] .whs-hero .whs-cap { transition: none; }
